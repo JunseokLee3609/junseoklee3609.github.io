@@ -65,6 +65,10 @@ function openSearch() {
 if (!/Mac|iPhone|iPad/.test(navigator.platform)) $('.find kbd').textContent = 'Ctrl K';
 $('.find').onclick = openSearch;
 $('.dismiss').onclick = () => search.close();
+// In-page topic links do not load a new document to dismiss the dialog.
+results.addEventListener('click', e => {
+  if (e.target.closest('a')) search.close();
+});
 search.onclick = e => {
   const r = search.getBoundingClientRect();
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) search.close();
@@ -111,6 +115,20 @@ const treeSwitch = $('.tree-switch');
 treeSwitch.onclick = () => {
   treeSwitch.setAttribute('aria-expanded', String(treeSwitch.getAttribute('aria-expanded')!=='true'));
 };
+const topicNav = $('.topic-nav');
+if (topicNav) {
+  const indicateTopic = () => {
+    for (const link of topicNav.querySelectorAll('a')) {
+      if (link.hash === location.hash) link.setAttribute('aria-current','location');
+      else link.removeAttribute('aria-current');
+    }
+  };
+  topicNav.addEventListener('click', e => {
+    if (e.target.closest('a')) treeSwitch.setAttribute('aria-expanded','false');
+  });
+  window.addEventListener('hashchange', indicateTopic);
+  indicateTopic();
+}
 for (const button of document.querySelectorAll('[data-pick]')) {
   button.onclick = () => {
     const trial = button.closest('.trial');

@@ -5,24 +5,19 @@ import { icon } from './art.mjs';
 import { site, posts, topics, series, groupHref } from './catalog.mjs';
 
 import { library, explorePage, about, bookshelf, welcome, libraryIndex, introduction } from './library.mjs';
+import { topicIndex, topicShelf, topicDirectory, topicEntries } from './topics.mjs';
 import { routeMap, explore, articleLinks, trackingExercise, sceneEntries, withLibraryLinks, libraryScript } from './explorer.mjs';
 
 const map = routeMap(posts);
 const refs = readPage('references.qmd');
 const home = { href:'index.html', title:'Home', route:'index' };
-const topicIndex = { href:'topics.html', title:'주제', route:'topics' };
 const seriesIndex = { href:'series.html', title:'시리즈', route:'series' };
-const pages = [home,library,explorePage,about,topicIndex,seriesIndex,...topics,...series,...posts,refs];
-const names = new Map([['프로그래밍','code'],['수학','math'],['양자장론','wave'],['QCD','atom']]);
-const topicIcon = title => icon(names.get(title) || 'folder');
+const menu = [home,topicIndex,library,explorePage,about];
+const pages = [...menu,seriesIndex,...topics,...series,...posts,refs];
 const sample = p => p.sample ? '<span>예시 글</span>' : '';
 const date = p => p.date ? `<time datetime="${p.date}">${p.date.replaceAll('-', '. ')}</time>` : '';
 const chapter = p => p.series ? `${esc(p.chapter)}장` : '';
 
-function topicLinks(root) {
-  return topics.map(g => `<a class="topic" href="${root}${g.href}">
-    ${topicIcon(g.title)}<span>${esc(g.title)}</span><small>${g.items.length}</small></a>`).join('');
-}
 function seriesLinks(root) {
   return series.map(g => `<a class="series-item" href="${root}${g.href}">
     <span class="spine" aria-hidden="true">${icon('book')}</span>
@@ -43,11 +38,10 @@ function postList(items, root, inSeries = false) {
 function archive(page, root) {
   const byTopic = page.route === 'topics';
   const parent = byTopic ? topicIndex : seriesIndex;
-  const links = byTopic ? topicLinks(root) : seriesLinks(root);
   return `<div class="archive">
     <a class="trail" href="${root}${page.items ? parent.href : home.href}">${icon('back')}${page.items ? parent.title : '홈'}</a>
     <h1>${esc(page.title)}</h1>
-    ${page.items ? postList(page.items,root,!byTopic) : links || '<p class="empty">등록된 글이 없습니다.</p>'}
+    ${page.items ? postList(page.items,root,!byTopic) : seriesLinks(root) || '<p class="empty">등록된 글이 없습니다.</p>'}
   </div>`;
 }
 
@@ -88,8 +82,9 @@ function article(page, root) {
 function documentFor(page) {
   const root = relative(dirname(page.href), '.') ? relative(dirname(page.href), '.') + '/' : '';
   const title = page === home ? site.name : page.title + ' · ' + site.name;
-  const active = [home, explorePage, about].includes(page) ? page : library;
+  const active = page.route === 'topics' ? topicIndex : menu.includes(page) ? page : library;
   const html = page === home ? welcome()
+    : page === topicIndex ? topicDirectory()
     : page === library ? libraryIndex(root,postList)
     : page === explorePage ? explore(map)
     : page === about ? introduction()
@@ -114,15 +109,15 @@ function documentFor(page) {
 <a class="skip" href="#main">본문으로 이동</a>
 <header class="mast">
   <div class="frame bar">
-    <a class="identity" href="${root}index.html"><img src="${root}mark.svg" width="30" height="30" alt="">${esc(site.name)}</a>
+    <a class="identity" href="${root}index.html"><img src="${root}mark.svg" width="30" height="30" alt=""><span>${esc(site.name)}</span></a>
     <nav class="primary" aria-label="메인 메뉴">
-      ${[home,library,explorePage,about].map(p=>`<a href="${root}${p.href}" ${p===active?'aria-current="page"':''}>${p.title}</a>`).join('')}
+      ${menu.map(p=>`<a href="${root}${p.href}" ${p===active?'aria-current="page"':''}>${p.title}</a>`).join('')}
     </nav>
     <button class="find" aria-label="글 검색" aria-haspopup="dialog">${icon('search')}<span>검색</span><kbd>⌘ K</kbd></button>
     <button class="theme square" aria-label="어두운 테마" aria-pressed="false">${icon('moon')}${icon('sun')}</button>
   </div>
 </header>
-<main class="frame" id="main"><div class="desk">${bookshelf(page,root)}<div class="workspace">${html}</div></div></main>
+<main class="frame" id="main"><div class="desk">${page === topicIndex ? topicShelf() : bookshelf(page,root)}<div class="workspace">${html}</div></div></main>
 <footer class="frame"><span>© ${esc(site.name)}</span><a href="${root}about.html">About</a><a href="${root}references.html">참고 문헌</a><a href="#top">맨 위로 ${icon('up')}</a></footer>
 <dialog aria-label="글 검색">
   <div class="search-bar">${icon('search')}<input type="search" aria-label="글 검색" placeholder="제목, 주제, 실습, 본문 검색" autocomplete="off" autofocus>
@@ -142,6 +137,7 @@ rmSync('_site', { recursive: true, force: true });
 for (const [href,html] of documents) write(href,html);
 const entries = [...posts,refs].map(({title, english, topic, series, href, body, summary}) =>
   ({title, english, topic, series, href, summary, body: body.replace(/<!--.*?-->|\]\([^)]*\)/g,' ').replace(/[#*$]/g, '').replace(/\s+/g, ' ')}));
+entries.unshift(...topicEntries);
 entries.push(...sceneEntries);
 write('search-data.js', `window.notes = ${JSON.stringify(entries)};`);
 for (const file of ['web/reader.js', 'web/mark.svg', 'web/library.css', 'web/style.css', 'web/blog.css', 'tokens.css']) {
@@ -155,4 +151,4 @@ for (const file of ['katex.min.css', 'fonts']) cpSync('node_modules/katex/dist/'
 cpSync('node_modules/katex/LICENSE', '_site/katex/LICENSE');
 if (existsSync('figures')) cpSync('figures', '_site/figures', {recursive:true});
 write('.nojekyll','');
-console.log(`글 ${posts.length}편 · 주제 ${topics.length}개 · 시리즈 ${series.length}개 · 실습 ${sceneEntries.length}개 · 총 ${pages.length+1}페이지`);
+console.log(`글 ${posts.length}편 · 주제 ${topicEntries.length}개 · 시리즈 ${series.length}개 · 실습 ${sceneEntries.length}개 · 총 ${pages.length+1}페이지`);

@@ -41,8 +41,9 @@ chapter: "01"
 
 기존 『Quantum Field Theory for the Gifted Amateur』 4장은 `cp -n templates/chapter.qmd notes/qft-04.qmd`로 시작하세요. [1장 예시](notes/qft-01.qmd)에는 `$$...$$ {#eq-action}` 형태의 식과 같은 글 안에서 참조하는 `@eq-action`이 있습니다. 다른 글은 `[노트](qft-01.qmd)`처럼, 그림은 `![설명](../figures/modes.svg)`처럼 연결합니다.
 
-## Library와 Explore
+## Topics, Library와 Explore
 
+- `topics.html`은 주제별 문서와 실습을 함께 찾는 독립 목차입니다. 새 글은 `topic`으로 자동 분류됩니다. 실습 묶음과 영문 별칭은 `web/topics.mjs`에서 관리합니다. 예: `topics.html#reco`. Explore의 순서는 바뀌지 않습니다.
 - `notes/*.qmd`에서 글을 관리합니다. `web/library.mjs`의 `areas`에서 주제를 묶으며, 목록에 없는 새 주제도 자동으로 표시됩니다. 기존 주제·시리즈 URL은 바뀌지 않습니다.
 - 예: `scenes: [tracks-cms, reco-cms-track]`처럼 적으면 글의 끝과 실습 상단에 서로를 가리키는 링크를 만듭니다. 같은 장면을 두 글에 지정할 수 없습니다. 장면 이름은 `web/explorer.mjs`에서 확인하세요. 검색에는 글과 실습이 함께 나옵니다.
 - `pbpb/`는 PbPb 전용 정적 내보내기입니다. 교체할 때는 독립 내보내기의 출력만 사용하고 원본 저장소나 다른 프로젝트를 복사하지 마세요. 내보낸 파일 전체가 공개될 수 있으니 사진 출처와 공개 범위를 확인하세요. 웹사이트용 탐색 링크는 빌드할 때만 적용됩니다.

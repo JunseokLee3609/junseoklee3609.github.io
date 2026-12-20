@@ -121,6 +121,31 @@
 .scores { gap:4px 19px; font-variant-numeric:tabular-nums; font-size:.88rem }
 .trial p { border-top:var(--rule-key); margin:14px 0 0; padding-top:14px }
 
+/* Topics: an index of direct links, not a second timeline. */
+.topic-nav div + div { margin-top:18px; border-top:var(--rule-thin); padding-top:18px }
+.topic-nav strong { display:flex; gap:10px; align-items:center; padding:0 9px 6px; color:var(--color-ink) }
+.topic-nav .icon,.subjects h2 > .icon { color:var(--color-accent) }
+.topic-nav strong ~ a { padding-left:36px }
+.topic-nav a:only-child:where(:not([aria-current],:hover)) { color:var(--color-ink); font-weight:700 }
+.subjects { max-width:920px }
+.subjects header { display:flex; flex-wrap:wrap; gap:4px 20px; align-items:baseline; justify-content:space-between }
+.subjects h1 { font-size:var(--text-article); line-height:1.2; letter-spacing:-.035em }
+.subjects header span { font-size:var(--text-sm); color:var(--color-muted) }
+.subjects section > h2 { display:flex; align-items:center; gap:10px; font-size:var(--text-lg); margin:28px 0 0; padding-bottom:9px; border-bottom:var(--rule-key) }
+.subject { display:grid; grid-template-columns:24% minmax(0,1fr); gap:16px; padding-block:15px }
+.subject + .subject,.subjects section + section > .subject:first-child { border-top:var(--rule-thin) }
+.subject:target :is(h2,h3) { color:var(--color-accent) }
+.subject :is(h2,h3) { padding-top:3px; font-size:1.02rem; letter-spacing:-.02em }
+.subject h2 > .icon { display:inline-block; margin-right:10px; vertical-align:middle }
+.subject :is(h2,h3) a { display:inline-flex; align-items:center; gap:6px }
+.subject a .icon { width:15px; height:15px }
+.subject small { display:block; color:var(--color-muted); letter-spacing:0; font-size:var(--text-tiny); font-weight:400; margin-top:2px }
+.subject dl,.subject dd { margin:0 }
+.subject dl > div { display:grid; grid-template-columns:82px minmax(0,1fr); align-items:baseline; gap:10px }
+.subject dt { font-size:.81rem; color:var(--color-muted) }
+.subject dd { display:flex; flex-wrap:wrap; gap:0 17px; color:var(--color-alt); font-size:.94rem }
+.subject dd a { padding-block:4px; min-width:0 }
+.subject dd a:hover,.subject dd a:focus-visible { text-decoration:underline; text-underline-offset:4px }
 @media(max-width:1220px) {
   :root { --rail:200px; --gap:28px }
   .frame { width:94% }
@@ -167,6 +192,13 @@
   .identity { font-size:1.02rem; gap:6px }
   .identity img { width:21px; height:21px }
   .primary { gap:14px; font-size:.86rem; margin:0 }
+  .subject { display:block; padding:14px 0 }
+  .subject :is(h2,h3) { padding:0; margin-bottom:6px }
+  .subject small { display:inline; margin-left:10px }
+  .subject dl > div { grid-template-columns:76px minmax(0,1fr); gap:6px }
+  .subject dd { gap:0 14px; font-size:var(--text-sm) }
+  .subject dd a { padding-block:7px }
+  .subjects section > h2 { margin-top:21px; font-size:1.1rem }
   .primary a:first-child { display:none }
   .primary a { line-height:var(--mast) }
   .theme,.find { width:34px; min-height:42px; flex-shrink:0 }
@@ -192,6 +224,10 @@
   .trial p { padding:12px 6px 0 }
   .prose { font-size:1rem }
   .prose h2 { font-size:1.18rem }
+}
+@media(max-width:510px) {
+  .identity span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .identity { min-width:30px; min-height:42px }
 }
 @media(max-width:455px) {
   .identity { font-size:.96rem; letter-spacing:-.035em }

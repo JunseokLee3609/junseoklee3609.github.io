@@ -8,14 +8,17 @@ export const library = {title:'Library',route:'library',href:'library.html'};
 export const explorePage = {title:'Explore',route:'explore',href:'explore.html'};
 export const about = {title:'About',route:'about',href:'about.html'};
 const areas = [
-  ['실험물리','atom',['검출기와 트리거','사건 재구성','중이온 물리']],
+  ['실험물리','atom',['검출기와 트리거','사건 재구성','중이온 물리','가속기와 빔']],
   ['이론물리','wave',['양자장론','QCD']],
   ['수학','math',['수학']], ['프로그래밍','code',['프로그래밍']]
 ];
 const known = new Set(areas.flatMap(([, ,names])=>names));
-const groups = areas.map(([name,symbol,names])=>[name,symbol,names.map(n=>topics.find(g=>g.title===n)).filter(Boolean)])
-  .concat(topics.filter(g=>!known.has(g.title)).map(g=>[g.title,'folder',[g]]))
-  .filter(([, ,items])=>items.length);
+export function groupTopics(entries) {
+  return areas.map(([name,symbol,names])=>[name,symbol,names.map(n=>entries.find(g=>g.title===n)).filter(Boolean)])
+    .concat(entries.filter(g=>!known.has(g.title)).map(g=>[g.title,'folder',[g]]))
+    .filter(([, ,items])=>items.length);
+}
+const groups = groupTopics(topics);
 
 export function bookshelf(page, root) {
   const link = (p,label=p.title)=>`<a href="${root}${p.href}" ${page===p?'aria-current="page"':''}>${esc(label)}</a>`;

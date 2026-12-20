@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { posts, topics, series } from './catalog.mjs';
 
+import { topicEntries } from './topics.mjs';
 import { simulator, sceneEntries, routeMap } from './explorer.mjs';
 
 const read = file => readFileSync(file, 'utf8');
@@ -11,7 +12,14 @@ const archives = [simulator,'about.html','library.html','explore.html','index.ht
 const files = readdirSync('_site',{recursive:true}).filter(f => f.endsWith('.html'));
 assert.deepEqual(files.sort(), [...docs,...archives].sort());
 const entries = JSON.parse(read('_site/search-data.js').split(' = ').slice(1).join(' = ').slice(0,-1));
-assert.deepEqual(entries.map(e=>e.href).sort(),[...docs,...sceneEntries.map(e=>e.href)].sort());
+assert.deepEqual(entries.map(e=>e.href).sort(),[...docs,...sceneEntries.map(e=>e.href),...topicEntries.map(e=>e.href)].sort());
+const directory = read('_site/topics.html');
+const resources = [ ...directory.matchAll(/href="((?:notes|pbpb)\/[^"]+)"/g) ].map(m=>m[1]).sort();
+assert.deepEqual(resources,[...posts,...sceneEntries].map(e=>e.href).sort(), 'Topics: every note and scene exactly once');
+for (const t of topicEntries) assert(directory.includes('id="'+t.href.split('#')[1]+'"'),t.href);
+for (const t of topics) assert(directory.includes('href="'+t.href+'"'),t.href);
+const reco = directory.split('class="subject" id="reco"')[1].split('class="subject"')[0];
+assert(reco.includes('notes/cms-tracking.html') && reco.includes(simulator+'#reco-cms-track'));
 const home = read('_site/index.html');
 for(const p of posts) {
   assert(home.includes('href="'+p.href+'"'), p.href);
@@ -52,6 +60,11 @@ let checked = 0, equations = 0;
 for (const file of files) {
   const path = join('_site',file);
   const text = read(path);
+  if (file!==simulator) {
+    const nav = text.split('<nav class="primary"')[1].split('</nav>')[0];
+    assert(nav.includes('topics.html"') && nav.includes('explore.html"'), file);
+    assert.equal(nav.match(/aria-current="page"/g)?.length,1,file);
+  }
   assert.equal((text.match(/<h1(?:\s|>)/g)||[]).length,1,path);
   assert(!/katex-error|@eq-|\$\$/.test(text), `${file} 수식 오류`);
   equations += (text.match(/class="katex"/g)||[]).length;
