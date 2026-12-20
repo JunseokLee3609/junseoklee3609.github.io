@@ -1,0 +1,62 @@
+---
+topic: 양자장론
+series: Quantum Field Theory for the Gifted Amateur
+summary: 경로의 양 끝을 고정하고 작용을 변화시켜 운동 방정식을 구한다.
+chapter: "01"
+english: Lagrangians
+formula: 'L=T-V'
+sample: true
+---
+
+# 라그랑지안
+
+힘을 직접 구하지 않고도 운동 방정식을 얻을 수 있을까? 용수철에 매달린 질량을 예로 들어, 경로 전체에 관한 조건에서 한 순간의 운동 법칙이 어떻게 나오는지 살펴본다.
+
+## 작용과 경로
+
+한 좌표 $q$로 기술하는 계의 라그랑지안을 $L(q,\dot q,t)$라 하자. 시작과 끝을 고정한 경로 $q(t)$에 숫자 하나를 대응시키는 **작용**(action)은 다음과 같다.
+
+$$
+S[q]=\int_{t_1}^{t_2}L(q,\dot q,t)\,dt.
+$$ {#eq-action}
+
+실제 경로에서는 경로를 살짝 바꾸어도 작용의 일차 변화가 0이다. 이는 작용이 정지값을 갖는다는 뜻이다. 꼭 최솟값일 필요는 없다.
+
+## 오일러–라그랑주 방정식
+
+@eq-action 에서 경로를 $q_\epsilon=q+\epsilon\eta$로 바꾼다. 끝점은 고정했으므로 $\eta(t_1)=\eta(t_2)=0$이다. $\epsilon$으로 미분하고 0을 대입하면
+
+$$
+\left.\frac{dS[q_\epsilon]}{d\epsilon}\right|_0
+=\int_{t_1}^{t_2}\left(
+\frac{\partial L}{\partial q}\eta+
+\frac{\partial L}{\partial\dot q}\dot\eta
+\right)dt.
+$$
+
+두 번째 항을 부분적분하면 경계항 $[(\partial L/\partial\dot q)\eta]_{t_1}^{t_2}$는 사라진다. 남은 적분이 임의의 $\eta$에 대해 0이려면
+
+$$
+\frac{d}{dt}\frac{\partial L}{\partial\dot q}
+-\frac{\partial L}{\partial q}=0.
+$$ {#eq-euler}
+
+## 용수철에 적용하기
+
+질량이 $m$이고 용수철 상수가 $k$일 때 $L=\tfrac12 m\dot q^2-\tfrac12 kq^2$다. @eq-euler 에 들어가는 두 항을 따로 계산하면 $\partial L/\partial\dot q=m\dot q$, $\partial L/\partial q=-kq$다. 따라서
+
+$$
+m\ddot q+kq=0.
+$$
+
+뉴턴의 운동 법칙에 복원력 $F=-kq$를 넣은 결과와 일치한다.
+
+## 장으로 확장하기
+
+입자의 좌표가 장 $\phi(x)$로 바뀌면 작용도 시공간 전체에서 라그랑지안 **밀도**를 적분한 $S=\int d^4x\,\mathcal L$이 된다. 양자색역학에서는 이 밀도에 쿼크장과 글루온장, 그리고 그 사이의 상호작용이 들어간다. [공변 미분 노트](qcd-02.qmd)에서 그 결합을 확인할 수 있다.
+
+## 확인 문제
+
+$L$에 상수 $C$를 더하면 운동이 바뀔까?
+
+**풀이.** 작용에는 $C(t_2-t_1)$가 더해지지만 경로를 바꿔도 이 값은 일정하다. 두 편미분에도 상수는 기여하지 않으므로 운동 방정식은 변하지 않는다.

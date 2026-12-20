@@ -1,0 +1,52 @@
+---
+topic: 양자장론
+series: Quantum Field Theory for the Gifted Amateur
+summary: 입자마다 이름을 붙이는 대신, 각 모드에 몇 개가 있는지를 센다.
+chapter: "03"
+english: Occupation number representation
+formula: '\hat N=a^\dagger a'
+sample: true
+---
+
+# 점유수 표현
+
+동일한 보손 두 개가 서로 다른 모드에 하나씩 있다. 어느 입자가 첫 번째 모드에 있는지 이름표를 붙이지 않고도 상태를 완전히 지정할 수 있다. 모드마다 입자가 몇 개인지만 적으면 된다.
+
+## 상태를 세는 방법
+
+두 모드의 점유수를 $|n_1,n_2\rangle$로 쓰자. 두 보손을 이 두 모드에 넣을 수 있는 독립적인 수 상태는 세 가지다.
+
+$$
+|2,0\rangle,\qquad |1,1\rangle,\qquad |0,2\rangle.
+$$
+
+$|1,1\rangle$에서 두 입자를 맞바꾼다고 새로운 상태가 생기지는 않는다. 이 표현은 개별 입자의 이름보다 모드의 양자수가 중요할 때 편리하다.
+
+## 제곱근은 어디서 나오는가?
+
+하나의 보손 모드에서 $\hat N=a^\dagger a$, $\hat N|n\rangle=n|n\rangle$로 두자. $[\hat N,a]=-a$이므로 $a|n\rangle$은 0이 아니면 점유수가 하나 작은 상태다. 그 노름은
+
+$$
+\|a|n\rangle\|^2=\langle n|a^\dagger a|n\rangle=n.
+$$
+
+비례 상수가 음이 아닌 실수가 되도록 상태의 위상을 정하면
+
+$$
+\begin{aligned}
+a|n\rangle&=\sqrt n\,|n-1\rangle, \quad n\ge 1,\\
+a^\dagger|n\rangle&=\sqrt{n+1}\,|n+1\rangle .
+\end{aligned}
+$$
+
+두 번째 식에는 $aa^\dagger=\hat N+1$을 썼다. 바닥상태에서는 $a|0\rangle=0$이다.
+
+## 쿼크와 글루온
+
+페르미온의 같은 모드에 대해서는 $\{c^\dagger,c^\dagger\}=0$이다. 생성 연산자를 두 번 적용하면 0이므로 점유수는 0 또는 1이다. 쿼크는 페르미온이고 글루온은 보손이다. 이때 ‘같은 모드’라고 하려면 운동량과 스핀뿐 아니라 색 등 나머지 양자수도 같아야 한다.
+
+## 확인 문제
+
+보손 상태 $|2,1\rangle$에 $a_2^\dagger a_1$을 적용하면?
+
+**풀이.** $a_1$이 첫 모드에서 하나를 없앨 때 $\sqrt2$, $a_2^\dagger$가 둘째 모드에 하나를 더할 때 다시 $\sqrt2$가 나온다. 따라서 결과는 $2|1,2\rangle$이다. 총입자 수는 그대로다.

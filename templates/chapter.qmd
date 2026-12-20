@@ -1,0 +1,39 @@
+---
+topic: 양자장론
+series: Quantum Field Theory for the Gifted Amateur
+chapter: "04"
+draft: true
+english: "Making second quantization work"
+formula: '\hat\psi(\mathbf{x})'
+sample: false
+---
+
+# 이차 양자화의 적용
+
+이 장에서 답하고 싶은 질문을 적습니다.
+
+## 장 연산자
+
+기호의 정의, 단위, 부호 규약을 적습니다.
+
+## 유도 과정
+
+아래 수식과 참조를 바꾸어 사용하세요.
+
+$$
+\hat\psi(\mathbf{x})=\sum_i u_i(\mathbf{x})\,a_i
+$$ {#eq-field-expansion}
+
+@eq-field-expansion 에서 $u_i$는 한 입자의 기저 파동함수입니다.
+
+## 물리적 의미
+
+## QCD와의 연결
+
+## 확인 문제
+
+**풀이.**
+
+## 참고 문헌
+
+[참고 문헌](../references.qmd)

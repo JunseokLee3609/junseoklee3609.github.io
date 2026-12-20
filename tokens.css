@@ -1,0 +1,63 @@
+/* Hallmark · macrostructure: Ecosystem Index · Coastal print · anchor hue: 37 · journal · N1 · Ft2 */
+:root {
+  --color-paper: oklch(99.6% .001 75);
+  --color-mark: oklch(66% .195 37);
+  --color-cover: oklch(33% .065 235);
+  --color-pages: oklch(95% .04 81);
+  --color-binding: oklch(55% .06 235);
+  --text-post: 1.31rem;
+  --text-meta: .825rem;
+  --color-ink: oklch(21% .012 238);
+  --color-body: oklch(34% .026 258);
+  --color-muted: oklch(48% .015 248);
+  --color-accent: oklch(50% .16 37);
+  --color-wash: oklch(95% .021 43);
+  --color-soft: oklch(97% .007 252);
+  --color-grid: oklch(91% .005 228);
+  --color-key: oklch(87% .008 256);
+  --color-overlay: oklch(21% .042 256 / .32);
+  --rule-thin: 1px solid var(--color-grid);
+  --rule-key: 1px solid var(--color-key);
+  --font-roman: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, "Times New Roman", serif;
+  --font-text: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  --font-code: "SFMono-Regular", Consolas, monospace;
+  --text-tiny: .78rem;
+  --text-sm: .875rem;
+  --text-md: .96rem;
+  --text-body: 1.05rem;
+  --text-lg: 1.24rem;
+  --text-brand: 1.44rem;
+  --text-section: clamp(1.5rem, 1.14rem + .85vw, 1.85rem);
+  --text-article: clamp(1.72rem, 1.18rem + 1.5vw, 2.3rem);
+  --text-display: clamp(2.65rem, 1.25rem + 3.4vw, 4.15rem);
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-base: 16px;
+  --space-lg: 20px;
+  --space-xl: 24px;
+  --space-2xl: 32px;
+  --space-3xl: 40px;
+  --space-4xl: 48px;
+  --space-5xl: 64px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --dur-quick: 140ms;
+  --dur-normal: 200ms;
+  --ease-in: cubic-bezier(.4,0,1,1);
+  --ease-out: cubic-bezier(.2,.75,.3,1);
+  --ease-in-out: cubic-bezier(.42,0,.58,1);
+  --mast: 76px;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: oklch(21.5% .02 255);
+  --color-ink: oklch(94% .011 85);
+  --color-body: oklch(89% .013 250);
+  --color-muted: oklch(76% .025 256);
+  --color-accent: oklch(79% .125 43);
+  --color-wash: oklch(31% .057 256);
+  --color-soft: oklch(26% .027 256);
+  --color-grid: oklch(37% .025 246);
+  --color-key: oklch(62% .035 246);
+}

@@ -1,0 +1,53 @@
+---
+topic: 양자장론
+series: Quantum Field Theory for the Gifted Amateur
+summary: 사다리 연산자를 이용해 에너지 간격과 영점 에너지를 구한다.
+chapter: "02"
+english: Simple harmonic oscillators
+formula: 'E_n=\hbar\omega(n+\tfrac12)'
+sample: true
+---
+
+# 단순 조화 진동자
+
+고전적인 줄의 각 모드는 조화 진동자처럼 움직인다. 이제 모드 하나를 양자화해 보자. 미분 방정식의 해를 직접 구하지 않고도 에너지 간격을 알 수 있다.
+
+## 무차원 변수
+
+질량 $m$, 각진동수 $\omega>0$인 조화 진동자의 해밀토니안은
+
+$$
+H=\frac{p^2}{2m}+\frac{m\omega^2q^2}{2}.
+$$
+
+정준 교환 관계 $[q,p]=i\hbar$를 사용한다. $X=\sqrt{m\omega/\hbar}\,q$, $P=p/\sqrt{m\hbar\omega}$로 두면 $[X,P]=i$이고 $H=\hbar\omega(X^2+P^2)/2$이다.
+
+## 사다리 연산자
+
+$a=(X+iP)/\sqrt2$와 $a^\dagger=(X-iP)/\sqrt2$를 정의하자. 순서를 바꾸지 않고 곱하는 것이 중요하다.
+
+$$
+\begin{aligned}
+a^\dagger a
+&=\tfrac12(X^2+P^2+i[X,P]) \\
+&=\tfrac12(X^2+P^2-1).
+\end{aligned}
+$$
+
+반대 순서로 곱하면 마지막 부호가 바뀐다. 그래서 $[a,a^\dagger]=1$이고
+
+$$
+H=\hbar\omega\left(a^\dagger a+\frac12\right).
+$$ {#eq-hamiltonian}
+
+## 영점 에너지
+
+임의의 정규화된 상태에서 $\langle a^\dagger a\rangle=\|a|\psi\rangle\|^2\geq 0$이다. 따라서 @eq-hamiltonian 의 에너지는 $\hbar\omega/2$보다 작을 수 없다. 이 하한을 달성하는 바닥상태는 $a|0\rangle=0$을 만족한다.
+
+생성 연산자를 한 번 적용할 때마다 에너지가 $\hbar\omega$만큼 증가한다. 이는 $[H,a^\dagger]=\hbar\omega a^\dagger$에서 바로 확인할 수 있다. 다음 장에서는 이 증가 횟수를 **점유수**로 해석한다.
+
+## 확인 문제
+
+$[H,a]=-\hbar\omega a$를 보여라.
+
+**풀이.** $[AB,C]=A[B,C]+[A,C]B$에 따라 $[a^\dagger a,a]=a^\dagger[a,a]+[a^\dagger,a]a=-a$다. 상수 항은 교환자에 기여하지 않는다.

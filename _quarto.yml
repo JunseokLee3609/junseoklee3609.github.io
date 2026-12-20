@@ -1,0 +1,32 @@
+project:
+  type: book
+  output-dir: _book
+
+lang: ko
+book:
+  output-file: physics-notes
+  title: "Physics Notes"
+  author: "Junseok Lee"
+  chapters:
+    - index.qmd
+    - part: "Quantum Field Theory"
+      chapters:
+        - notes/qft-00.qmd
+        - notes/qft-01.qmd
+        - notes/qft-02.qmd
+        - notes/qft-03.qmd
+    - part: "Quantum Chromodynamics"
+      chapters:
+        - notes/qcd-01.qmd
+        - notes/qcd-02.qmd
+    - references.qmd
+
+bibliography: references.bib
+format:
+  html:
+    toc: true
+    number-sections: false
+    html-math-method: katex
+  epub:
+    toc: true
+    number-sections: false

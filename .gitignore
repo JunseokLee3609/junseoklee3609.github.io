@@ -1,0 +1,9 @@
+.DS_Store
+._*
+.hallmark/
+.preview/
+.quarto/
+_book/
+_site/
+node_modules/
+.env*

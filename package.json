@@ -1,0 +1,16 @@
+{
+  "name": "physics-notes",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node web/build.mjs",
+    "preview": "npm run build && python3 -m http.server 4310 -b 127.0.0.1 -d _site",
+    "test": "npm run build && node web/check.mjs"
+  },
+  "engines": { "node": ">=22.12.0" },
+  "dependencies": {
+    "katex": "0.19.1",
+    "marked": "18.0.11",
+    "yaml": "2.9.0"
+  }
+}
