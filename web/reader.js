@@ -98,11 +98,9 @@ document.addEventListener('keydown', e => {
 const anchors = Array.from(document.querySelectorAll('.toc a'));
 if (anchors.length) {
   const sections = anchors.map(a => $(a.hash));
-  const beamNav = $('.beam-nav');
   const indicate = () => {
     const last = window.scrollY + window.innerHeight >= root.scrollHeight - 2;
-    const current = sections.findLastIndex(h => h.getBoundingClientRect().top <= 120);
-    const active = last ? anchors.length - 1 : Math.max(beamNav ? 0 : -1, current);
+    const active = last ? anchors.length - 1 : sections.findLastIndex(h => h.getBoundingClientRect().top <= 120);
     anchors.forEach((a,i) => {
       if (i === active) a.setAttribute('aria-current', 'location');
       else a.removeAttribute('aria-current');

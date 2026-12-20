@@ -33,7 +33,13 @@ const beamNotes = runInNewContext(['lead-data','lead-after'].map(file=>
   readFileSync('pbpb/'+file+'.js','utf8')).join('\n')+';[...ions,leadDump]',{preferences:{language:'ko'}});
 
 export function labBundle() {
-  // The original renderer and teaching models run in their own scope, without the map UI.
+  // Keep the standalone PbPb page intact. Share its animated map, not its 19-step UI.
+  const driver=readFileSync('pbpb/lead.js','utf8');
+  const particles=driver.match(/function bunchPosition\([\s\S]*?(?=function schedule\()/)?.[0];
+  if(!particles?.includes('function drawRepresentativeIons('))throw Error('PbPb map API changed');
+  const map=readFileSync('web/beam.js','utf8').replace('/* PbPb map */',()=>[
+    readFileSync('pbpb/motion/index.js','utf8'),particles,readFileSync('pbpb/lead-map.js','utf8')
+  ].join('\n;\n'));
   const files = ['shared','geography','collision-experiments','lead-data','lead-after','lead-cms','motion/cms-views','motion/lead-diagrams'];
   const sources = files.map(f=>readFileSync('pbpb/'+f+'.js','utf8'));
   // Accept the individual figure's canvas rather than looking up the single map canvas.
@@ -42,7 +48,7 @@ export function labBundle() {
   if (!diagram.includes(draw) || !diagram.includes('byId("ionView")')) throw Error('PbPb draw API changed');
   sources.push(diagram.replace(draw,'function draw(id,t,state,ip,canvas){').replace('byId("ionView")','canvas'));
   return '(()=>{\n"use strict";\nconst preferences={language:"ko"},tr=s=>s;\n'+
-    [...sources,readFileSync('web/labs.js','utf8')].join('\n;\n')+'\n})();';
+    [...sources,map,readFileSync('web/labs.js','utf8')].join('\n;\n')+'\n})();';
 }
 
 function lab(ids, title, anchors=true) {
@@ -51,7 +57,7 @@ function lab(ids, title, anchors=true) {
     ${anchors && keys.map(k=>`<div class="lab-anchor" id="${k}"></div>`).join('') || ''}
     <div class="lab-bar"><strong>${esc(title)}</strong><button type="button" data-play>재생</button></div>
     <div class="lab-mode"></div>
-    <canvas width="440" height="288" role="img" aria-label="${esc(title)}"></canvas>
+    <canvas${anchors?'':' id="ionView"'} width="440" height="288" role="img" aria-label="${esc(title)}"></canvas>
     <div class="lab-controls"></div>
     <div class="lab-steps"></div>
     <figcaption aria-live="polite"><strong></strong><span></span></figcaption>
@@ -73,26 +79,46 @@ export function embedLabs(page,html) {
 
 export function explore() {
   const branch = `<aside class="branch"><strong>충돌 신호는 어디로 갈까?</strong>
-    <p>검출기에 남은 신호로 저장할 사건을 고르고 입자를 재구성한다. 아래 빔 덤프는 이 데이터 처리와 별개로, 링에 남은 빔의 마지막 경로다.</p>
+    <p>검출기 신호로 저장할 사건을 고르고 입자를 재구성합니다. 충돌하지 않고 링에 남은 빔의 경로는 ‘10 빔 덤프’ 탭에서 볼 수 있습니다.</p>
     <a href="notes/cms-trigger.html">검출기와 트리거 ${icon('next')}</a>
     <a href="topics.html#reco">사건 재구성 (RECO) ${icon('next')}</a></aside>`;
-  return `<article class="beam-story" id="labs"><header>
-    <div class="eyeline">LHC Explorer / PbPb</div><h1>이온원에서 빔 덤프까지</h1>
-    <p>납 원자에서 전자를 떼어 내고 두 빔을 가속해 CMS에서 충돌시킨다. 충돌하지 않고 남은 빔은 어떻게 멈출까?</p>
-    <small>교육용 모형 · 장치의 크기와 진행 시간은 실제 비율과 다르다.</small></header>
-    <nav class="beam-nav toc" aria-label="빔의 경로">
-      ${beam.map(([key,name],i)=>`<a href="#${key}"><span>${String(i+1).padStart(2,'0')}</span>${name}</a>`).join('')}
+  const keys=beam.map(([key])=>key).join(' ');
+  const nameAt=i=>beam[i][0]==='ip-cms'?'IP5 · CMS 충돌':beam[i][1];
+  const number=i=>String(i+1).padStart(2,'0');
+  return `<article class="beam-story" id="labs">
+    <header><div class="eyeline">LHC Explorer / PbPb</div><h1>이온원에서 빔 덤프까지</h1></header>
+    <nav class="beam-nav" role="tablist" aria-label="빔의 경로">
+      ${beam.map(([key,name],i)=>`<a href="#${key}" id="${key}" role="tab" aria-controls="beam-panel" aria-selected="${i===0}" tabindex="${i===0?0:-1}"><span>${number(i)}</span>${name}</a>`).join('')}
     </nav>
-    ${beam.map(([key,name],i)=>{
-      const note=beamNotes[i];
-      if(note.id!==key.split('-')[0]) throw Error('빔 경로 순서 오류: '+key);
-      return `<section id="${key}"><h2><span>${String(i+1).padStart(2,'0')}</span>${key==='ip-cms'?'IP5 · CMS 충돌':name}</h2>
-        <div class="beam-pair"><div class="beam-copy"><h3>${esc(note.title)}</h3><p>${esc(note.intro)}</p>
-        <details><summary>원리 더 보기</summary>${note.notes.map(n=>`<p>${esc(n)}</p>`).join('')}</details></div>
-        ${lab(key,`기준 · ${note.beam}`,false)}</div>
-        ${note.id==='ip'?branch:''}</section>`;
-    }).join('')}
-    <p class="beam-end"><a href="#source">이온원으로 돌아가기</a> · <a href="references.html">참고 문헌</a></p></article>`;
+    <div id="beam-panel" role="tabpanel" aria-labelledby="source" tabindex="0">
+      <div class="beam-pair">
+        ${lab(keys,'01 · 이온원',false)}
+        <figure class="beam-map">
+          <div class="lab-bar"><strong id="location">CERN · LHC</strong>
+            <button type="button" id="overview" aria-pressed="false">LHC 전체 지도</button>
+            <button type="button" data-zoom="-1" aria-label="지도 축소">−</button>
+            <button type="button" data-zoom="1" aria-label="지도 확대">+</button>
+          </div>
+          <canvas id="ionMap" width="490" height="456" role="img" aria-label="가속기 지도" aria-describedby="mapNote"></canvas>
+          <figcaption id="mapNote"></figcaption>
+        </figure>
+      </div>
+      ${beam.map(([key],i)=>{
+        const note=beamNotes[i];
+        if(note.id!==key.split('-')[0]) throw Error('빔 경로 순서 오류: '+key);
+        return `<section class="beam-copy" data-step="${key}" data-title="${number(i)} · ${nameAt(i)}" ${i?'hidden':''}>
+          <h2>${esc(note.title)}</h2>
+          <div class="beam-data">${esc(note.beam)} · ${esc(note.number)}</div>
+          <p>${esc(note.intro)}</p>
+          ${note.notes.map(n=>`<p>${esc(n)}</p>`).join('')}
+          ${note.key?`<p><strong>${esc(note.key)}</strong></p>`:''}
+          ${note.id==='ip'?branch:''}
+        </section>`;
+      }).join('')}
+    </div>
+    <div class="beam-end"><small>교육용 모형 · 장치의 크기와 진행 시간은 실제 비율과 다르다.</small>
+      <a href="references.html">참고 문헌 ${icon('next')}</a></div>
+  </article>`;
 }
 
 export function trackingExercise() {

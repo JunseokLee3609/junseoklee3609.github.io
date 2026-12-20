@@ -57,6 +57,7 @@ function mount(figure) {
   const canvas=select('canvas'), play=select('[data-play]'), controls=select('.lab-controls');
   const steps=select('.lab-steps'), modes=select('.lab-mode'), caption=select('figcaption');
   const keys=figure.dataset.scenes.split(' ');
+  const beam=canvas.id==='ionView' ? beamController(keys,activate,draw) : null;
   let id, lesson, flow, state, visible=false, playing=!reduced.matches, frame=0, previous=0;
   let time=0, value, slider, out, variant=0, layer=3, species=0, inputs, accept, step=-1;
   function buttons(host,labels,active,change) {
@@ -140,6 +141,7 @@ function mount(figure) {
       describe(index);
     }
     leadDiagrams.draw(id,time,state,5,canvas);
+    beam?.draw(time,state,playing&&visible);
   }
   function tick(now){
     frame=0;
@@ -156,7 +158,8 @@ function mount(figure) {
   function activate(key){
     id=key.split('-')[0]; lesson=recoLab[key.split('-')[2]];
     inputs=[true,true,true]; accept=true; variant=0;
-    mark(modes.children,keys.indexOf(key));
+    if(beam)beam.select(keys.indexOf(key));
+    else mark(modes.children,keys.indexOf(key));
     controls.replaceChildren(); steps.replaceChildren();
     slider=out=null;
     if(settings[id])range(...settings[id]);
@@ -180,16 +183,17 @@ function mount(figure) {
     }
     sync();
   }
-  if(keys.length>1){
+  if(!beam&&keys.length>1){
     buttons(modes,keys.map(k=>recoLab[k.split('-')[2]]?.name??k.split('-')[0].toUpperCase()),0,i=>{
       history.replaceState(null,'','#'+keys[i]); activate(keys[i]);
     });
     window.addEventListener('hashchange',()=>{if(keys.includes(location.hash.slice(1)))activate(location.hash.slice(1));});
   }
   activate(keys.find(k=>location.hash==='#'+k)??keys[0]);
-  play.onclick=()=>{playing=!playing;sync();};
-  new ResizeObserver(draw).observe(canvas);
-  new IntersectionObserver(([entry])=>{visible=entry.isIntersecting; sync();}).observe(canvas);
+  play.onclick=()=>{playing=!playing;sync();draw();};
+  const surface=beam?figure.parentElement:canvas;
+  new ResizeObserver(draw).observe(surface);
+  new IntersectionObserver(([entry])=>{visible=entry.isIntersecting; sync();}).observe(surface);
   document.addEventListener('visibilitychange',sync);
   window.addEventListener('inkchange',draw);
   reduced.addEventListener('change',()=>{playing=!reduced.matches;sync();});

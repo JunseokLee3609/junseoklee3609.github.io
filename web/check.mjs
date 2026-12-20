@@ -49,6 +49,11 @@ assert.equal(shelf(explore),shelf(book),'Explore: same topic categories as Libra
 const beamMenu = explore.split('<div class="workspace">')[1].match(/<nav [^>]*\bbeam-nav\b[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
 assert.deepEqual([...beamMenu.matchAll(/href="#([^"]+)"/g)].map(m=>m[1]),beamPath,'Explore: beam stages inside the article');
 assert.deepEqual(embedded(explore),beamPath);
+assert.equal((explore.match(/class="experiment"/g)||[]).length,1,'Explore: one active simulation');
+assert.equal((explore.match(/id="ionMap"/g)||[]).length,1,'Explore: one accelerator map');
+assert.equal((beamMenu.match(/role="tab"/g)||[]).length,beamPath.length);
+assert.deepEqual([...explore.matchAll(/data-step="([^"]+)"/g)].map(m=>m[1]),beamPath);
+assert.equal((explore.match(/<section class="beam-copy"[^>]*hidden/g)||[]).length,beamPath.length-1);
 for (const p of posts) {
   const body = read('_site/'+p.href);
   assert.deepEqual(embedded(body).sort(),[...p.scenes||[]].sort());
