@@ -42,7 +42,13 @@ const explore = read('_site/explore.html');
 const tracking = read('_site/notes/cms-tracking.html');
 for (const p of posts) assert(book.includes('href="'+p.href+'"'),p.href);
 const embedded = html=>[...html.matchAll(/data-scenes="([^"]+)"/g)].flatMap(m=>m[1].split(' '));
-assert.deepEqual(embedded(explore), ['source','linac','foil','leir','ps','strip','sps','lhc','ip-cms','dump-cms']);
+const beamPath = ['source','linac','foil','leir','ps','strip','sps','lhc','ip-cms','dump-cms'];
+const shelf = html=>html.match(/<aside class="shelf">[\s\S]*?<\/aside>/)?.[0];
+assert(shelf(explore)?.includes('aria-label="주제 목차"'));
+assert.equal(shelf(explore),shelf(book),'Explore: same topic categories as Library');
+const beamMenu = explore.split('<div class="workspace">')[1].match(/<nav [^>]*\bbeam-nav\b[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
+assert.deepEqual([...beamMenu.matchAll(/href="#([^"]+)"/g)].map(m=>m[1]),beamPath,'Explore: beam stages inside the article');
+assert.deepEqual(embedded(explore),beamPath);
 for (const p of posts) {
   const body = read('_site/'+p.href);
   assert.deepEqual(embedded(body).sort(),[...p.scenes||[]].sort());

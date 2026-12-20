@@ -6,7 +6,7 @@ import { site, posts, topics, series, groupHref } from './catalog.mjs';
 
 import { library, explorePage, about, bookshelf, welcome, libraryIndex, introduction } from './library.mjs';
 import { topicIndex, topicShelf, topicDirectory, topicEntries } from './topics.mjs';
-import { routeMap, explore, beamShelf, embedLabs, labBundle, trackingExercise, sceneEntries, withLibraryLinks, libraryScript } from './explorer.mjs';
+import { routeMap, explore, embedLabs, labBundle, trackingExercise, sceneEntries, withLibraryLinks, libraryScript } from './explorer.mjs';
 
 const map = routeMap(posts);
 const refs = readPage('references.qmd');
@@ -118,7 +118,7 @@ ${page===explorePage||page.scenes?.length?`<script defer src="${root}labs.js"></
     <button class="theme square" aria-label="어두운 테마" aria-pressed="false">${icon('moon')}${icon('sun')}</button>
   </div>
 </header>
-<main class="frame" id="main"><div class="desk">${page === topicIndex ? topicShelf() : page === explorePage ? beamShelf() : bookshelf(page,root)}<div class="workspace">${html}</div></div></main>
+<main class="frame" id="main"><div class="desk">${page === topicIndex ? topicShelf() : bookshelf(page,root)}<div class="workspace">${html}</div></div></main>
 <footer class="frame"><span>© ${esc(site.name)}</span><a href="${root}about.html">About</a><a href="${root}references.html">참고 문헌</a><a href="#top">맨 위로 ${icon('up')}</a></footer>
 <dialog aria-label="글 검색">
   <div class="search-bar">${icon('search')}<input type="search" aria-label="글 검색" placeholder="제목, 주제, 실습, 본문 검색" autocomplete="off" autofocus>

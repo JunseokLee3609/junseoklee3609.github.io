@@ -98,9 +98,11 @@ document.addEventListener('keydown', e => {
 const anchors = Array.from(document.querySelectorAll('.toc a'));
 if (anchors.length) {
   const sections = anchors.map(a => $(a.hash));
+  const beamNav = $('.beam-nav');
   const indicate = () => {
     const last = window.scrollY + window.innerHeight >= root.scrollHeight - 2;
-    const active = last ? anchors.length - 1 : sections.findLastIndex(h => h.getBoundingClientRect().top <= 120);
+    const current = sections.findLastIndex(h => h.getBoundingClientRect().top <= 120);
+    const active = last ? anchors.length - 1 : Math.max(beamNav ? 0 : -1, current);
     anchors.forEach((a,i) => {
       if (i === active) a.setAttribute('aria-current', 'location');
       else a.removeAttribute('aria-current');
@@ -115,9 +117,6 @@ const treeSwitch = $('.tree-switch');
 treeSwitch.onclick = () => {
   treeSwitch.setAttribute('aria-expanded', String(treeSwitch.getAttribute('aria-expanded')!=='true'));
 };
-$('.beam-nav')?.addEventListener('click',e=>{
-  if (e.target.closest('a')) treeSwitch.setAttribute('aria-expanded','false');
-});
 const topicNav = $('.topic-nav');
 if (topicNav) {
   const indicateTopic = () => {

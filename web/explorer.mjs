@@ -71,13 +71,6 @@ export function embedLabs(page,html) {
   return result;
 }
 
-export function beamShelf() {
-  return `<aside class="shelf"><button class="tree-switch" aria-controls="tree" aria-expanded="false">${icon('rows')} 빔의 경로 ${icon('down')}</button>
-    <nav id="tree" class="beam-nav toc" aria-label="빔의 경로"><strong>납 이온의 여정</strong>
-    ${beam.map(([key,name],i)=>`<a href="#${key}"><span>${String(i+1).padStart(2,'0')}</span>${name}</a>`).join('')}
-    </nav></aside>`;
-}
-
 export function explore() {
   const branch = `<aside class="branch"><strong>충돌 신호는 어디로 갈까?</strong>
     <p>검출기에 남은 신호로 저장할 사건을 고르고 입자를 재구성한다. 아래 빔 덤프는 이 데이터 처리와 별개로, 링에 남은 빔의 마지막 경로다.</p>
@@ -87,6 +80,9 @@ export function explore() {
     <div class="eyeline">LHC Explorer / PbPb</div><h1>이온원에서 빔 덤프까지</h1>
     <p>납 원자에서 전자를 떼어 내고 두 빔을 가속해 CMS에서 충돌시킨다. 충돌하지 않고 남은 빔은 어떻게 멈출까?</p>
     <small>교육용 모형 · 장치의 크기와 진행 시간은 실제 비율과 다르다.</small></header>
+    <nav class="beam-nav toc" aria-label="빔의 경로">
+      ${beam.map(([key,name],i)=>`<a href="#${key}"><span>${String(i+1).padStart(2,'0')}</span>${name}</a>`).join('')}
+    </nav>
     ${beam.map(([key,name],i)=>{
       const note=beamNotes[i];
       if(note.id!==key.split('-')[0]) throw Error('빔 경로 순서 오류: '+key);
