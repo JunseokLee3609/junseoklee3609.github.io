@@ -46,6 +46,7 @@ function index() {
       ${postList(posts,'')}
     </section>
     <aside class="explore">
+      <section><h2><a href="pbpb/">PbPb 충돌 시뮬레이션 ${icon('next')}</a></h2></section>
       ${topics.length ? `<section><h2><a href="topics.html">주제 ${icon('next')}</a></h2>${topicLinks('')}</section>` : ''}
       ${series.length ? `<section><h2><a href="series.html">시리즈 ${icon('next')}</a></h2>${seriesLinks('')}</section>` : ''}
     </aside>
@@ -151,6 +152,7 @@ write('search-data.js', `window.notes = ${JSON.stringify(entries)};`);
 for (const file of ['web/reader.js', 'web/mark.svg', 'web/coast.webp', 'web/style.css', 'web/blog.css', 'tokens.css']) {
   cpSync(file, '_site/' + file.replace('web/', ''));
 }
+cpSync('pbpb', '_site/pbpb', {recursive:true});
 cpSync('web/motion', '_site/motion', {recursive:true});
 for (const file of ['katex.min.css', 'fonts']) cpSync('node_modules/katex/dist/' + file, '_site/katex/' + file, {recursive:true});
 cpSync('node_modules/katex/LICENSE', '_site/katex/LICENSE');
