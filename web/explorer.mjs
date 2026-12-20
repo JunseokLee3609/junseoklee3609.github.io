@@ -12,12 +12,6 @@ export const stages = [
   ['digi-cms','ADC'], ['l1-cms','L1'], ['daq-cms','DAQ'], ['trigger-cms','HLT'], ['tracks-cms','궤적'],
   ['vertex-cms','꼭짓점'], ['reco-cms','Particle Flow'], ['analysis-cms','중이온 분석'], ['dump-cms','빔 덤프']
 ];
-const sections = [
-  [1,8,'납 이온 가속','이온원에서 나온 납이 여러 가속기를 거쳐 LHC에 도달한다.'],
-  [9,14,'충돌과 사건 선택','검출기 신호를 읽고 어떤 충돌을 저장할지 결정한다.'],
-  [15,17,'사건 재구성','흩어진 히트를 궤적으로 잇고 입자의 종류와 운동량을 추정한다.'],
-  [18,18,'제트와 배경','입자를 묶어 제트를 만들고 중이온 충돌의 배경을 추정한다.']
-];
 const comparisons = Object.entries(lessons).map(([key,mod]) => ['reco-cms-'+key,mod.name,mod.options]);
 export const scenes = [...stages,...comparisons];
 export const sceneEntries = scenes.map(([id,name,options])=>({
@@ -34,30 +28,75 @@ export function routeMap(posts) {
   return map;
 }
 
-export function explore(map) {
-  const paper = id=>map[id] ? `<a class="read-link" href="${map[id].href}">${icon('book')}${esc(map[id].title)}</a>` : '';
-  const chapter = ([start,end,title,intro]) => `<section class="station">
-    <div class="station-no">${String(start).padStart(2,'0')}${end!==start?'–'+String(end).padStart(2,'0'):''}</div>
-    <div><h2><a href="${simulator}#${stages[start-1][0]}">${title} ${icon('next')}</a></h2><p>${intro}</p>
-      <nav aria-label="${title}">${stages.slice(start-1,end).map(([id,name])=>`<a href="${simulator}#${id}">${name}</a>`).join('')}</nav>
-      ${[...new Set(stages.slice(start-1,end).map(([id])=>paper(id)))].join('')}
-    </div></section>`;
-  return `<div class="guide"><div class="eyeline">LHC Explorer &nbsp; / &nbsp; PbPb</div>
-    <h1>납 이온의 여정</h1><p>가속기부터 CMS 분석까지 이어지는 교육용 모형이다. 아래에서 단계를 고르거나 전체 지도에서 출발할 수 있다.</p>
-    <a class="action" href="${simulator}#all">전체 지도 열기 ${icon('next')}</a>
-    <div class="journey-layout"><div>${sections.map(chapter).join('')}
-    ${chapter([19,19,'가속기에서 남은 빔은?','충돌 후 데이터 분석과는 별개로, 운전을 마친 빔을 안전하게 꺼낸다.'])}</div>
-    <aside id="labs"><h2>RECO 비교 실습</h2><p>각 실습은 독립적인 예제다. 같은 사건의 다음 단계가 아니다.</p>
-    ${comparisons.map(([id,name,options])=>`<a class="lab" href="${simulator}#${id}"><strong>${esc(name)} ${icon('next')}</strong><span>${options.map(esc).join(' / ')}</span></a>`).join('')}
-    </aside></div>
-    <p class="credits">교육용 예시로 실제 측정 데이터나 CMSSW 출력이 아닙니다. 사진 © CERN · <a href="pbpb/detectors/SOURCES.md">사진 출처</a></p></div>`;
+const beam = [...stages.slice(0,9),stages.at(-1)];
+const beamNotes = runInNewContext(['lead-data','lead-after'].map(file=>
+  readFileSync('pbpb/'+file+'.js','utf8')).join('\n')+';[...ions,leadDump]',{preferences:{language:'ko'}});
+
+export function labBundle() {
+  // The original renderer and teaching models run in their own scope, without the map UI.
+  const files = ['shared','geography','collision-experiments','lead-data','lead-after','lead-cms','motion/cms-views','motion/lead-diagrams'];
+  const sources = files.map(f=>readFileSync('pbpb/'+f+'.js','utf8'));
+  // Accept the individual figure's canvas rather than looking up the single map canvas.
+  const draw = 'function draw(id,t,state,ip){';
+  const diagram = sources.pop();
+  if (!diagram.includes(draw) || !diagram.includes('byId("ionView")')) throw Error('PbPb draw API changed');
+  sources.push(diagram.replace(draw,'function draw(id,t,state,ip,canvas){').replace('byId("ionView")','canvas'));
+  return '(()=>{\n"use strict";\nconst preferences={language:"ko"},tr=s=>s;\n'+
+    [...sources,readFileSync('web/labs.js','utf8')].join('\n;\n')+'\n})();';
 }
 
-export function articleLinks(page, root) {
-  if (!page.scenes) return '';
-  const link = id=>`<a href="${root}${simulator}#${id}">${esc(scenes.find(([key])=>key===id)[1])} ${icon('next')}</a>`;
-  const group = (label,items)=>items.length ? `<div><strong>${label}</strong>${items.map(link).join('')}</div>` : '';
-  return `<nav class="crosslinks" aria-label="연결된 실습">${group('사건 따라가기',page.scenes.filter(id=>!id.startsWith('reco-cms-')))}${group('독립 비교 실습',page.scenes.filter(id=>id.startsWith('reco-cms-')))}</nav>`;
+function lab(ids, title, anchors=true) {
+  const keys = ids.split(' ');
+  return `<figure class="experiment" data-scenes="${ids}" aria-label="${esc(title)}">
+    ${anchors && keys.map(k=>`<div class="lab-anchor" id="${k}"></div>`).join('') || ''}
+    <div class="lab-bar"><strong>${esc(title)}</strong><button type="button" data-play>재생</button></div>
+    <div class="lab-mode"></div>
+    <canvas width="440" height="288" role="img" aria-label="${esc(title)}"></canvas>
+    <div class="lab-controls"></div>
+    <div class="lab-steps"></div>
+    <figcaption aria-live="polite"><strong></strong><span></span></figcaption>
+    <noscript>실습을 조작하려면 자바스크립트를 켜 주세요.</noscript>
+  </figure>`;
+}
+
+export function embedLabs(page,html) {
+  const found = [];
+  const result = html.replace(/<!-- lab: ([a-z0-9 -]+) -->/g,(_,ids)=>{
+    const keys = ids.split(' ');
+    found.push(...keys);
+    const title = keys.length>2 ? '입자 식별' : keys.map(key=>scenes.find(([id])=>id===key)?.[1]).join(' / ');
+    return lab(ids,'실습 · '+title);
+  });
+  if (found.sort().join() !== [...page.scenes||[]].sort().join()) throw Error('본문 실습을 확인하세요: '+page.file);
+  return result;
+}
+
+export function beamShelf() {
+  return `<aside class="shelf"><button class="tree-switch" aria-controls="tree" aria-expanded="false">${icon('rows')} 빔의 경로 ${icon('down')}</button>
+    <nav id="tree" class="beam-nav toc" aria-label="빔의 경로"><strong>납 이온의 여정</strong>
+    ${beam.map(([key,name],i)=>`<a href="#${key}"><span>${String(i+1).padStart(2,'0')}</span>${name}</a>`).join('')}
+    </nav></aside>`;
+}
+
+export function explore() {
+  const branch = `<aside class="branch"><strong>충돌 신호는 어디로 갈까?</strong>
+    <p>검출기에 남은 신호로 저장할 사건을 고르고 입자를 재구성한다. 아래 빔 덤프는 이 데이터 처리와 별개로, 링에 남은 빔의 마지막 경로다.</p>
+    <a href="notes/cms-trigger.html">검출기와 트리거 ${icon('next')}</a>
+    <a href="topics.html#reco">사건 재구성 (RECO) ${icon('next')}</a></aside>`;
+  return `<article class="beam-story" id="labs"><header>
+    <div class="eyeline">LHC Explorer / PbPb</div><h1>이온원에서 빔 덤프까지</h1>
+    <p>납 원자에서 전자를 떼어 내고 두 빔을 가속해 CMS에서 충돌시킨다. 충돌하지 않고 남은 빔은 어떻게 멈출까?</p>
+    <small>교육용 모형 · 장치의 크기와 진행 시간은 실제 비율과 다르다.</small></header>
+    ${beam.map(([key,name],i)=>{
+      const note=beamNotes[i];
+      if(note.id!==key.split('-')[0]) throw Error('빔 경로 순서 오류: '+key);
+      return `<section id="${key}"><h2><span>${String(i+1).padStart(2,'0')}</span>${key==='ip-cms'?'IP5 · CMS 충돌':name}</h2>
+        <div class="beam-pair"><div class="beam-copy"><h3>${esc(note.title)}</h3><p>${esc(note.intro)}</p>
+        <details><summary>원리 더 보기</summary>${note.notes.map(n=>`<p>${esc(n)}</p>`).join('')}</details></div>
+        ${lab(key,`기준 · ${note.beam}`,false)}</div>
+        ${note.id==='ip'?branch:''}</section>`;
+    }).join('')}
+    <p class="beam-end"><a href="#source">이온원으로 돌아가기</a> · <a href="references.html">참고 문헌</a></p></article>`;
 }
 
 export function trackingExercise() {

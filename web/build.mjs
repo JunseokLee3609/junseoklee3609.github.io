@@ -6,7 +6,7 @@ import { site, posts, topics, series, groupHref } from './catalog.mjs';
 
 import { library, explorePage, about, bookshelf, welcome, libraryIndex, introduction } from './library.mjs';
 import { topicIndex, topicShelf, topicDirectory, topicEntries } from './topics.mjs';
-import { routeMap, explore, articleLinks, trackingExercise, sceneEntries, withLibraryLinks, libraryScript } from './explorer.mjs';
+import { routeMap, explore, beamShelf, embedLabs, labBundle, trackingExercise, sceneEntries, withLibraryLinks, libraryScript } from './explorer.mjs';
 
 const map = routeMap(posts);
 const refs = readPage('references.qmd');
@@ -62,8 +62,7 @@ function article(page, root) {
         ${page.english ? `<p lang="en">${esc(page.english)}</p>` : ''}
         ${topic ? `<div class="meta">${topic}${group ? `<span>${chapter(page)}</span>` : ''}${date(page)}${sample(page)}</div>` : ''}
       </header>
-      <div class="prose">${html.replace('<!-- tracking-exercise -->',trackingExercise)}</div>
-      ${articleLinks(page,root)}
+      <div class="prose">${embedLabs(page,html.replace('<!-- tracking-exercise -->',trackingExercise))}</div>
       <nav class="turn" aria-label="글 이동">${group
         ? turn(group.items[idx-1],'prev') + turn(group.items[idx+1],'next')
         : topic ? `<a href="${root}${groupHref('topics',page.topic)}">${icon('back')} ${esc(page.topic)} 글 목록</a>` : crumbs}</nav>
@@ -86,7 +85,7 @@ function documentFor(page) {
   const html = page === home ? welcome()
     : page === topicIndex ? topicDirectory()
     : page === library ? libraryIndex(root,postList)
-    : page === explorePage ? explore(map)
+    : page === explorePage ? explore()
     : page === about ? introduction()
     : page.route ? archive(page,root) : article(page,root);
   return `<!doctype html>
@@ -104,6 +103,8 @@ function documentFor(page) {
 <link rel="stylesheet" href="${root}library.css">
 <script defer src="${root}search-data.js"></script>
 <script defer src="${root}reader.js"></script>
+<link rel="stylesheet" href="${root}labs.css">
+${page===explorePage||page.scenes?.length?`<script defer src="${root}labs.js"></script>`:''}
 </head>
 <body id="top">
 <a class="skip" href="#main">본문으로 이동</a>
@@ -117,7 +118,7 @@ function documentFor(page) {
     <button class="theme square" aria-label="어두운 테마" aria-pressed="false">${icon('moon')}${icon('sun')}</button>
   </div>
 </header>
-<main class="frame" id="main"><div class="desk">${page === topicIndex ? topicShelf() : bookshelf(page,root)}<div class="workspace">${html}</div></div></main>
+<main class="frame" id="main"><div class="desk">${page === topicIndex ? topicShelf() : page === explorePage ? beamShelf() : bookshelf(page,root)}<div class="workspace">${html}</div></div></main>
 <footer class="frame"><span>© ${esc(site.name)}</span><a href="${root}about.html">About</a><a href="${root}references.html">참고 문헌</a><a href="#top">맨 위로 ${icon('up')}</a></footer>
 <dialog aria-label="글 검색">
   <div class="search-bar">${icon('search')}<input type="search" aria-label="글 검색" placeholder="제목, 주제, 실습, 본문 검색" autocomplete="off" autofocus>
@@ -138,9 +139,11 @@ for (const [href,html] of documents) write(href,html);
 const entries = [...posts,refs].map(({title, english, topic, series, href, body, summary}) =>
   ({title, english, topic, series, href, summary, body: body.replace(/<!--.*?-->|\]\([^)]*\)/g,' ').replace(/[#*$]/g, '').replace(/\s+/g, ' ')}));
 entries.unshift(...topicEntries);
-entries.push(...sceneEntries);
+entries.push(...sceneEntries.map(e=>({...e,topic:map[e.english]?'본문 실습':'Explore',
+  href:(map[e.english]?.href ?? 'explore.html')+'#'+e.english})));
+write('labs.js',labBundle());
 write('search-data.js', `window.notes = ${JSON.stringify(entries)};`);
-for (const file of ['web/reader.js', 'web/mark.svg', 'web/library.css', 'web/style.css', 'web/blog.css', 'tokens.css']) {
+for (const file of ['web/labs.css','web/reader.js', 'web/mark.svg', 'web/library.css', 'web/style.css', 'web/blog.css', 'tokens.css']) {
   cpSync(file, '_site/' + file.replace('web/', ''));
 }
 cpSync('pbpb', '_site/pbpb', {recursive:true});

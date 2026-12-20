@@ -1,0 +1,62 @@
+/* Use the same paper and type as the article, including inside the canvas. */
+:root {
+  --diagram-bg:var(--color-paper); --text:var(--color-ink); --muted:var(--color-muted);
+  --beam-one:#086891; --amber:#b3440a; --diagram-structure:#82909a; --diagram-rail-bed:#d6dde1;
+  --diagram-signal-surface:#e0f0fa; --diagram-core:#fafbfd; --ion:#904193; --detector-field:#327280;
+  --detector-muon:#8d6098; --detector-steel:#85959e; --detector-outer:#53616c; --measurement:#10715f
+}
+:root[data-theme=dark] {
+  --beam-one:#6acffc; --amber:#ffa868; --diagram-structure:#657585; --diagram-rail-bed:#2b3844;
+  --diagram-signal-surface:#203951; --diagram-core:#202831; --ion:#d7a7eb; --detector-field:#7cc9c2;
+  --detector-muon:#b392d3; --detector-steel:#96a8ba; --detector-outer:#b1bfcc; --measurement:#77dab9
+}
+.practice { color:var(--color-muted); font-size:.76rem; margin-left:6px; white-space:nowrap }
+.beam-nav strong { display:block; margin:3px 9px 11px }
+.beam-nav span,.beam-story h2 span { font:500 .8rem var(--font-code); color:var(--color-muted) }
+.beam-nav a[aria-current] span,.beam-story h2 span { color:var(--color-accent) }
+.beam-story { max-width:948px; scroll-margin-top:calc(var(--mast) + 24px); line-height:1.75; color:var(--color-body) }
+.beam-story header { max-width:650px; padding-bottom:28px }
+.beam-story h1 { font-size:var(--text-article); margin:5px 0 12px; line-height:1.28; letter-spacing:-.04em; color:var(--color-ink) }
+.beam-story small { display:block; margin-top:10px; color:var(--color-muted); font-size:var(--text-sm) }
+.beam-story section { padding:24px 0 32px; border-top:var(--rule-key); scroll-margin-top:calc(var(--mast) + 12px) }
+.beam-story h2 { color:var(--color-ink); display:flex; gap:12px; align-items:baseline; font-size:1.32rem }
+.beam-pair { display:grid; grid-template-columns:minmax(0,1fr) minmax(390px,52%); gap:5%; margin-top:12px }
+.beam-pair h3 { font-size:1.02rem; color:var(--color-ink); margin-bottom:8px }
+.beam-copy summary { cursor:pointer; padding:11px 0; color:var(--color-alt); font-size:.9rem }
+.beam-copy details p { font-size:.93rem; margin-top:8px }
+.branch { border-top:var(--rule-thin); margin-top:24px; padding-top:19px; font-size:.96rem }
+.branch p { margin:5px 0 10px }
+.branch a,.beam-end a { display:inline-flex; gap:6px; align-items:center; color:var(--color-alt); margin-right:14px }
+.branch a:hover,.beam-end a:hover { text-decoration:underline }
+.experiment { color:var(--color-body); font-size:.89rem; line-height:1.6; margin:0; min-width:0; position:relative; font-variant-numeric:tabular-nums }
+.prose .experiment { margin:24px 0 30px; padding:10px 0 16px; border-block:var(--rule-thin) }
+.experiment .lab-anchor { position:absolute; top:0; scroll-margin-top:calc(var(--mast) + 16px) }
+.experiment canvas { width:100%; max-width:530px; height:auto; aspect-ratio:440/288; display:block; margin:4px auto 8px; background:var(--color-paper) }
+.lab-bar,.lab-controls,.lab-mode,.lab-steps,.experiment label { display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px }
+.lab-bar { justify-content:space-between; color:var(--color-ink) }
+.lab-bar button { color:var(--color-alt); min-width:54px; text-align:right }
+.experiment button,.experiment label { min-height:36px; cursor:pointer }
+.experiment input { accent-color:var(--beam-one); cursor:pointer }
+.experiment button[aria-pressed] { border-bottom:2px solid transparent; padding:0 3px; color:var(--color-muted); transition:border-color 120ms }
+.experiment button:hover,.experiment button[aria-pressed=true] { color:var(--color-alt); border-color:currentColor }
+.experiment button[aria-pressed=true] { font-weight:650 }
+.experiment label.range { width:100%; flex-wrap:nowrap }
+.experiment input[type=range] { flex:1; min-width:50px; height:30px }
+.experiment input[type=checkbox] { width:16px; height:16px }
+.experiment output { text-align:right; min-width:4.8em; white-space:nowrap }
+.lab-mode:not(:empty),.lab-steps:not(:empty) { margin-block:4px; gap:3px 12px }
+.lab-controls { gap:3px 16px }
+.experiment figcaption { padding-top:9px; color:var(--color-muted); overflow-wrap:anywhere }
+.experiment figcaption strong { color:var(--color-ink); display:block; margin-bottom:2px; font-size:.94rem }
+.prose .experiment figcaption { min-height:6em }
+@media(max-width:1100px) and (min-width:926px),(max-width:780px) {
+  .beam-pair { display:block }
+  .beam-copy { margin-bottom:4px }
+}
+@media(max-width:680px) {
+  .experiment button,.experiment label { min-height:42px }
+  .beam-story header { padding:0 0 20px }
+  .beam-story section { padding-block:18px 24px }
+  .lab-controls,.lab-mode:not(:empty),.lab-steps:not(:empty) { gap:2px 10px }
+}
+@media(prefers-reduced-motion:reduce) { .experiment button[aria-pressed] { transition:none } }

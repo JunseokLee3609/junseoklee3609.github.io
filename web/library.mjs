@@ -2,7 +2,7 @@ import { posts, series, topics, site } from './catalog.mjs';
 import { icon } from './art.mjs';
 import { detectorPlate } from './plate.mjs';
 import { esc } from './render.mjs';
-import { simulator } from './explorer.mjs';
+import { routeMap } from './explorer.mjs';
 
 export const library = {title:'Library',route:'library',href:'library.html'};
 export const explorePage = {title:'Explore',route:'explore',href:'explore.html'};
@@ -43,17 +43,18 @@ export function welcome() {
     <h3><a href="${g.href}">${esc(g.title)}</a></h3>
     <div>${g.items.map(p=>`<a class="post-link" href="${p.href}"><strong>${p.series?`${p.chapter} · `:''}${esc(p.title)}</strong>
       ${p.sample?'<small>예시</small>':''}<p>${esc(p.summary)}</p></a>`).join('')}</div></section>`).join('');
+  const labs = routeMap(posts);
   const shortcuts=[['reco-cms-track','궤적 후보 비교','히트 위치와 χ²'],['reco-cms-charged','하전 강입자','트랙과 열량계 신호'],['analysis-cms','제트 배경 보정','배경 밀도와 제트 면적']];
   return `<section class="cover">${detectorPlate()}<div class="cover-text">
     <div class="eyeline">LHC Explorer <span>/</span> PbPb</div>
     <h1>충돌에서 입자까지</h1>
     <p>납 이온이 가속기를 지나 충돌하고, 검출기에 남은 신호가 입자로 재구성되는 과정을 따라갑니다.</p>
-    <div class="cover-actions"><a class="action" href="explore.html">탐색 시작 ${icon('next')}</a><a href="${simulator}#ip-cms">CMS부터 보기</a></div>
+    <div class="cover-actions"><a class="action" href="explore.html">탐색 시작 ${icon('next')}</a><a href="notes/cms-trigger.html">CMS부터 보기</a></div>
   </div></section>
-  <div class="directory"><section><div class="list-head"><h2><a href="library.html">주제별 노트</a></h2>
+  <div class="directory"><section><div class="list-head"><h2><a href="topics.html">주제별 노트</a></h2>
     <button class="density" aria-label="간단히 보기" title="간단히 보기" aria-pressed="false">${icon('rows')}${icon('grid')}</button></div>${index}</section>
-    <aside class="jump"><h2><a href="explore.html#labs">실습 바로가기 ${icon('next')}</a></h2>
-    ${shortcuts.map(([id,title,caption],i)=>`<a class="shortcut" href="${simulator}#${id}"><span>0${i+1}</span><div><strong>${title}</strong><small>${caption}</small></div></a>`).join('')}
+    <aside class="jump"><h2><a href="topics.html#reco">실습 바로가기 ${icon('next')}</a></h2>
+    ${shortcuts.map(([id,title,caption],i)=>`<a class="shortcut" href="${labs[id].href}#${id}"><span>0${i+1}</span><div><strong>${title}</strong><small>${caption}</small></div></a>`).join('')}
     <a class="feature-note" href="notes/cms-tracking.html">${icon('book')}<span>왜 가장 가까운 히트만 고르면 안 될까?</span></a></aside>
   </div>`;
 }

@@ -43,9 +43,9 @@ chapter: "01"
 
 ## Topics, Library와 Explore
 
-- `topics.html`은 주제별 문서와 실습을 함께 찾는 독립 목차입니다. 새 글은 `topic`으로 자동 분류됩니다. 실습 묶음과 영문 별칭은 `web/topics.mjs`에서 관리합니다. 예: `topics.html#reco`. Explore의 순서는 바뀌지 않습니다.
+- `topics.html`은 주제별 글 목차입니다. `explore.html`은 이온원부터 IP5와 덤프까지 10단계를 한 페이지에서 다룹니다. 검출기 신호, 트리거, 재구성과 분석 실습은 해당 글 안에서 실행됩니다.
 - `notes/*.qmd`에서 글을 관리합니다. `web/library.mjs`의 `areas`에서 주제를 묶으며, 목록에 없는 새 주제도 자동으로 표시됩니다. 기존 주제·시리즈 URL은 바뀌지 않습니다.
-- 예: `scenes: [tracks-cms, reco-cms-track]`처럼 적으면 글의 끝과 실습 상단에 서로를 가리키는 링크를 만듭니다. 같은 장면을 두 글에 지정할 수 없습니다. 장면 이름은 `web/explorer.mjs`에서 확인하세요. 검색에는 글과 실습이 함께 나옵니다.
+- 글 머리말의 `scenes: [tracks-cms, reco-cms-track]`에 실습을 등록하고 본문에 `<!-- lab: tracks-cms -->`와 `<!-- lab: reco-cms-track -->`를 넣습니다. 같은 줄에 여러 ID를 적으면 선택기로 전환합니다. 실습은 페이지 안에서 작동하며 검색 결과도 글 안의 위치로 이동합니다. `web/labs.js`는 내보낸 실습의 모형과 그림을 재사용하며 `web/labs.css`는 본문 테마를 따릅니다.
 - `pbpb/`는 PbPb 전용 정적 내보내기입니다. 교체할 때는 독립 내보내기의 출력만 사용하고 원본 저장소나 다른 프로젝트를 복사하지 마세요. 내보낸 파일 전체가 공개될 수 있으니 사진 출처와 공개 범위를 확인하세요. 웹사이트용 탐색 링크는 빌드할 때만 적용됩니다.
 - 궤적 재구성 실습은 `notes/cms-tracking.qmd`의 `<!-- tracking-exercise -->` 위치에 표시되며 내보낸 예제의 실제 계산 결과를 사용합니다.
 

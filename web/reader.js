@@ -28,7 +28,7 @@ if (density) {
 window.addEventListener('pageshow', showTheme);
 
 const search = $('dialog');
-const input = $('input');
+const input = $('dialog input');
 const results = $('#results');
 const normalize = s => s.normalize('NFC').toLowerCase().replace(/\s/g, '');
 function updateResults() {
@@ -115,6 +115,9 @@ const treeSwitch = $('.tree-switch');
 treeSwitch.onclick = () => {
   treeSwitch.setAttribute('aria-expanded', String(treeSwitch.getAttribute('aria-expanded')!=='true'));
 };
+$('.beam-nav')?.addEventListener('click',e=>{
+  if (e.target.closest('a')) treeSwitch.setAttribute('aria-expanded','false');
+});
 const topicNav = $('.topic-nav');
 if (topicNav) {
   const indicateTopic = () => {

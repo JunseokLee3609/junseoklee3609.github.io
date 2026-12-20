@@ -1,0 +1,198 @@
+// Runs in the same private scope as the original PbPb models and drawings.
+const ports = [['CMS',5,'두 빔이 만나는 CMS 충돌점']];
+const port = 0, filling = null, paused = false;
+const frac = x=>x-Math.floor(x);
+function orbit(c,x,y,a,b,color,width=1) {
+  c.beginPath(); c.ellipse(x,y,a,b,0,0,tau); c.strokeStyle=color; c.lineWidth=width; c.stroke();
+}
+// The long-form version uses visible controls and inline descriptions instead of map popovers.
+const inspect = {begin(){},finish(){},circle(){},region(){},box(){}};
+// These diagrams append two alpha digits to colors; theme tokens may use oklch().
+function normalizeInk(){
+  const pixel=document.createElement('canvas');
+  pixel.width=pixel.height=1;
+  const ctx=pixel.getContext('2d',{willReadFrequently:true});
+  for(const [key,color] of Object.entries(ink)){
+    if(/^#[0-9a-f]{6}$/i.test(color))continue;
+    ctx.fillStyle=color; ctx.fillRect(0,0,1,1);
+    const rgb=ctx.getImageData(0,0,1,1).data.slice(0,3);
+    ink[key]='#'+Array.from(rgb,n=>n.toString(16).padStart(2,'0')).join('');
+  }
+}
+normalizeInk();
+window.addEventListener('inkchange',normalizeInk);
+
+const settings = {
+  source:['선별 전하',50,0,100,50],linac:['RF 위상',50],foil:['박리 후 전하',100,0,100,4],leir:['전자 냉각',80],
+  strip:['박리 후 전하',28,0,28],sps:['상대 지연',100],lhc:['핵자당 에너지',100],ip:['충돌 매개변수 b / R',28],
+  digi:['펄스 크기',60,12,96],analysis:['배경 밀도 ρ',45,0,100]
+};
+function readout(id,s,value){
+  switch(id){
+    case 'source':case 'foil':case 'strip':return '+'+s.q;
+    case 'linac':return s.phase.toFixed(1)+'°';
+    case 'leir':return value+'%';
+    case 'sps':return s.delay.toFixed(1)+' ns';
+    case 'lhc':return s.perNucleon.toFixed(2)+' TeV';
+    case 'ip':return s.b.toFixed(2);
+    default:return String(value);
+  }
+}
+function beamResult(id,s) {
+  switch(id){
+    case 'source':return ['납 이온 · 전하 +'+s.q, s.q===29?'Linac3에 보낼 전하 상태다.':'전하를 바꾸면 같은 자석에서 휘는 정도가 달라진다. 기준은 +29다.'];
+    case 'linac':return ['위상 '+s.phase.toFixed(1)+'°', '한 틈의 에너지 이득 ΔK / (qV) = '+s.gain.toFixed(2)+' · 위상이 0°일 때 최대다.'];
+    case 'strip':case 'foil':return ['전하 +'+s.initial+' → +'+s.q, '전자 '+s.lost+'개를 잃고 '+(82-s.q)+'개가 남는다. 다음 장치의 기준 전하는 +'+s.final+'다.'];
+    case 'leir':return ['냉각 강도 '+Math.round(s.cooling*100)+'%', '속도 분포가 좁아지면 다음 펄스를 넣을 공간이 생긴다.'];
+    case 'ps':return ['번치 2개 → 4개', '한 번치가 두 갈래로 갈라진다. 이온의 총수는 늘지 않는다.'];
+    case 'sps':return ['상대 지연 '+s.delay.toFixed(1)+' ns', '간격이 각각 100 ns인 두 열을 50 ns 어긋나게 배치하면 사이가 균일해진다.'];
+    case 'lhc':return ['핵자당 '+s.perNucleon.toFixed(2)+' TeV', '같은 자기 강성에서 납 핵자당 운동량은 양성자 운동량의 82/208이다.'];
+    case 'ip':return ['b / R = '+s.b.toFixed(2)+' · 겹친 면적 '+s.area.toFixed(1)+'%', '두 원판의 기하학적 겹침이다. 실험의 중심도 백분위는 아니다.'];
+    case 'dump':return [s.protection?'보호 인터록 요청':'정상 운전 종료','빈 구간에 맞춰 빔을 꺼낸 뒤 흡수체에 에너지를 분산한다.'];
+  }
+}
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+function mount(figure) {
+  const select = s=>figure.querySelector(s);
+  const canvas=select('canvas'), play=select('[data-play]'), controls=select('.lab-controls');
+  const steps=select('.lab-steps'), modes=select('.lab-mode'), caption=select('figcaption');
+  const keys=figure.dataset.scenes.split(' ');
+  let id, lesson, flow, state, visible=false, playing=!reduced.matches, frame=0, previous=0;
+  let time=0, value, slider, out, variant=0, layer=3, species=0, inputs, accept, step=-1;
+  function buttons(host,labels,active,change) {
+    const items=labels.map((name,i)=>{
+      const b=document.createElement('button');
+      b.type='button'; b.textContent=name;
+      b.setAttribute('aria-pressed',String(i===active));
+      b.onclick=()=>{mark(items,i);change(i);};
+      host.append(b);
+      return b;
+    });
+    return items;
+  }
+  function mark(items,index) {
+    Array.from(items).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+  }
+  function check(name,onChange){
+    const label=document.createElement('label'), box=document.createElement('input');
+    box.type='checkbox'; box.checked=true; label.append(box,name); controls.append(label);
+    box.onchange=()=>{onChange(box.checked);update();};
+  }
+  function range(name,start,min=0,max=100,increment=1){
+    const label=document.createElement('label');
+    slider=document.createElement('input'); out=document.createElement('output');
+    label.className='range'; slider.type='range'; slider.min=min; slider.max=max; slider.step=increment;
+    slider.value=value=start; slider.setAttribute('aria-label',name);
+    label.append(name,slider,out); controls.append(label);
+    slider.oninput=()=>{
+      value=slider.valueAsNumber;
+      if(id==='digi'||id==='analysis')pauseAt(2);
+      update();
+    };
+  }
+  function pauseAt(i){
+    playing=false;
+    time=(i+.92)*flow.period/flow.labels.length;
+    sync();
+  }
+  function update(){
+    const event=cmsLab.model(leadDiagrams.setting('ip',28),id==='digi'?value:60,id==='analysis'?value:45,accept,inputs);
+    flow=lesson?{...lesson,...lesson.run(!!variant)}:cmsLab.lessons[id]?.flow;
+    if(id==='trigger')flow=leadDiagrams.flows.CMS;
+    const percent=id==='strip'?value/28*100:value;
+    state={...leadDiagrams.setting(id,percent),event,inputs,match:event.match,protection:!!variant,
+      lesson:lesson?flow:null,sample:leadPF.samples[species],layer};
+    if(slider){
+      out.value=readout(id,state,value);
+      slider.setAttribute('aria-valuetext',out.value);
+    }
+    step=-1;
+    draw();
+  }
+  function describe(i){
+    const e=state.event;
+    let title,detail;
+    if(flow){
+      detail=flow.notes[i]; title=flow.labels[i];
+      if(lesson){title=flow.math[i]+' → '+flow.results[i];}
+      if(id==='trigger')title=e.match?'HLT 예시 경로 통과':'HLT 예시 경로 탈락';
+      if(id==='l1')title=accept?'L1 승인 · 판독 진행':'L1 거부 · 판독하지 않음';
+      if(id==='daq')title='L1 승인 예시 · 검출기 조각을 한 사건으로 조립';
+      if(id==='analysis')title='보정 후 pₜ = '+e.corrected.toFixed(1)+' GeV';
+      if(id==='digi')title='ADC 최대값 '+Math.max(...e.adc)+' · 기준선 8';
+      if(id==='vertex')title='적합 위치 z = '+e.z.toFixed(2)+' mm';
+    }else if(id==='reco'){
+      const s=state.sample;
+      title=s.name+' · '+(layer===3?s.estimate:leadPF.layers[layer][0]);
+      detail=layer<2?s.signals:s.link;
+    }else [title,detail]=beamResult(id,state);
+    caption.firstElementChild.textContent=title;
+    caption.lastElementChild.textContent=detail;
+    canvas.setAttribute('aria-label',title+'. '+detail);
+  }
+  function draw(){
+    // In Linac3, phase is the RF angle, not a lesson's animation clock.
+    if(flow)state.phase=(time/flow.period%1)*flow.labels.length;
+    const index=flow?Math.floor(state.phase):0;
+    if(index!==step){
+      step=index;
+      if(flow)mark(steps.children,index);
+      describe(index);
+    }
+    leadDiagrams.draw(id,time,state,5,canvas);
+  }
+  function tick(now){
+    frame=0;
+    if(!playing||!visible||document.hidden)return;
+    if(previous)time+=Math.min(.1,(now-previous)/1000);
+    previous=now; draw(); frame=requestAnimationFrame(tick);
+  }
+  function sync(){
+    cancelAnimationFrame(frame); previous=0;
+    play.textContent=playing?'일시정지':'재생';
+    caption.setAttribute('aria-live',playing?'off':'polite');
+    if(playing&&visible&&!document.hidden)frame=requestAnimationFrame(tick);
+  }
+  function activate(key){
+    id=key.split('-')[0]; lesson=recoLab[key.split('-')[2]];
+    inputs=[true,true,true]; accept=true; variant=0;
+    mark(modes.children,keys.indexOf(key));
+    controls.replaceChildren(); steps.replaceChildren();
+    slider=out=null;
+    if(settings[id])range(...settings[id]);
+    if(id==='l1')check('L1 Accept',v=>accept=v);
+    if(id==='trigger') ['HF−','HF+','ZDC ≥ 1 n'].forEach((label,i)=>check(label,v=>inputs[i]=v));
+    if(id==='dump'||lesson)buttons(controls,lesson?.options??['운전 종료','보호 인터록'],0,i=>{
+      variant=i;
+      if(lesson)pauseAt(flow.labels.length-1);
+      update();
+    });
+    if(id==='reco'&&!lesson){
+      buttons(controls,leadPF.samples.map(s=>s.name),species,i=>{species=i;update();});
+      buttons(steps,leadPF.layers.map(l=>l[0]),layer,i=>{layer=i;update();});
+    }
+    time=leadDiagrams.sceneTime(id,0,true)||1.6;
+    update();
+    if(flow){
+      time=flow.period*.8/flow.labels.length;
+      buttons(steps,flow.labels,0,i=>{pauseAt(i);draw();});
+      step=-1; draw();
+    }
+    sync();
+  }
+  if(keys.length>1){
+    buttons(modes,keys.map(k=>recoLab[k.split('-')[2]]?.name??k.split('-')[0].toUpperCase()),0,i=>{
+      history.replaceState(null,'','#'+keys[i]); activate(keys[i]);
+    });
+    window.addEventListener('hashchange',()=>{if(keys.includes(location.hash.slice(1)))activate(location.hash.slice(1));});
+  }
+  activate(keys.find(k=>location.hash==='#'+k)??keys[0]);
+  play.onclick=()=>{playing=!playing;sync();};
+  new ResizeObserver(draw).observe(canvas);
+  new IntersectionObserver(([entry])=>{visible=entry.isIntersecting; sync();}).observe(canvas);
+  document.addEventListener('visibilitychange',sync);
+  window.addEventListener('inkchange',draw);
+  reduced.addEventListener('change',()=>{playing=!reduced.matches;sync();});
+}
+new MutationObserver(refreshInk).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+document.querySelectorAll('.experiment').forEach(mount);

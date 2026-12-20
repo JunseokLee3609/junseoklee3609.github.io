@@ -12,14 +12,16 @@ const archives = [simulator,'about.html','library.html','explore.html','index.ht
 const files = readdirSync('_site',{recursive:true}).filter(f => f.endsWith('.html'));
 assert.deepEqual(files.sort(), [...docs,...archives].sort());
 const entries = JSON.parse(read('_site/search-data.js').split(' = ').slice(1).join(' = ').slice(0,-1));
-assert.deepEqual(entries.map(e=>e.href).sort(),[...docs,...sceneEntries.map(e=>e.href),...topicEntries.map(e=>e.href)].sort());
+const routes = routeMap(posts);
+const targets = sceneEntries.map(e=>(routes[e.english]?.href ?? 'explore.html')+'#'+e.english);
+assert.deepEqual(entries.map(e=>e.href).sort(),[...docs,...targets,...topicEntries.map(e=>e.href)].sort());
 const directory = read('_site/topics.html');
 const resources = [ ...directory.matchAll(/href="((?:notes|pbpb)\/[^"]+)"/g) ].map(m=>m[1]).sort();
-assert.deepEqual(resources,[...posts,...sceneEntries].map(e=>e.href).sort(), 'Topics: every note and scene exactly once');
+assert.deepEqual(resources,posts.map(e=>e.href).sort(), 'Topics: every note exactly once');
 for (const t of topicEntries) assert(directory.includes('id="'+t.href.split('#')[1]+'"'),t.href);
 for (const t of topics) assert(directory.includes('href="'+t.href+'"'),t.href);
 const reco = directory.split('class="subject" id="reco"')[1].split('class="subject"')[0];
-assert(reco.includes('notes/cms-tracking.html') && reco.includes(simulator+'#reco-cms-track'));
+assert(reco.includes('notes/cms-tracking.html') && !directory.includes(simulator+'#'));
 const home = read('_site/index.html');
 for(const p of posts) {
   assert(home.includes('href="'+p.href+'"'), p.href);
@@ -39,20 +41,25 @@ const book = read('_site/library.html');
 const explore = read('_site/explore.html');
 const tracking = read('_site/notes/cms-tracking.html');
 for (const p of posts) assert(book.includes('href="'+p.href+'"'),p.href);
-for (const item of sceneEntries) assert(explore.includes('href="'+item.href+'"'),item.href);
+const embedded = html=>[...html.matchAll(/data-scenes="([^"]+)"/g)].flatMap(m=>m[1].split(' '));
+assert.deepEqual(embedded(explore), ['source','linac','foil','leir','ps','strip','sps','lhc','ip-cms','dump-cms']);
+for (const p of posts) {
+  const body = read('_site/'+p.href);
+  assert.deepEqual(embedded(body).sort(),[...p.scenes||[]].sort());
+  if (p.scenes) assert(body.includes('<canvas') && !body.includes(simulator+'#'), p.href);
+}
 assert.equal(new Set(sceneEntries.map(s=>s.href)).size,27);
 for (const score of ['0.44','5.05','4.85','2.25','26.2 GeV','36.0 GeV']) assert(tracking.includes(score),score);
-const routes = routeMap(posts);
-for (const [hash, page] of Object.entries(routes)) {
-  assert(read('_site/'+page.href).includes('../'+simulator+'#'+hash),hash);
+for (const [hash,page] of Object.entries(routes)) {
   assert(read('_site/pbpb/library-links.js').includes(page.href),page.href);
+  assert(read('_site/'+page.href).includes('id="'+hash+'"'),hash);
 }
-for (const {href,english} of sceneEntries) {
-  assert(entries.some(e=>e.english===english && e.href===href));
-  if (english.endsWith('-cms') && !english.startsWith('dump') || english.startsWith('reco-cms-')) assert(routes[english],english);
+for (const href of targets) {
+  const [target,id]=href.split('#');
+  assert(read('_site/'+target).includes('id="'+id+'"'),href);
 }
 const player = read('_site/'+simulator);
-assert(home.includes('href="'+simulator+'#ip-cms"'));
+assert(home.includes('href="notes/cms-trigger.html"'));
 assert.equal((player.match(/data-photo="/g)||[]).length,17);
 for (const id of ['readingLink','mobileReading','trackJump']) assert(player.includes('id="'+id+'"'));
 const hashes = new Set(['all','details',...sceneEntries.map(e=>e.href.split('#')[1])]);
