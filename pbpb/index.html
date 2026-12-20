@@ -22,6 +22,7 @@
   <script defer src="collision-experiments.js"></script>
   <script defer src="lead-study.js"></script>
   <script defer src="motion/lead-diagrams.js"></script>
+  <script defer src="motion/evidence.js"></script>
   <script defer src="lead.js"></script>
 </head>
 <body class="dashboard">
@@ -67,13 +68,28 @@
       <div id="pfLayers" role="group" hidden></div>
       <div id="parts" hidden></div>
     </div>
-    <div class="plate locator">
+    <div class="plate locator" id="sidePanel">
       <div class="tools">
         <h2 id="location"></h2>
         <button id="overview"></button>
         <button id="zoomOut">−</button><button id="zoomIn">+</button>
       </div>
       <div class="canvas-box"><canvas id="ionMap" role="img" aria-describedby="mapNote"></canvas></div>
+      <section id="evidenceView" hidden aria-labelledby="evidenceQuestion">
+        <header><span id="evidenceTag"></span><span id="evidencePhase"></span></header>
+        <h2 id="evidenceQuestion"></h2>
+        <div class="canvas-box"><canvas id="evidencePlot" role="img" aria-describedby="evidenceReason"></canvas></div>
+        <div class="readings">
+          <div id="evidenceLaw"></div>
+          <strong id="evidenceResult"></strong>
+          <p id="evidenceReason"></p>
+        </div>
+        <div id="evidenceSeek">
+          <button type="button" id="stepBack">‹</button>
+          <input type="range" min="0" max="1000" step="1">
+          <button type="button" id="stepForward">›</button>
+        </div>
+      </section>
       <div id="mapActions">
         <div id="eventRecord" hidden><span></span><a id="beamLink"></a></div>
         <div id="ports" role="group" hidden></div>

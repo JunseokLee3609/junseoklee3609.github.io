@@ -474,3 +474,41 @@ main button[aria-pressed=true], main button[aria-expanded=true] { color:var(--ac
 #study dt { color:var(--text); font-weight:650; }
 #studyRefs { display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:10px; color:var(--accent); }
 @media(max-width:1000px) { .masthead .run { display:none; } }
+
+/* Detector readout through analysis: the second plate is tied to the event,
+   not to an accelerator camera. */
+#sidePanel.with-evidence { grid-template-rows:minmax(0,1fr) auto; }
+#evidenceView {
+  display:grid; grid-template-rows:auto auto minmax(160px,1fr) auto auto;
+  padding:14px 18px 4px; gap:7px; min-height:0; min-width:0;
+}
+#evidenceView header, #evidenceSeek { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+#evidenceView header { color:var(--accent-primary); font:600 13px var(--mono); }
+#evidencePhase { color:var(--muted); text-align:right; }
+#evidenceQuestion { font-size:clamp(16px,1.35vw,22px); letter-spacing:-.022em; margin:0; word-break:keep-all; }
+#evidenceView .readings { border-top:1px solid var(--border-strong); padding-top:9px; line-height:1.45; }
+#evidenceLaw { font:14px/1.5 var(--mono); color:var(--muted); }
+#evidenceResult { font-size:clamp(16px,1.18vw,21px); color:var(--accent-primary); }
+#evidenceReason { font-size:14px; word-break:keep-all; margin:4px 0; line-height:1.48; min-height:3em; }
+#evidenceSeek input { flex:1; min-width:0; accent-color:var(--accent-primary); }
+#evidenceSeek button { font:20px/1 var(--mono); min-height:31px; width:34px; padding:0; }
+#evidenceSeek button:disabled { opacity:.38; }
+#sidePanel.with-evidence #mapActions { padding:2px 18px 8px; }
+#sidePanel.with-evidence #eventRecord { padding:7px 0 0; }
+#ionSteps button { word-break:keep-all; line-height:1.24; }
+#objects button { overflow-wrap:anywhere; }
+@media(min-width:761px){
+  .lead-scene:has(.with-evidence) { min-height:570px; grid-template-columns:minmax(0,54fr) minmax(0,46fr); }
+}
+@media(min-width:761px) and (max-width:1160px){
+  .lead-scene:has(.with-evidence) { min-height:618px; }
+  #ionSteps button { flex-direction:column; gap:2px; }
+}
+@media(max-width:760px){
+  #sidePanel.with-evidence { height:auto; border-top:1px solid var(--border-strong); }
+  #evidenceView { padding:12px 10px 4px; gap:5px; grid-template-rows:auto auto clamp(172px,55vw,330px) auto auto; }
+  #evidenceView header, #evidenceLaw { font-size:12px; }
+  #evidenceReason { font-size:13px; min-height:0; }
+  #sidePanel.with-evidence #mapActions { padding:3px 10px 9px; }
+  #ionSteps button { font-size:clamp(10px,2.9vw,13px); padding:4px 0; }
+}

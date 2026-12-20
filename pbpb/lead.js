@@ -122,7 +122,7 @@ const objBar=byId("objects"), labPanel=byId("labPanel"), labChoices=byId("labCho
 let lesson=null;
 const variations=new Set();
 objBar.setAttribute("aria-label",lang("재구성할 대상","Reconstruction object"));
-for(const [key,name] of [...Object.values(recoLab).map(m=>[m.key,m.name]),["pf",lang("PF 개요","PF overview")]]){
+for(const [key,name] of [["pf",lang("PF 개요","PF overview")],...Object.values(recoLab).map(m=>[m.key,m.name])]){
   const button=document.createElement("button");
   button.type="button";
   button.dataset.object=key;
@@ -137,7 +137,7 @@ for(const [key,name] of [...Object.values(recoLab).map(m=>[m.key,m.name]),["pf",
 function setLesson(active){
   objBar.hidden=!active;
   const key=location.hash.split("-")[2];
-  const next=active&&key!=="pf"?(Object.hasOwn(recoLab,key)?recoLab[key]:recoLab.track):null;
+  const next=active&&Object.hasOwn(recoLab,key)?recoLab[key]:null;
   const changed=lesson!==next;
   lesson=next;
   labChoices.hidden=!lesson;
@@ -193,6 +193,7 @@ function restartScene(){
   flow=lesson?{...lesson,...lesson.run(variations.has(lesson.key))}:(cmsLab.lessons[id]?.flow||leadDiagrams.flows[key]);
   flowSteps.hidden=playAll.hidden=!flow;
   const kind=lesson?.key||key||id;
+  byId("evidenceSeek").hidden=!flow;
   if(!flow||flowSteps.dataset.flow===kind)return;
   flowSteps.dataset.flow=kind;
   // Keep the shared motion marker attached when the experiment changes.
@@ -214,12 +215,35 @@ function chooseStep(index){
   showDiagram();
   schedule();
 }
+// Seek both panels to the same substep without changing the accelerator clock.
+const seek=byId("evidenceSeek").querySelector("input");
+seek.setAttribute("aria-label",lang("과정 되짚기","Scrub this reconstruction"));
+motion.bindRange(seek);
+seek.oninput=()=>{
+  if(!flow)return;
+  if(!paused)freeze.click();
+  inspect.close();
+  focusedStep=currentStep=-1;
+  sceneStart=elapsed-flow.period*clamp(seek.valueAsNumber/1000,.0001,.9999);
+  schedule();
+};
+for(const [button,d] of [[byId("stepBack"),-1],[byId("stepForward"),1]]){
+  button.setAttribute("aria-label",d<0?lang("이전 과정","Previous operation"):lang("다음 과정","Next operation"));
+  button.onclick=()=>{if(flow)chooseStep(clamp(currentStep+d,0,flow.labels.length-1));};
+}
 function syncFlow(t){
   // Step replays have their own origin; never rewind the bunch clock.
   const phase=leadDiagrams.flowPhase(flow,t,focusedStep,paused);
   diagramState.phase=phase;
   diagramState.focused=focusedStep>=0;
   const index=Math.floor(phase);
+  if(eventStage()){
+    const v=Math.round(1000*phase/flow.labels.length);
+    if(seek.valueAsNumber!==v)seek.value=v;
+    byId("stepBack").disabled=index===0;
+    byId("stepForward").disabled=index===flow.labels.length-1;
+    if(index!==currentStep)seek.setAttribute("aria-valuetext",(index+1)+" / "+flow.labels.length+" "+flow.labels[index]);
+  }
   if(index===currentStep)return;
   const snap=!flowSteps.querySelector("[aria-current]");
   currentStep=index;
@@ -289,10 +313,10 @@ jump.onchange=()=>jumpTo(jump.selectedIndex);
 // Use the same order in the rail, menu, prev/next and map captions.
 const shortNames=journey.map((s,i)=>({
   0:lang("이온원","Source"),2:lang("첫 박막","Foil"),5:lang("완전 박리","Strip"),
-  7:"LHC",8:lang("IP 충돌","Collision"),9:lang("응답","Hits"),
-  10:"ADC",11:"L1",12:"DAQ",13:lang("트리거","HLT"),
-  14:lang("궤적","Tracks"),15:lang("꼭짓점","Vertex"),16:"PF",
-  17:lang("제트","Jets"),18:"P6"
+  7:"LHC",8:lang("IP 충돌","Collision"),9:lang("검출기 응답","Signals"),
+  10:lang("신호 수치화","Digitise"),11:lang("1차 선별","L1 decision"),12:lang("사건 조립","Build event"),
+  13:lang("저장 판정","Selection"),14:lang("트랙 복원","Fit tracks"),15:lang("충돌점 찾기","Find vertex"),
+  16:lang("입자 식별","Identify"),17:lang("제트 분석","Jet analysis"),18:lang("빔 덤프","Beam dump")
 })[i]||s.name);
 const steps=journey.map((item,i)=>{
   const b=document.createElement("button");
@@ -300,7 +324,7 @@ const steps=journey.map((item,i)=>{
   b.innerHTML="<span>"+stepNumber(i)+"</span>"+shortNames[i];
   b.title=stepNumber(i)+" · "+item.name;
   b.setAttribute("aria-label",b.title);
-  b.setAttribute("aria-controls","ionView ionMap");
+  b.setAttribute("aria-controls",i>=9&&item.id!=="dump"?"ionView evidenceView":"ionView ionMap");
   b.onclick=()=>go(i,detail);
   byId("ionSteps").append(b);
   return b;
@@ -336,7 +360,21 @@ function markSelection(snap){
   markFlow(snap);
   if(!byId("ports").hidden)motion.mark(byId("ports"),buttons[port],false,snap);
 }
+function eventStage(){
+  return stage>=ions.length&&journey[stage].id!=="dump";
+}
 function focusMap(){
+  const event=eventStage();
+  const panel=byId("sidePanel");
+  panel.classList.toggle("with-evidence",event);
+  byId("evidenceView").hidden=!event;
+  byId("ionMap").parentElement.hidden=panel.firstElementChild.hidden=event;
+  byId("ports").hidden=event?journey[stage].id!=="trigger":journey[stage].id!=="ip";
+  if(event){
+    byId("mapNote").textContent=lang("연습용 수치입니다. 실제 사건을 측정한 결과가 아닙니다.","Illustrative values, not recorded collision data.");
+    schedule();
+    return;
+  }
   const toggle=byId("overview");
   toggle.textContent=overview?lang("선택 확대","Focus"):lang("전체 지도","Full map");
   const {id}=journey[stage];
@@ -813,8 +851,9 @@ function render(now){
     filling.display(ports[port][1]);
   }
   const t=leadDiagrams.sceneTime(journey[stage].id,elapsed-sceneStart,paused);
-  leadMap.draw(stage<ions.length||journey[stage].id==="dump"?t:elapsed,now);
   if(flow)syncFlow(t);
+  if(eventStage())evidence.draw(journey[stage].id,diagramState,flow,ports[port][0]);
+  else leadMap.draw(t,now);
   leadDiagrams.draw(journey[stage].id,t,diagramState,ports[port][1]);
   if(!paused)schedule();
 }
@@ -1040,7 +1079,7 @@ const inspect=(()=>{
   // Reuse the same hit data for keyboard navigation below the map.
   buttons.forEach((button,p)=>{
     const preview=()=>{
-      if(pinned||!parts.hidden||!sources.hidden||menu.classList.contains("open"))return;
+      if(eventStage()||pinned||!parts.hidden||!sources.hidden||menu.classList.contains("open"))return;
       const hit=frames.get(canvases[1])?.list.find(item=>item.detector===ports[p][0]);
       if(!hit)return;
       const r=button.getBoundingClientRect();

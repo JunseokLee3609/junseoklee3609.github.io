@@ -120,36 +120,60 @@ function drawCMS(c,id,{event:e,phase},text){
     ["Si","ECAL","HCAL","μ"].forEach((name,i)=>{
       const y=58+i*42;
       labelAt(name,12,y,white,15,"left");
+      c.fillStyle=line+"24";c.strokeStyle=line;c.lineWidth=1;
+      c.fillRect(72,y-17,80,34);c.strokeRect(72,y-17,80,34);
       const entry=i===1?"42 / "+Math.max(...e.adc):"42";
       labelAt(entry,111,y,progress(0)>i*.2?cyan:muted);
       move(157,y,251,y,ease(progress(1)*1.6-i*.18));
+      for(let j=0;j<5;j++){
+        const x=174+j*14;
+        const a=i===1?e.adc[j+1]/10:3+((i+2)*(j+1))%6;
+        segment(x,y+4,x,y-a,progress(1)>j/6?cyan:line,3);
+      }
       const h=88+i*25;
       move(251,y,345,h,progress(2),amber);
-      segment(347,h,415,h,progress(2)>.98?cyan:line,9);
+      for(let j=0;j<7;j++)segment(351+j*10,h-6,351+j*10,h+6,progress(2)>.98?[cyan,ink.ion,amber,ink.muon][i]:line,7);
     });
     if(step===3)labelAt("#42",383,58,cyan,20);
   }
   function tracks(){
-    const X=i=>38+60*i,Y=i=>163-i*32+i*i*3.8;
+    // Unroll the silicon layers. A/B/C are alternatives at L4, not particle tags.
+    const X=i=>32+i*62,Y=i=>161-i*30+i*i*3.3;
+    const candidates=[["A",0,cyan],["B",21,ink.field],["C",-36,amber]];
     for(let i=0;i<7;i++){
-      segment(X(i),38,X(i),196);
-      for(let j=0;j<Math.ceil(e.count/8);j++){
-        disc(c,X(i),45+((i*107+j*41)%148),2.7,muted);
+      const x=X(i);
+      for(let j=0;j<8;j++){
+        c.strokeStyle=line;c.lineWidth=1;
+        c.strokeRect(x-4,42+j*19,8,16);
       }
-      node(X(i),Y(i),4.5,progress(0)*7>=i?white:muted);
+      for(let j=0;j<Math.ceil(e.count/6);j++){
+        const y=44+((i*107+j*41)%145);
+        if(Math.abs(y-Y(i))>10)disc(c,x,y,2.3,muted);
+      }
+      labelAt("L"+(i+1),x,207,step===2&&i===3?cyan:muted,13);
+      if(i!==3)node(x,Y(i),4.6,progress(0)*7>=i?white:muted);
     }
-    const fork=Y(3);
-    for(const offset of [-13,19])node(X(3),fork+offset,4,amber);
-    const reach=step<1?0:step===1?progress(1)*2:step===2?2+progress(2)*4:6;
-    if(step>=2)fade(1-progress(3),()=>dashed(()=>{
-      for(const d of [-13,19])traced(c,[[X(2),Y(2)],[X(3),fork+d],[X(4),Y(4)+d*1.7]],amber,1.8);
-    }));
-    const n=Math.floor(reach*10);
-    if(n>0)traced(c,Array.from({length:n+1},(_,i)=>[X(i/10),Y(i/10)]),cyan,2.5);
-    particle(c,X(reach),Y(reach),4,cyan);
-    labelAt("C  /  h⁺",38,18,cyan,16,"left");
-    labelAt(["Digi → RecHit",L("시드 · 3 히트","Seed · 3 hits"),"χ² = r² / (P + R)",L("채택한 히트로 재적합","Refit selected hits")][step],406,18,white,15,"right");
-    labelAt(L("검출기 층","Tracker layers")+"   →",220,211,muted);
+    const x=X(3),y=Y(3);
+    if(step>=1){
+      c.fillStyle=cyan+"1c";c.fillRect(x-16,y-25,32,60);
+      for(const off of [-25,35])segment(x-16,y+off,x+16,y+off,cyan,1.5);
+    }
+    for(const [name,d,color] of candidates){
+      node(x,y+d,4.5,color);
+      labelAt(name,x+16,y+d-7,color,14,"left");
+      if(step>=2&&d){
+        const eliminated=d<0||step===3;
+        if(!eliminated)dashed(()=>traced(c,[[X(2),Y(2)],[x,y+d],[X(4),Y(4)+d*1.45]],color,1.8));
+        else for(const sign of [-1,1])segment(x-6,y+d-sign*6,x+6,y+d+sign*6,amber,2);
+      }
+    }
+    const reach=step<1?0:step===1?progress(1)*2:step===2?2+progress(2)*2:4+progress(3)*2;
+    if(step===1)dashed(()=>segment(X(2),Y(2),x,y+5,muted));
+    if(reach>0){
+      traced(c,Array.from({length:61},(_,j)=>[X(reach*j/60),Y(reach*j/60)]),cyan,2.7);
+      particle(c,X(reach),Y(reach),4,cyan);
+    }
+    labelAt([L("층별 위치 측정","Measure hits"),L("세 점으로 방향 예측","Seed from three hits"),L("L4 · A와 B로 분기","L4 · branch to A and B"),L("L5에서 A 선택 → 재적합","L5: keep A and refit")][step],220,17,white,17);
   }
   function vertex(){
     const x=z=>130+65*z;
