@@ -2,8 +2,8 @@
 @keyframes enter { from { opacity:0; transform:translateY(calc(-1 * var(--space-sm))) } }
 @media (prefers-reduced-motion:no-preference) {
   .primary a::after { transition:transform var(--dur-quick) var(--ease-out) }
-  .explore h2 .next { transition:transform var(--dur-quick) var(--ease-out) }
-  .explore h2 a:hover .next { transform:translateX(2px) }
+  .action .next, .station a .next, .explore h2 .next { transition:transform var(--dur-quick) var(--ease-out) }
+  .action:is(:hover,:focus-visible) .next, .station a:is(:hover,:focus-visible) .next, .explore h2 a:hover .next { transform:translateX(2px) }
 }
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { animation:none !important; transition:none !important }

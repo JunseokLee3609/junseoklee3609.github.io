@@ -31,6 +31,7 @@ export const posts = readdirSync('notes')
   .filter(name => !name.startsWith('.') && name.endsWith('.qmd'))
   .map(name => loadPost('notes/'+name)).filter(Boolean)
   .sort((a,b) => Number(!!a.sample)-Number(!!b.sample)
+    || (a.order ?? Infinity)-(b.order ?? Infinity)
     || (b.date || '').localeCompare(a.date || '')
     || Number(!!a.series)-Number(!!b.series) || a.file.localeCompare(b.file));
 

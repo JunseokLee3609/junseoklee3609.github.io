@@ -54,7 +54,7 @@ function updateResults() {
   const count = results.childElementCount;
   $('#status').textContent = !window.notes ? '검색 자료를 불러오지 못했습니다. 새로고침해 주세요.'
     : !count ? '검색 결과가 없습니다. 다른 표현으로 검색해 보세요.'
-    : query ? `검색 결과 ${count}개` : '전체 글';
+    : query ? `검색 결과 ${count}개` : '전체 문서 및 실습';
 }
 function openSearch() {
   input.value = '';
@@ -105,4 +105,16 @@ if (anchors.length) {
   window.addEventListener('scroll', indicate, { passive:true });
   window.addEventListener('resize', indicate);
   indicate();
+}
+
+const treeSwitch = $('.tree-switch');
+treeSwitch.onclick = () => {
+  treeSwitch.setAttribute('aria-expanded', String(treeSwitch.getAttribute('aria-expanded')!=='true'));
+};
+for (const button of document.querySelectorAll('[data-pick]')) {
+  button.onclick = () => {
+    const trial = button.closest('.trial');
+    for (const item of trial.querySelectorAll('[data-pick]')) item.setAttribute('aria-pressed', String(item===button));
+    for (const el of trial.querySelectorAll('[data-case]')) el.hidden = el.dataset.case !== button.dataset.pick;
+  };
 }

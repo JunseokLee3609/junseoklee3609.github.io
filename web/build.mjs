@@ -4,11 +4,15 @@ import { readPage, render, esc, math } from './render.mjs';
 import { icon } from './art.mjs';
 import { site, posts, topics, series, groupHref } from './catalog.mjs';
 
+import { library, explorePage, about, bookshelf, welcome, libraryIndex, introduction } from './library.mjs';
+import { routeMap, explore, articleLinks, trackingExercise, sceneEntries, withLibraryLinks, libraryScript } from './explorer.mjs';
+
+const map = routeMap(posts);
 const refs = readPage('references.qmd');
-const home = { href:'index.html', title:'최근 글', route:'index' };
+const home = { href:'index.html', title:'Home', route:'index' };
 const topicIndex = { href:'topics.html', title:'주제', route:'topics' };
 const seriesIndex = { href:'series.html', title:'시리즈', route:'series' };
-const pages = [home,topicIndex,seriesIndex,...topics,...series,...posts,refs];
+const pages = [home,library,explorePage,about,topicIndex,seriesIndex,...topics,...series,...posts,refs];
 const names = new Map([['프로그래밍','code'],['수학','math'],['양자장론','wave'],['QCD','atom']]);
 const topicIcon = title => icon(names.get(title) || 'folder');
 const sample = p => p.sample ? '<span>예시 글</span>' : '';
@@ -36,23 +40,6 @@ function postList(items, root, inSeries = false) {
     </a>
   </li>`).join('')}</ol>`;
 }
-function index() {
-  return `<img class="coast" src="coast.webp" width="2400" height="464" alt="">
-  <div class="journal">
-    <section>
-      <div class="list-head"><h1>최근 글</h1>
-        <button class="density" aria-label="간단히 보기" title="간단히 보기" aria-pressed="false">${icon('rows')}${icon('grid')}</button>
-      </div>
-      ${postList(posts,'')}
-    </section>
-    <aside class="explore">
-      <section><h2><a href="pbpb/">PbPb 충돌 시뮬레이션 ${icon('next')}</a></h2></section>
-      ${topics.length ? `<section><h2><a href="topics.html">주제 ${icon('next')}</a></h2>${topicLinks('')}</section>` : ''}
-      ${series.length ? `<section><h2><a href="series.html">시리즈 ${icon('next')}</a></h2>${seriesLinks('')}</section>` : ''}
-    </aside>
-  </div>`;
-}
-
 function archive(page, root) {
   const byTopic = page.route === 'topics';
   const parent = byTopic ? topicIndex : seriesIndex;
@@ -72,7 +59,7 @@ function article(page, root) {
   const turn = (p,dir) => p ? `<a rel="${dir}" href="${root}${esc(p.href)}">
     ${icon(dir === 'prev' ? 'back' : 'next')}<span>${chapter(p)} · ${esc(p.title)}</span></a>` : '';
   const crumbs = group ? `<a class="trail" href="${root}${group.href}">${icon('back')} ${esc(group.title)}</a>`
-    : `<a class="trail" href="${root}index.html">${icon('back')}홈</a>`;
+    : `<a class="trail" href="${root}library.html">${icon('back')}Library</a>`;
   return `<div class="reading">
     <article>
       <header class="chapter-title">
@@ -81,7 +68,8 @@ function article(page, root) {
         ${page.english ? `<p lang="en">${esc(page.english)}</p>` : ''}
         ${topic ? `<div class="meta">${topic}${group ? `<span>${chapter(page)}</span>` : ''}${date(page)}${sample(page)}</div>` : ''}
       </header>
-      <div class="prose">${html}</div>
+      <div class="prose">${html.replace('<!-- tracking-exercise -->',trackingExercise)}</div>
+      ${articleLinks(page,root)}
       <nav class="turn" aria-label="글 이동">${group
         ? turn(group.items[idx-1],'prev') + turn(group.items[idx+1],'next')
         : topic ? `<a href="${root}${groupHref('topics',page.topic)}">${icon('back')} ${esc(page.topic)} 글 목록</a>` : crumbs}</nav>
@@ -100,7 +88,12 @@ function article(page, root) {
 function documentFor(page) {
   const root = relative(dirname(page.href), '.') ? relative(dirname(page.href), '.') + '/' : '';
   const title = page === home ? site.name : page.title + ' · ' + site.name;
-  const html = page === home ? index() : page.route ? archive(page,root) : article(page,root);
+  const active = [home, explorePage, about].includes(page) ? page : library;
+  const html = page === home ? welcome()
+    : page === library ? libraryIndex(root,postList)
+    : page === explorePage ? explore(map)
+    : page === about ? introduction()
+    : page.route ? archive(page,root) : article(page,root);
   return `<!doctype html>
 <html lang="ko" data-root="${root}">
 <head>
@@ -113,6 +106,7 @@ function documentFor(page) {
 <link rel="stylesheet" href="${root}katex/katex.min.css">
 <link rel="stylesheet" href="${root}style.css">
 <link rel="stylesheet" href="${root}blog.css">
+<link rel="stylesheet" href="${root}library.css">
 <script defer src="${root}search-data.js"></script>
 <script defer src="${root}reader.js"></script>
 </head>
@@ -122,16 +116,16 @@ function documentFor(page) {
   <div class="frame bar">
     <a class="identity" href="${root}index.html"><img src="${root}mark.svg" width="30" height="30" alt="">${esc(site.name)}</a>
     <nav class="primary" aria-label="메인 메뉴">
-      ${[home,topicIndex,seriesIndex].map(p=>`<a href="${root}${p.href}" ${page.route===p.route?'aria-current="page"':''}>${p===home ? '홈':p.title}</a>`).join('')}
+      ${[home,library,explorePage,about].map(p=>`<a href="${root}${p.href}" ${p===active?'aria-current="page"':''}>${p.title}</a>`).join('')}
     </nav>
-    <button class="find" aria-label="글 검색" aria-haspopup="dialog">${icon('search')}<kbd>⌘ K</kbd></button>
+    <button class="find" aria-label="글 검색" aria-haspopup="dialog">${icon('search')}<span>검색</span><kbd>⌘ K</kbd></button>
     <button class="theme square" aria-label="어두운 테마" aria-pressed="false">${icon('moon')}${icon('sun')}</button>
   </div>
 </header>
-<main class="frame" id="main">${html}</main>
-<footer class="frame"><span>© ${esc(site.name)}</span><a href="${root}references.html">참고 문헌</a><a href="#top">맨 위로 ${icon('up')}</a></footer>
+<main class="frame" id="main"><div class="desk">${bookshelf(page,root)}<div class="workspace">${html}</div></div></main>
+<footer class="frame"><span>© ${esc(site.name)}</span><a href="${root}about.html">About</a><a href="${root}references.html">참고 문헌</a><a href="#top">맨 위로 ${icon('up')}</a></footer>
 <dialog aria-label="글 검색">
-  <div class="search-bar">${icon('search')}<input type="search" aria-label="글 검색" placeholder="제목, 주제, 시리즈, 본문 검색" autocomplete="off" autofocus>
+  <div class="search-bar">${icon('search')}<input type="search" aria-label="글 검색" placeholder="제목, 주제, 실습, 본문 검색" autocomplete="off" autofocus>
     <button class="dismiss square" aria-label="검색 닫기">${icon('close')}</button></div>
   <p id="status" role="status"></p><div id="results"></div>
 </dialog>
@@ -147,15 +141,18 @@ const documents = pages.map(p=>[p.href,documentFor(p)]);
 rmSync('_site', { recursive: true, force: true });
 for (const [href,html] of documents) write(href,html);
 const entries = [...posts,refs].map(({title, english, topic, series, href, body, summary}) =>
-  ({title, english, topic, series, href, summary, body: body.replace(/[#*$]/g, '').replace(/\s+/g, ' ')}));
+  ({title, english, topic, series, href, summary, body: body.replace(/<!--.*?-->|\]\([^)]*\)/g,' ').replace(/[#*$]/g, '').replace(/\s+/g, ' ')}));
+entries.push(...sceneEntries);
 write('search-data.js', `window.notes = ${JSON.stringify(entries)};`);
-for (const file of ['web/reader.js', 'web/mark.svg', 'web/coast.webp', 'web/style.css', 'web/blog.css', 'tokens.css']) {
+for (const file of ['web/reader.js', 'web/mark.svg', 'web/library.css', 'web/style.css', 'web/blog.css', 'tokens.css']) {
   cpSync(file, '_site/' + file.replace('web/', ''));
 }
 cpSync('pbpb', '_site/pbpb', {recursive:true});
+write('pbpb/index.html',withLibraryLinks());
+write('pbpb/library-links.js', libraryScript(map));
 cpSync('web/motion', '_site/motion', {recursive:true});
 for (const file of ['katex.min.css', 'fonts']) cpSync('node_modules/katex/dist/' + file, '_site/katex/' + file, {recursive:true});
 cpSync('node_modules/katex/LICENSE', '_site/katex/LICENSE');
 if (existsSync('figures')) cpSync('figures', '_site/figures', {recursive:true});
 write('.nojekyll','');
-console.log(`글 ${posts.length}편 · 주제 ${topics.length}개 · 시리즈 ${series.length}개 · 총 ${pages.length}페이지`);
+console.log(`글 ${posts.length}편 · 주제 ${topics.length}개 · 시리즈 ${series.length}개 · 실습 ${sceneEntries.length}개 · 총 ${pages.length+1}페이지`);
