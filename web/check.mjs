@@ -46,6 +46,27 @@ const beamPath = ['source','linac','foil','leir','ps','strip','sps','lhc','ip-cm
 const shelf = html=>html.match(/<aside class="shelf">[\s\S]*?<\/aside>/)?.[0];
 assert(shelf(explore)?.includes('aria-label="주제 목차"'));
 assert.equal(shelf(explore),shelf(book),'Explore: same topic categories as Library');
+const reconstruction = topics.find(t=>t.title==='사건 재구성');
+const archive = read('_site/'+reconstruction.href);
+const categories = ['추적·꼭짓점','입자 흐름','뮤온','전자·광자','제트·MET'];
+assert.deepEqual([...reco.matchAll(/<dt>([^<]+)<\/dt>/g)].map(m=>m[1]),categories);
+for (const label of categories) {
+  assert(shelf(book).includes('<strong>'+label+'</strong>'),label);
+  assert(archive.includes('<h2>'+label+'</h2>'),label);
+}
+const legacy = {pf:['charged','neutral','muon','electron','photon'],jets:['jet','met']};
+for (const [source,objects] of Object.entries(legacy)) {
+  const old = read('_site/notes/cms-'+source+'.html');
+  assert.deepEqual(embedded(old),[source==='pf'?'reco-cms':'analysis-cms']);
+  for (const key of objects) {
+    const id = 'reco-cms-'+key;
+    const page = 'cms-'+key+'.html';
+    assert.equal(routes[id]?.href,'notes/'+page,id);
+    assert.deepEqual(embedded(read('_site/notes/'+page)),[id]);
+    assert(old.includes('href="'+page+'#'+id+'"'),'Previous bookmark: '+id);
+    assert(reco.includes('href="notes/'+page+'"') && shelf(book).includes('href="notes/'+page+'"'),page);
+  }
+}
 const beamMenu = explore.split('<div class="workspace">')[1].match(/<nav [^>]*\bbeam-nav\b[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
 assert.deepEqual([...beamMenu.matchAll(/href="#([^"]+)"/g)].map(m=>m[1]),beamPath,'Explore: beam stages inside the article');
 assert.deepEqual(embedded(explore),beamPath);

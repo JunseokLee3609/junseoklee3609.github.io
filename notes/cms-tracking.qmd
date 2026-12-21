@@ -1,5 +1,6 @@
 ---
 topic: 사건 재구성
+subtopic: 추적·꼭짓점
 english: Track Reconstruction
 summary: 네 번째 층에서 더 가까운 히트가 있는데도 두 후보를 다음 층까지 가져가는 이유.
 order: 2

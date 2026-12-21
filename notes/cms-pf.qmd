@@ -1,9 +1,10 @@
 ---
 topic: 사건 재구성
+subtopic: 입자 흐름
 english: Particle Flow
 summary: 트래커와 열량계가 같은 입자를 측정했을 때 에너지를 두 번 세지 않는 방법.
 order: 4
-scenes: [reco-cms, reco-cms-charged, reco-cms-neutral, reco-cms-muon, reco-cms-electron, reco-cms-photon]
+scenes: [reco-cms]
 ---
 
 # 입자 흐름 재구성
@@ -26,14 +27,12 @@ $$
 
 이 차이가 에너지 분해능으로 설명될 정도라면 별도의 입자를 만들 근거가 약하다. 차이가 충분히 크고 다른 조건도 맞으면 겹쳐 들어온 중성 입자의 신호로 해석할 수 있다. 모든 양의 차이가 곧 중성 입자라는 뜻은 아니다.
 
-하전 강입자의 에너지 일치와 초과 신호를 번갈아 고르고, 출력 입자 수가 어떻게 달라지는지 확인하자. 입자 종류를 바꾸면 그 입자의 독립적인 비교 예제가 열린다.
+## 입자마다 달라지는 판단
 
-<!-- lab: reco-cms-charged reco-cms-neutral reco-cms-muon reco-cms-electron reco-cms-photon -->
+[하전 강입자](cms-charged.qmd#reco-cms-charged)는 트랙과 열량계 신호가 측정 오차 안에서 일치하는지 비교한다. [중성 강입자](cms-neutral.qmd#reco-cms-neutral)는 다른 입자에 배정하고 남은 신호가 단서다.
 
-## 무엇을 놓칠 수 있을까?
+[뮤온](cms-muon.qmd#reco-cms-muon)은 열량계에 에너지를 조금만 남기고 바깥 챔버까지 도달할 수 있다. [전자](cms-electron.qmd#reco-cms-electron)는 물질을 지나며 광자를 방출하기도 하고, [광자](cms-photon.qmd#reco-cms-photon)는 전자·양전자 쌍으로 변환되기도 한다. 이 때문에 트랙과 가장 가까운 에너지 군집만 연결해서는 충분하지 않다.
 
-뮤온은 열량계에 에너지를 조금만 남기고 바깥까지 통과할 수 있다. 전자는 트래커 물질에서 광자를 방출할 수 있다. 두 경우 모두 열량계만 보거나 단순히 최근접 궤적 하나만 연결하면 틀릴 수 있다.
-
-아래 비교 실습들은 서로 다른 가상 사건이다. PF로 만든 입자 목록은 [제트와 빠진 횡운동량](cms-jets.qmd)을 계산하는 입력이 될 수 있다.
+각 실습은 서로 다른 가상 사건이다. PF로 얻은 입자 목록은 [제트](cms-jet.qmd)를 만들거나 [빠진 횡운동량](cms-met.qmd)을 구할 때 입력으로 쓴다.
 
 [CMS Particle Flow 논문](https://arxiv.org/abs/1706.04965)

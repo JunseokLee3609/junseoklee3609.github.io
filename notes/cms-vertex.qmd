@@ -1,5 +1,6 @@
 ---
 topic: 사건 재구성
+subtopic: 추적·꼭짓점
 english: Primary Vertex
 summary: 서로 다른 세 궤적이 가리키는 위치와 오차로 공통의 출발점을 찾는다.
 order: 3

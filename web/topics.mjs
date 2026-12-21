@@ -15,8 +15,9 @@ const subjects = new Map([
   ['수학', ['math', 'Mathematics']],
   ['프로그래밍', ['programming', 'Programming']]
 ]);
-function subject({title, href, items}) {
+function subject({title, href, items, sections}) {
   const [id, english] = subjects.get(title) ?? ['topic-'+href.split('/')[1].split('.')[0], ''];
+  if (sections) return {id,title,english,href,links:sections};
   const links = id==='accelerators' ? [['Explore',[{title:'이온원에서 빔 덤프까지',href:'explore.html'}]]] : [];
   const notes = items.filter(p=>!p.sample);
   const examples = items.filter(p=>p.sample);
@@ -49,7 +50,7 @@ function renderSubject({id,title,english,href,links}, symbol) {
   const name = href ? `<a href="${href}">${esc(title)}${icon('next')}</a>` : esc(title);
   return `<div class="subject" id="${id}">
     <${heading}>${symbol?icon(symbol):''}${name}${english?`<small lang="en">${esc(english)}</small>`:''}</${heading}>
-    <dl>${links.map(([label,items])=>`<div><dt>${label}</dt>
+    <dl>${links.map(([label,items])=>`<div><dt>${esc(label)}</dt>
       <dd>${items.map(p=>`<a href="${p.href}">${esc(p.title)}${p.scenes?.length?'<span class="practice">실습 포함</span>':''}</a>`).join('')}</dd></div>`).join('')}</dl>
   </div>`;
 }

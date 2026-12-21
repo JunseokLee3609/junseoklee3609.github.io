@@ -38,6 +38,8 @@
 .shelf details:not([open]) .down { transform:rotate(-90deg) }
 .shelf details>div,.twigs { margin:0 0 4px 17px; border-left:var(--rule-thin); padding-left:8px }
 .shelf .twigs a { padding-block:4px; min-height:30px; color:var(--color-muted); font-size:.815rem }
+.shelf .shelf-group strong { display:block; padding:9px 8px 2px; font-size:.79rem; font-weight:650 }
+.shelf .shelf-group a { padding-left:16px }
 .shelf summary:hover,.shelf a:hover { background:var(--color-soft); color:var(--color-accent) }
 .shelf a[aria-current] { color:var(--color-accent); background:var(--color-wash); font-weight:650 }
 .shelf-extra { border-top:var(--rule-thin); margin-top:17px; padding-top:17px; color:var(--color-muted) }
@@ -79,6 +81,8 @@
 .feature-note { border:0; font-size:.89rem; color:var(--color-body); align-items:flex-start; gap:12px }
 .feature-note .icon { margin-top:3px; color:var(--color-accent) }
 .archive,.library-index,.intro { max-width:760px; margin:0 }
+.archive section > h2 { font-size:1.1rem; letter-spacing:-.025em; padding-bottom:8px; border-bottom:var(--rule-key) }
+.archive section + section { margin-top:var(--space-lg) }
 .library-index .list-head { border-bottom:var(--rule-key); padding-bottom:18px }
 .library-index .list-head h1 { font-size:var(--text-article) }
 .library-index .list-head nav { display:flex; gap:18px; font-size:var(--text-sm); color:var(--color-muted) }

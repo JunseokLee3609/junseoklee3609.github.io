@@ -26,9 +26,11 @@ export function bookshelf(page, root) {
   const title = `<a href="${root}library.html" class="shelf-title">${icon('book')}Library</a>`;
   const tree = groups.map(([name,symbol,items])=>{
     const active = g=>g===page || g.items.includes(page);
-    const sub = g=>g.items.map(p=>link(p,p.series?`${p.chapter} · ${p.title}`:p.title)).join('');
+    const links = pages=>pages.map(p=>link(p,p.series?`${p.chapter} · ${p.title}`:p.title)).join('');
+    const sub = g=>g.sections ? g.sections.map(([label,pages])=>
+      `<div class="shelf-group"><strong>${esc(label)}</strong>${links(pages)}</div>`).join('') : links(g.items);
     const entries=items.map(g=>items.length===1 && name===g.title ? sub(g) : link(g)+
-      (active(g)||g.title==='사건 재구성'?`<div class="twigs">${sub(g)}</div>`:'')).join('');
+      (active(g)||g.sections?`<div class="twigs">${sub(g)}</div>`:'')).join('');
     return fold(name,symbol,entries,items.some(active)||['실험물리','이론물리'].includes(name));
   }).join('');
   return `<aside class="shelf"><button class="tree-switch" aria-controls="tree" aria-expanded="false">${icon('rows')} 주제 목차 ${icon('down')}</button>

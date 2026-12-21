@@ -23,14 +23,14 @@ function seriesLinks(root) {
     <span class="spine" aria-hidden="true">${icon('book')}</span>
     <span>${esc(g.title)}<small>글 ${g.items.length}편</small></span></a>`).join('');
 }
-function postList(items, root, inSeries = false) {
+function postList(items, root, inSeries = false, heading = 'h2') {
   if (!items.length) return '<p class="empty">아직 공개된 글이 없습니다.</p>';
   return `<ol class="post-list">${items.map(p => `<li>
     <a class="post-link" href="${root}${esc(p.href)}">
       <div class="meta"><strong>${inSeries ? chapter(p) : esc(p.topic)}</strong>
         ${!inSeries && p.series ? `<span>시리즈 · ${chapter(p)}</span>` : ''}
         ${date(p)}${sample(p)}</div>
-      <h2>${esc(p.title)}</h2><p>${esc(p.summary)}</p>
+      <${heading}>${esc(p.title)}</${heading}><p>${esc(p.summary)}</p>
       ${inSeries && p.formula ? `<span class="formula">${math(p.formula)}</span>` : ''}
     </a>
   </li>`).join('')}</ol>`;
@@ -38,10 +38,16 @@ function postList(items, root, inSeries = false) {
 function archive(page, root) {
   const byTopic = page.route === 'topics';
   const parent = byTopic ? topicIndex : seriesIndex;
+  function contents() {
+    if (page.sections) return page.sections.map(([label,items])=>
+      `<section><h2>${esc(label)}</h2>${postList(items,root,false,'h3')}</section>`).join('');
+    if (page.items) return postList(page.items,root,!byTopic);
+    return seriesLinks(root) || '<p class="empty">등록된 글이 없습니다.</p>';
+  }
   return `<div class="archive">
     <a class="trail" href="${root}${page.items ? parent.href : home.href}">${icon('back')}${page.items ? parent.title : '홈'}</a>
     <h1>${esc(page.title)}</h1>
-    ${page.items ? postList(page.items,root,!byTopic) : seriesLinks(root) || '<p class="empty">등록된 글이 없습니다.</p>'}
+    ${contents()}
   </div>`;
 }
 
@@ -60,7 +66,7 @@ function article(page, root) {
         ${crumbs}
         <h1>${esc(page.title)}</h1>
         ${page.english ? `<p lang="en">${esc(page.english)}</p>` : ''}
-        ${topic ? `<div class="meta">${topic}${group ? `<span>${chapter(page)}</span>` : ''}${date(page)}${sample(page)}</div>` : ''}
+        ${topic ? `<div class="meta">${topic}${page.subtopic ? `<span>${esc(page.subtopic)}</span>` : ''}${group ? `<span>${chapter(page)}</span>` : ''}${date(page)}${sample(page)}</div>` : ''}
       </header>
       <div class="prose">${embedLabs(page,html.replace('<!-- tracking-exercise -->',trackingExercise))}</div>
       <nav class="turn" aria-label="글 이동">${group

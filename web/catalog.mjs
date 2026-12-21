@@ -40,6 +40,11 @@ function collect(field, route) {
     ([title, items]) => ({title, items, href:groupHref(route,title), route}));
 }
 export const topics = collect('topic','topics');
+for (const topic of topics) {
+  if (!topic.items.some(p=>p.subtopic)) continue;
+  topic.sections = [...Map.groupBy(topic.items, p=>p.subtopic || '기타')];
+  topic.items = topic.sections.flatMap(([,items])=>items);
+}
 export const series = collect('series','series');
 for (const group of series) {
   group.items.sort((a,b) => Number(a.chapter)-Number(b.chapter));

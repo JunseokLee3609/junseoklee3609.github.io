@@ -1,4 +1,14 @@
 const $ = selector => document.querySelector(selector);
+// Old PF and heavy-ion bookmarks now point to labs in separate articles.
+function followMovedLab() {
+  const { hash } = location;
+  if (!hash.startsWith('#reco-cms-') || document.getElementById(hash.slice(1))) return;
+  const link = [...document.querySelectorAll('.prose a')].find(a=>a.hash===hash && a.origin===location.origin && a.pathname!==location.pathname);
+  if (link) location.replace(link.href);
+}
+followMovedLab();
+window.addEventListener('hashchange',followMovedLab);
+
 const root = document.documentElement;
 const theme = $('.theme');
 function showTheme() {
