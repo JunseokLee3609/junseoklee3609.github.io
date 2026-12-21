@@ -72,3 +72,25 @@
   .lab-controls,.lab-mode:not(:empty),.lab-steps:not(:empty) { gap:2px 10px }
 }
 @media(prefers-reduced-motion:reduce) { .experiment button[aria-pressed] { transition:none } }
+
+/* Same step controls and caption in the detector projections and calculation view. */
+.cms-toolbar,.cms-views,.cms-key { display:flex; align-items:center; flex-wrap:wrap; gap:3px 12px }
+.cms-toolbar { justify-content:space-between; margin-bottom:6px }
+.cms-lens button { min-width:32px; color:var(--color-alt) }
+.cms-lens button:not([aria-pressed]) { font-size:1.08rem }
+@media(max-width:410px) {
+  .cms-views,.cms-toolbar { gap:0 5px }
+  .cms-lens button { min-width:27px }
+}
+.experiment .cms-angle[hidden],.cms-key[hidden] { display:none }
+.experiment canvas.cms-section { cursor:crosshair; max-width:610px; aspect-ratio:auto }
+.cms-key { font-size:.78rem; line-height:1.65; color:var(--color-muted); gap:2px 13px; margin:6px 0 10px }
+.cms-key span::before { content:""; display:inline-block; width:10px; height:7px; margin-right:5px; background:var(--beam-one) }
+.cms-key span:nth-child(2)::before { background:var(--measurement) }
+.cms-key span:nth-child(3)::before { background:var(--amber) }
+.cms-key span:nth-child(4)::before { background:var(--detector-field) }
+.cms-key span:nth-child(5)::before { background:var(--detector-steel) }
+.cms-key span:nth-child(6)::before { background:var(--detector-muon) }
+.cms-notes { margin-top:10px; color:var(--color-muted); font-size:.83rem; line-height:1.7 }
+.cms-notes summary { color:var(--color-alt); padding-block:6px }
+.prose .cms-notes p { margin:6px 0 9px }

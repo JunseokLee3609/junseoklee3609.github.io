@@ -1,4 +1,5 @@
 import { strict as assert } from 'node:assert';
+import './check-cms.mjs';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { posts, topics, series } from './catalog.mjs';
@@ -42,6 +43,13 @@ const explore = read('_site/explore.html');
 const tracking = read('_site/notes/cms-tracking.html');
 for (const p of posts) assert(book.includes('href="'+p.href+'"'),p.href);
 const embedded = html=>[...html.matchAll(/data-scenes="([^"]+)"/g)].flatMap(m=>m[1].split(' '));
+const detectorPages=posts.flatMap(p=>[...read('_site/'+p.href).matchAll(/data-scenes="([^"]+)"[^>]*>([\s\S]*?)<\/figure>/g)])
+  .filter(([,id,figure])=>figure.includes('class="cms-views"'));
+assert.equal(detectorPages.length,13,'Inline CMS detector views');
+for(const [,id,figure] of detectorPages){
+  assert.match(id,/^(response|tracks|vertex|reco|analysis)-cms(?:-|$)/);
+  for(const part of ['cms-angle','cms-lens','cms-key','cms-notes'])assert(figure.includes(part),id+': '+part);
+}
 const beamPath = ['source','linac','foil','leir','ps','strip','sps','lhc','ip-cms','dump-cms'];
 const shelf = html=>html.match(/<aside class="shelf">[\s\S]*?<\/aside>/)?.[0];
 assert(shelf(explore)?.includes('aria-label="주제 목차"'));

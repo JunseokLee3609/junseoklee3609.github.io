@@ -58,6 +58,10 @@ function mount(figure) {
   const steps=select('.lab-steps'), modes=select('.lab-mode'), caption=select('figcaption');
   const keys=figure.dataset.scenes.split(' ');
   const beam=canvas.id==='ionView' ? beamController(keys,activate,draw) : null;
+  const views=select('.cms-views'), detector=views&&cmsDisplay.create(canvas);
+  const lens=select('.cms-lens'), inclination=select('.cms-angle'), eta=inclination?.querySelector('input');
+  const variableEta=!['vertex-cms','reco-cms-jet','reco-cms-met','analysis-cms'].includes(keys[0]);
+  let view=['vertex-cms','analysis-cms'].includes(keys[0])?1:0;
   let id, lesson, flow, state, visible=false, playing=!reduced.matches, frame=0, previous=0;
   let time=0, value, slider, out, variant=0, layer=3, species=0, inputs, accept, step=-1;
   function buttons(host,labels,active,change) {
@@ -115,13 +119,24 @@ function mount(figure) {
     let title,detail;
     if(flow){
       detail=flow.notes[i]; title=flow.labels[i];
-      if(lesson){title=flow.math[i]+' → '+flow.results[i];}
+      if(lesson){
+        title=flow.math[i]+' → '+flow.results[i];
+        if(view!==2){
+          if(lesson.key==='jet'&&!i)detail='세 PF 후보의 급속도는 모두 0입니다. 횡단면에서 A와 B는 방위각이 0.18 rad만큼 떨어져 있습니다.';
+          if(lesson.key==='photon'&&i===2)detail='확대창의 다섯 셀에 남은 에너지(GeV)를 더합니다. 막대 길이는 상대적인 셀 에너지를 나타냅니다.';
+          if((lesson.key==='charged'||lesson.key==='neutral')&&i>=4&&flow.n)detail+=' 보라색은 중성 강입자에 배분한 신호입니다.';
+          if(view===1&&['met','jet'].includes(lesson.key))detail+=' 방위각과 횡운동량 벡터는 횡단면에서 확인하세요.';
+        }
+      }
       if(id==='trigger')title=e.match?'HLT 예시 경로 통과':'HLT 예시 경로 탈락';
       if(id==='l1')title=accept?'L1 승인 · 판독 진행':'L1 거부 · 판독하지 않음';
       if(id==='daq')title='L1 승인 예시 · 검출기 조각을 한 사건으로 조립';
       if(id==='analysis')title='보정 후 pₜ = '+e.corrected.toFixed(1)+' GeV';
       if(id==='digi')title='ADC 최대값 '+Math.max(...e.adc)+' · 기준선 8';
-      if(id==='vertex')title='적합 위치 z = '+e.z.toFixed(2)+' mm';
+      if(id==='vertex'){
+        title='적합 위치 z = '+e.z.toFixed(2)+' mm';
+        if(view===1&&i>=1)detail+=' 가로선은 각 궤적의 z 측정값에서 ±1σ 범위입니다.';
+      }
     }else if(id==='reco'){
       const s=state.sample;
       title=s.name+' · '+(layer===3?s.estimate:leadPF.layers[layer][0]);
@@ -129,7 +144,8 @@ function mount(figure) {
     }else [title,detail]=beamResult(id,state);
     caption.firstElementChild.textContent=title;
     caption.lastElementChild.textContent=detail;
-    canvas.setAttribute('aria-label',title+'. '+detail);
+    const prefix=detector?views.children[view].textContent+(inclination.hidden?'':' η '+eta.value)+' · ':'';
+    canvas.setAttribute('aria-label',prefix+title+'. '+detail);
   }
   function draw(){
     // In Linac3, phase is the RF angle, not a lesson's animation clock.
@@ -140,7 +156,8 @@ function mount(figure) {
       if(flow)mark(steps.children,index);
       describe(index);
     }
-    leadDiagrams.draw(id,time,state,5,canvas);
+    if(detector&&view!==2)detector.draw(id,state,time,view===1,inclination.hidden?0:eta.valueAsNumber);
+    else leadDiagrams.draw(id,time,state,5,canvas);
     beam?.draw(time,state,playing&&visible);
   }
   function tick(now){
@@ -167,12 +184,12 @@ function mount(figure) {
     if(id==='trigger') ['HF−','HF+','ZDC ≥ 1 n'].forEach((label,i)=>check(label,v=>inputs[i]=v));
     if(id==='dump'||lesson)buttons(controls,lesson?.options??['운전 종료','보호 인터록'],0,i=>{
       variant=i;
-      if(lesson)pauseAt(flow.labels.length-1);
+      if(lesson)pauseAt(step);
       update();
     });
     if(id==='reco'&&!lesson){
       buttons(controls,leadPF.samples.map(s=>s.name),species,i=>{species=i;update();});
-      buttons(steps,leadPF.layers.map(l=>l[0]),layer,i=>{layer=i;update();});
+      buttons(steps,leadPF.layers.map(l=>l[0]),layer,i=>{layer=i;time=3.68;update();});
     }
     time=leadDiagrams.sceneTime(id,0,true)||1.6;
     update();
@@ -182,6 +199,36 @@ function mount(figure) {
       step=-1; draw();
     }
     sync();
+  }
+  if(detector){
+    const labels=['횡단면','종단면','계산도'];
+    const automatic=lens.querySelector('[data-factor="0"]');
+    function zoom(factor,point){
+      detector.zoom(factor,point);
+      automatic.setAttribute('aria-pressed',String(!factor));
+      if(state)draw();
+    }
+    for(const button of lens.querySelectorAll('button')){
+      button.onclick=()=>zoom(Number(button.dataset.factor));
+    }
+    canvas.onclick=e=>{
+      if(view!==2)zoom(1,[e.offsetX,e.offsetY]);
+    };
+    function switchView(i){
+      view=i;
+      inclination.hidden=i!==1||!variableEta;
+      lens.hidden=select('.cms-key').hidden=i===2;
+      canvas.classList.toggle('cms-section',i!==2);
+      if(i===2)canvas.style.height='';
+      step=-1;
+      zoom(0);
+    }
+    buttons(views,labels,view,switchView);
+    eta.oninput=()=>{
+      inclination.querySelector('output').value=eta.valueAsNumber.toFixed(1);
+      step=-1;zoom(0);
+    };
+    switchView(view);
   }
   if(!beam&&keys.length>1){
     buttons(modes,keys.map(k=>recoLab[k.split('-')[2]]?.name??k.split('-')[0].toUpperCase()),0,i=>{
