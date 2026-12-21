@@ -1,0 +1,280 @@
+// The shared player supplies the stage and its reveal fraction. All geometry below
+// is in CSS pixels; the model owns the physical units and the reported values.
+function drawTrack(canvas,id,s,stage,t){
+  const w=Math.max(248,canvas.getBoundingClientRect().width),h=284;
+  const c=drawing(canvas,w,h)?.context;
+  if(!c)return;
+  const {cyan,amber,white,muted,line,ion,measurement:green,surface}=ink;
+  const mid=w/2,cy=136,lo=16,hi=w-lo;
+  const f=(v,d=2)=>v.toFixed(d);
+  const txt=(str,x,y,color=muted,align='left',bold=false,size=12)=>label(c,String(str),x,y,{color,align,bold,size});
+  const center=(str,x,y,color,bold)=>txt(str,x,y,color,'center',bold);
+  const right=(str,x,y,color,bold)=>txt(str,x,y,color,'right',bold);
+  const path=(points,col=line,l=1,dash=[])=>{
+    c.setLineDash(dash);traced(c,points,col,l);c.setLineDash([]);
+  };
+  const seg=(a,b,...styles)=>path([a,b],...styles);
+  const dot=(p,col,r=3)=>disc(c,...p,r,col);
+  const ring=([x,y],r,col,l=1)=>{
+    c.beginPath();c.arc(x,y,r,0,tau);c.strokeStyle=col;c.lineWidth=l;c.stroke();
+  };
+  const cross=([x,y],col,r=4)=>{
+    seg([x-r,y-r],[x+r,y+r],col,1.8);seg([x-r,y+r],[x+r,y-r],col,1.8);
+  };
+  const at=(a,b,u)=>a.map((n,i)=>mix(n,b[i],u));
+  function vector(a,b,col,u=1,l=2){
+    const end=at(a,b,u), dx=end[0]-a[0],dy=end[1]-a[1];
+    seg(a,end,col,l);
+    if(Math.hypot(dx,dy)>7)arrow(c,...end,Math.atan2(dy,dx),col,6);
+  }
+  function header(a,b){txt(a,lo,15,white,'left',true);right(b,hi,15);}
+  function footer(...rows){
+    seg([lo,249],[hi,249]);
+    rows.forEach(([str,col],i)=>center(str,(i+.5)*w/rows.length,267,col,true));
+  }
+  function band(x,y,r,col){
+    seg([x-r,y],[x+r,y],col,2);
+    for(const i of [-1,1])seg([x+i*r,y-5],[x+i*r,y+5],col,1.6);
+    dot([x,y],col,3);
+  }
+  function tracker(){
+    const params=id==='parameters',rz=params&&stage===1,zoom=params&&stage===2;
+    const scale=89,origin=[mid,cy],layers=cmsGeometry.barrel;
+    const xy=p=>[mid+p.x*scale,cy-p.y*scale];
+    const side=p=>[mid+p.z*(mid-18)/2.85,226-p.r*157];
+    const project=rz?side:xy;
+    if(zoom){
+      header('빔 축 근처 · x–y','눈금 1 mm');
+      const unit=34, u=Math.cos(s.phi),v=Math.sin(s.phi);
+      for(let i=-3;i<=3;i++){
+        seg([mid+unit*i,34],[mid+unit*i,238],i?line:muted);
+        seg([mid-102,cy+i*unit],[mid+102,cy+i*unit],i?line:muted);
+      }
+      const foot=[mid-unit*s.d*v,cy-unit*s.d*u],tangent=k=>[foot[0]+u*k,foot[1]-v*k];
+      seg(tangent(-66),tangent(66),cyan,1.6,[4,4]);
+      vector(foot,tangent(63),cyan,t);
+      seg(origin,at(origin,foot,t),amber,3);
+      ring(origin,4,white,1.5);dot(foot,amber,3.5);
+      right('x',mid+114,cy,white);center('y',mid-9,38,white);
+      footer(['dₓᵧ '+f(s.d,1)+' mm',amber],['φ '+f(s.phi)+' rad',cyan]);
+      return;
+    }
+    if(rz){
+      header('종단면 · r–z','r, z  [m]');
+      seg([lo,226],[hi,226],muted);seg([mid,42],[mid,226],muted);
+      center('r',mid,33);right('z',hi,236);
+      for(const n of [-2,-1,0,1,2])center(n,side({z:n,r:0})[0],237);
+      layers.forEach(([r,z],i)=>seg(side({r,z:-z}),side({r,z}),i<4?ion:line,1.4));
+      for(const [z,a,b] of cmsGeometry.disks)for(const sign of [-1,1]){
+        seg(side({r:a,z:z*sign}),side({r:b,z:z*sign}),z<.6?ion:line,1.4);
+      }
+    }else{
+      header('횡단면 · x–y','B = 3.8 T ⊙');
+      seg([mid-104,cy],[mid+104,cy]);seg([mid,32],[mid,240]);
+      center('x',mid+111,cy);center('y',mid-10,34);
+      layers.forEach(([r],i)=>ring(origin,r*scale,i<4?ion:line));
+    }
+    const progress=params||stage<2?t:1;
+    const pts=s.path.map(project),n=Math.round(progress*(pts.length-1));
+    if(!params&&stage===0)path(pts,muted,1,[3,5]);
+    else path(pts.slice(0,n+1),cyan,2.4);
+    s.hits.forEach((hit,i)=>{
+      if((params||!stage)&&hit.s>s.path[n].s)return;
+      const p=project(hit);
+      if(i===s.missing)cross(p,amber);
+      else{dot(p,surface,3.5);dot(p,hit.pixel?ion:green,2.55);}
+    });
+    if(t<1&&n>0&&(params||stage!==2))dot(pts[n],cyan,4);
+    if(!rz&&((params&&!stage)||stage===2)){
+      vector(xy(s.path[0]),[mid+67*Math.cos(s.phi),cy-67*Math.sin(s.phi)],amber,t,2.4);
+    }
+    if(params)footer(['q/p '+f(s.q/s.p,3),cyan],['λ '+f(s.lambda),white],['φ '+f(s.phi),amber]);
+    else if(!stage)footer(['픽셀 '+s.pixels,ion],['스트립 '+(s.n-s.pixels),green],['누락 '+(s.missing>=0?1:0),amber]);
+    else footer(['R '+f(s.radius)+' m',cyan],['|p| '+f(s.p)+' GeV',white]);
+  }
+  function impact(){
+    header('횡단면 · μm',['기준: PV','기준: 빔 스폿','기준: 원점'][s.ref]);
+    const u=s.ux,v=s.uy, tangent=l=>[s.v[0]+u*l,s.v[1]+v*l];
+    const a=tangent(104),b=tangent(-Math.hypot(s.v[0]-s.foot[0],s.v[1]-s.foot[1])-60);
+    const points=[a,b,s.pv,s.b,s.v,s.foot];
+    const bounds=i=>[Math.min(...points.map(p=>p[i])),Math.max(...points.map(p=>p[i]))];
+    const [x0,x1]=bounds(0),[y0,y1]=bounds(1), k=Math.min((w-54)/(x1-x0),132/(y1-y0),1.35);
+    const map=([x,y])=>[mid+(x-(x0+x1)/2)*k,111-(y-(y0+y1)/2)*k];
+    const pv=map(s.pv),vertex=map(s.v),ref=map(s.b),foot=map(s.foot);
+    seg(map(b),vertex,muted,1.3,[4,4]);
+    vector(pv,vertex,ion,stage?1:Math.min(1,2*t));
+    vector(vertex,map(a),cyan,stage?1:Math.max(0,2*t-1));
+    if(stage){
+      seg(ref,at(ref,foot,stage===1?t:1),amber,2.5);
+      if(Math.abs(s.d*k)>14){
+        const l=7*Math.sign(s.d),corner=[foot[0]-u*7,foot[1]+v*7];
+        path([corner,[corner[0]+v*l,corner[1]+u*l],[foot[0]+v*l,foot[1]+u*l]],amber,1.5);
+      }
+      dot(foot,amber);
+    }
+    dot(pv,ion,4);dot(vertex,cyan,4);ring(ref,6,white,1.7);
+    center('PV',pv[0],pv[1]+17,ion,true);
+    center('생성',vertex[0],vertex[1]-16,cyan,true);
+    const extent=Math.max(100,Math.ceil((Math.abs(s.d)+s.error)/50)*50),unit=(mid-31)/extent;
+    seg([lo,220],[hi,220]);seg([mid,212],[mid,227],muted);
+    txt('−'+extent,lo,235);center(0,mid,235);right('+'+extent,hi,235);
+    if(stage)band(mid+s.d*unit*(stage===1?t:1),220,stage===2?s.error*unit*t:0,amber);
+    footer(['dₓᵧ '+f(s.d,1)+' μm',amber],['σ '+f(s.error,1)+' μm',white]);
+  }
+  function covariance(){
+    if(!stage){
+      header('오차 타원','Δχ² = 1');
+      const x=Math.min(mid-36,160)/45,y=80/1.1;
+      seg([lo,cy],[hi,cy],muted);seg([mid,38],[mid,230],muted);
+      right('δdₓᵧ (μm)',hi,cy+18);txt('δφ (mrad)',mid+7,37);
+      txt('+1',mid+4,cy-y);txt('−1',mid+4,cy+y);
+      for(const i of [-40,40])center(i,mid+i*x,cy-12);
+      const pts=Array.from({length:121},(_,i)=>{
+        const a=tau*i/120, dx=Math.cos(a),dy=s.rho*dx+Math.sqrt(1-s.rho**2)*Math.sin(a);
+        return [mid+x*s.sd*dx,cy-y*s.sp*dy];
+      });
+      path(pts,line,1.5);const n=Math.round(120*t);
+      path(pts.slice(0,n+1),cyan,2.4);dot(pts[n],cyan,3.8);
+      seg([mid-s.sd*x,cy+s.rho*s.sp*y],[mid+s.sd*x,cy-s.rho*s.sp*y],amber,1.4,[4,3]);
+    }else{
+      header('예측 범위 · ±1σ','δy (μm)');
+      const x=l=>38+(w-61)*l/100;
+      const limit=10*Math.ceil(Math.max(s.width(100),s.width(100,0))/10), y=78/limit;
+      for(const n of [-limit,0,limit]){
+        seg([38,cy+n*y],[hi,cy+n*y],n?line:muted);right(-n,32,cy+n*y);
+      }
+      const edge=(sign,r,u)=>Array.from({length:101},(_,i)=>[x(i*u),cy+sign*y*s.width(i*u,r)]);
+      const u=stage===1?t:1,top=edge(-1,s.rho,u),bottom=edge(1,s.rho,u);
+      c.save();c.globalAlpha=.13;path([...top,...bottom.toReversed()],cyan);c.fillStyle=cyan;c.fill();c.restore();
+      path(top,cyan,2);path(bottom,cyan,2);
+      if(stage===2)for(const side of [-1,1])path(edge(side,0,t),amber,1.7,[4,4]);
+      seg([x(s.L),39],[x(s.L),222],white,1,[2,4]);
+      for(const sign of [-1,1])dot([x(s.L),cy+sign*y*s.sigma],cyan);
+      txt('0',38,232);center('50',x(50),232);right('100 mm',hi,232);
+    }
+    footer(['ρ '+f(s.rho),white],['σ '+f(s.sigma,1),cyan],['ρ=0: '+f(s.independent,1),amber]);
+  }
+  function quality(){
+    header('층별 측정','안쪽 → 바깥쪽');
+    const dx=(w-44)/13;
+    seg([22,49],[w-22,49]);
+    for(let i=0;i<14;i++){
+      const x=22+i*dx;
+      if(stage||i<=13*t){
+        if(s.missing.includes(i))cross([x,49],amber);
+        else dot([x,49],i<4?ion:green,4);
+      }else ring([x,49],3,line);
+      center(i+1,x,69);
+    }
+    if(stage===1){
+      txt('표준화 잔차 예시',lo,99,white);right('r / σ',hi,99);
+      for(const z of [-3,0,3]){
+        const y=175-z*14;
+        seg([lo+24,y],[hi,y],z?line:muted,1,z?[3,3]:[]);txt(z,lo,y);
+      }
+      s.residuals.forEach((z,i)=>{
+        if(z===null)return;
+        const x=lo+24+i*(w-62)/13, y=175-14*z*t;
+        seg([x,175],[x,y],cyan,1.8);dot([x,y],Math.abs(z)>3?amber:cyan);
+      });
+      return footer(['자유도 '+s.ndof,white],['χ² '+f(s.chi*s.ndof,1),cyan],['χ²/ndof '+f(s.chi,1),white]);
+    }
+    const x0=Math.max(101,w*.28),x1=hi-30,unit=(x1-x0)/6;
+    txt('최소 층 수',lo,99);center('χ²/ndof 상한',mix(x0,x1,.5),99);
+    for(const i of [0,3,6])center(i,x0+i*unit,119);
+    s.cuts.forEach(([n,max],i)=>{
+      const y=143+i*39,pass=s.level>=i;
+      txt(s.workingPoints[i],lo,y,white);right(n,x0-7,y+13,s.n>=n?green:amber);
+      seg([x0,y],[x1,y],line,3);
+      seg([x0,y],[x0+max*unit,y],cyan,4);
+      center(max,x0+max*unit,y+15,cyan);
+      if(stage)dot([x0+unit*s.chi,y],white,4);
+      if(stage===2&&i<=t*3)right(pass?'통과':'탈락',hi,y,pass?green:amber,true);
+    });
+    footer(['측정 '+s.n,green],['χ²/ndof '+f(s.chi,1),white],['IP '+f(s.d/20,1)+'σ',amber]);
+  }
+  function efficiency(){
+    header('참입자 7개','선택 '+s.count+' / 9');
+    const truth=i=>[64,49+i*29],rec=i=>[w-68,45+i*23];
+    for(const row of s.rows){
+      const {i,truth:j,duplicate,selected}=row,b=rec(i),col=selected?j<0?amber:duplicate?ion:cyan:line;
+      const u=stage?1:clamp(t*9-i,0,1);
+      if(j>=0&&selected){
+        const a=truth(j);
+        seg(a,at(a,b,u),col,duplicate?2:1.6,duplicate?[4,4]:[]);
+      }
+      dot(b,col,3.8);txt('T'+(i+1),b[0]+10,b[1],selected?white:muted);
+      if(stage===2&&selected&&i<=t*9){
+        if(j<0)cross([hi-8,b[1]],amber);
+        if(duplicate)right('중복',hi,b[1],ion,true);
+        if(j>=0&&!duplicate)ring(b,7,green,1.5);
+      }
+    }
+    for(let i=0;i<s.truth;i++){
+      const a=truth(i),ok=s.seen.has(i);
+      txt('P'+(i+1),lo,a[1],white);
+      dot(a,ok?cyan:muted,4);
+      if(stage&&i<=(stage===1?t:1)*7){
+        if(ok)ring(a,7,green,1.6);else cross([a[0]-15,a[1]],amber);
+      }
+    }
+    footer(['연결 '+s.matched+'/7',green],['가짜 '+s.fake,amber],['중복 '+s.dup,ion]);
+  }
+  function secondary(){
+    header('횡단면 · mm','딸입자 π⁺, π⁻');
+    const unit=Math.min((w-66)/47,6),pv=[29,117],sv=[29+s.length*unit,117];
+    const along=(a,d)=>[sv[0]+d*Math.cos(a),sv[1]-d*Math.sin(a)];
+    const len=unit*14;
+    seg(pv,sv,muted,1.2,[3,3]);
+    for(const sign of [-1,1]){
+      const a=s.alpha+sign*25*Math.PI/180, end=along(a,len),color=sign===1?cyan:ion;
+      seg(end,at(end,sv,stage?1:t),color,2.4);
+      center(sign===1?'π⁺':'π⁻',end[0]+9,end[1],color,true);
+    }
+    dot(pv,white,4);center('PV',pv[0],138,white,true);
+    if(stage||t>.96){dot(sv,amber,4);center('SV',sv[0],97,amber,true);}
+    if(stage===2){
+      const foot=along(s.alpha,-s.projection*unit);
+      seg(sv,at(sv,foot,t),green,1.7,[5,3]);seg(pv,foot,amber,1.3,[3,3]);
+      vector(sv,along(s.alpha,len*1.12),green,t,2.5);
+    }
+    const zscale=(mid-44)/1.1;
+    seg([lo,218],[hi,218]);seg([mid,201],[mid,235],muted,1,[3,3]);
+    if(stage){
+      const dx=zscale*s.dz/2*(stage===1?t:1);
+      band(mid-dx,210,zscale*.1,cyan);band(mid+dx,227,zscale*.1,ion);
+    }
+    txt('z',lo,203);right('mm',hi,235);
+    footer(['|Δz| '+f(s.dz),white],['Lₓᵧ '+f(s.projection),green],['cos α '+f(s.cos,3),amber]);
+  }
+  function mass(){
+    if(!stage){
+      header('운동량 · GeV','η₁ = η₂ = 0');
+      const x=Math.cos(s.a),y=Math.sin(s.a),k=Math.min((w-52)/Math.max(s.px,.01),90/(Math.max(s.pt1,s.pt2)*Math.max(y,.01)),47);
+      const o=[mid-s.px*k/2,cy],a=[o[0]+x*k*s.pt1,cy-y*k*s.pt1],b=[o[0]+x*k*s.pt2,cy+y*k*s.pt2];
+      const sum=[o[0]+s.px*k,cy-s.py*k];
+      seg([lo,cy],[hi,cy]);seg([o[0],39],[o[0],234]);
+      vector(o,a,cyan);vector(o,b,ion);
+      seg(a,at(a,sum,t),ion,1.7,[4,3]);
+      vector(o,sum,amber,t,2.6);dot(o,white,3.5);
+      footer(['p⁺ '+f(s.pt1,1),cyan],['p⁻ '+f(s.pt2,1),ion],['합 '+f(s.p),amber]);
+    }else{
+      header(stage===1?'에너지 합 · GeV':'쌍의 질량 · GeV',s.pairs[s.hypothesis]);
+      const x0=lo+39,x1=hi-58,k=(x1-x0)/Math.max(...s.values.map(v=>stage===1?v.e1+v.e2:v.m));
+      s.values.forEach((v,i)=>{
+        const y=60+i*52,on=i===s.hypothesis,l=on?8:4;
+        txt(s.pairs[i],lo,y,on?white:muted,'left',on);
+        seg([x0,y],[x1,y],line,1);
+        if(stage===1){
+          const split=x0+v.e1*k*t;
+          seg([x0,y],[split,y],cyan,l);seg([split,y],[split+v.e2*k*t,y],ion,l);
+        }else seg([x0,y],[x0+v.m*k*t,y],on?amber:muted,l);
+        right(f(stage===1?v.e1+v.e2:v.m,3),hi,y,on?white:muted,on);
+      });
+      if(stage===1)footer(['E⁺ '+f(s.e1,3),cyan],['E⁻ '+f(s.e2,3),ion]);
+      else footer(['ΣE '+f(s.e1+s.e2,3),white],['|Σp| '+f(s.p,3),cyan],['M '+f(s.m,3),amber]);
+    }
+  }
+  const draw={record:tracker,parameters:tracker,impact,covariance,quality,efficiency,secondary,mass};
+  draw[id]();
+}

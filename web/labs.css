@@ -94,3 +94,10 @@
 .cms-notes { margin-top:10px; color:var(--color-muted); font-size:.83rem; line-height:1.7 }
 .cms-notes summary { color:var(--color-alt); padding-block:6px }
 .prose .cms-notes p { margin:6px 0 9px }
+
+.experiment[data-interactive] canvas { aspect-ratio:auto; max-width:600px; height:284px }
+.experiment[data-interactive] .lab-controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); column-gap:22px }
+.experiment[data-interactive] [role=group] { display:flex; gap:4px 8px; flex-wrap:wrap }
+.experiment[data-interactive] .lab-mode { column-gap:20px }
+.experiment[data-interactive] label.range { gap:6px; white-space:nowrap }
+.experiment[data-interactive] output { font-variant-numeric:tabular-nums; color:var(--color-ink) }

@@ -1,0 +1,49 @@
+---
+topic: 사건 재구성
+subtopic: 트랙 물리량
+english: Five helix parameters
+summary: 전하와 운동량, 두 방향각, 빔 축에 대한 두 변위로 같은 나선을 횡단면과 종단면에서 읽는다.
+order: 2.2
+scenes: [track-parameters]
+---
+
+# 나선을 정하는 다섯 수
+
+위치 세 성분과 운동량 세 성분을 더하면 여섯이다. 그런데 자기장 속 궤적에는 왜 다섯 수면 충분할까? 같은 나선 위에서 출발점을 조금 옮기면 여섯 성분이 달라져도 **그리는 선은 같다.** 어느 점에서 상태를 적을지 정하면 이 중복이 사라진다.
+
+## 곡률에서 읽는 것은 횡운동량
+
+빔 축을 $z$로 두고 자기장이 $+z$를 향한다고 하자. 균일한 장에서 물질 효과를 무시하면 횡단면은 원이고 $z$ 방향 속도는 일정하다. $q$는 기본 전하 단위의 부호 있는 전하수다.
+
+$$
+R\,[\mathrm{m}]\simeq \frac{p_{\mathrm T}\,[\mathrm{GeV}]}{0.300\, |q| B\,[\mathrm{T}]}.
+$$
+
+여기서는 $c=1$이다. $B=3.8$ T, $p_{\mathrm T}=1.4$ GeV, $|q|=1$이면 $R\simeq1.23$ m다. 반지름은 운동량이 클수록 **커진다**. 반지름의 역수인 곡률의 크기가 $|q|/p_{\mathrm T}$에 비례한다.
+
+## 다섯 값의 좌표계
+
+`reco::Track`의 표준 공분산에서 쓰는 순서는 다음과 같다.
+
+$$
+\left(q/p,\ \lambda,\ \phi,\ d_{xy},\ d_{sz}\right).
+$$
+
+- $p=|\vec p|=p_{\mathrm T}\cosh\eta$다. 첫 성분은 $q/p_{\mathrm T}$가 아니다.
+- $\lambda=\pi/2-\theta$는 횡단면에서 위아래로 기울어진 각이다. $\tan\lambda=p_z/p_{\mathrm T}=\sinh\eta$이며 $\theta$는 $+z$에서 잰 극각이다.
+- $\phi$는 위치 벡터가 아니라 **운동량**을 $x$–$y$ 평면에 투영한 방위각이다.
+- $d_{xy}$는 기준 위치에서 궤적까지의 부호 있는 횡방향 변위다. 종방향 매개변수는 $d_{sz}=d_z\cos\lambda$다. 따라서 일반적으로 $d_{sz}$와 $d_z$가 다르다.
+
+## 같은 나선을 세 가지 배율로 보기
+
+<!-- lab: track-parameters -->
+
+1. **횡단면:** $p_{\mathrm T}$를 고정하고 $\eta$를 바꿔 보자. $q/p$가 변해도 횡방향 곡률은 같다. 보이는 원호 길이는 트래커에서 빠져나가는 위치에 따라 달라진다.
+2. **종단면:** $\eta$를 $+1$과 $-1$로 바꾼다. 같은 반지름에 도달할 때 $z$ 변화량의 부호가 반대다. 세로축은 횡방향 경로 길이가 아니라 빔 축으로부터의 반지름이므로 선이 완전히 곧을 필요는 없다.
+3. **최근접점 확대:** $\phi=0$으로 두면 접선은 $+x$를 향한다. $d_{xy}$가 양수이면 최근접점은 $+y$ 쪽이다. $d_z$만 바꾸면 이 횡단면의 점은 움직이지 않는다.
+
+실습은 빔 축에 가장 가까운 점을 $( -d_{xy}\sin\phi, d_{xy}\cos\phi,d_z )$로 놓는다. 미터 단위 검출기와 밀리미터 단위 변위를 구분하기 위해 마지막 장면은 국소 접선만 그린다. 각도 입력은 도, 계산은 라디안이다.
+
+[CMS WorkBook: 트랙 매개변수](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookTrackAnalysis) · [CMS TrackBase의 좌표와 공분산 정의](https://github.com/cms-sw/cmssw/blob/CMSSW_10_6_18/DataFormats/TrackReco/interface/TrackBase.h)
+
+[다음: 기준점을 바꾸면 달라지는 충돌 매개변수](cms-impact.qmd)

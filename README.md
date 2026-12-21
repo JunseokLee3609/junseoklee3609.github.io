@@ -51,6 +51,10 @@ chapter: "01"
 - `pbpb/`는 PbPb 전용 정적 내보내기입니다. 교체할 때는 독립 내보내기의 출력만 사용하고 원본 저장소나 다른 프로젝트를 복사하지 마세요. 내보낸 파일 전체가 공개될 수 있으니 사진 출처와 공개 범위를 확인하세요. 웹사이트용 탐색 링크는 빌드할 때만 적용됩니다.
 - 궤적 재구성 실습은 `notes/cms-tracking.qmd`의 `<!-- tracking-exercise -->` 위치에 표시되며 내보낸 예제의 실제 계산 결과를 사용합니다.
 
+- 트랙 분석 8개 실습은 `web/track-model.js`에서 조작 항목·물리 계산·단계 설명을 정의하고 `web/motion/track.js`에서 그립니다. `web/check-track.mjs`가 좌표·단위·선택 기준·분모와 질량 계산을 검사합니다. 예시 표본과 분류 기준은 실제 CMS 데이터나 표준 선택값이 아닙니다.
+
+- 새 실습 묶음은 `web/explorer.mjs`의 `labSets`에 등록합니다. `prefix`가 `track`이면 `web/track-model.js`에서 `model` 이름의 객체를, `web/motion/track.js`에서 `draw` 이름의 함수를 사용합니다. 한 실습은 `name`, `labels`, `controls`, `calculate(입력값)`으로 구성하고, 계산 결과에 단계별 `captions`를 넣습니다. 그리기 함수는 `(canvas, id, state, stage, progress)`를 받습니다.
+
 ## 미리보기
 
 새 컴퓨터에는 Node.js 22.12 이상(권장 24)을 설치하고 처음 한 번 `npm ci --ignore-scripts`를 실행합니다.

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { icon } from './art.mjs';
 import { esc } from './render.mjs';
+import { posts as articles } from './catalog.mjs';
 
 // Use the exported lesson's own states and calculations for the inline exercise.
 const lessons = runInNewContext(readFileSync('pbpb/lead-after.js', 'utf8') + '\nrecoLab;', {lang: ko => ko});
@@ -13,10 +14,25 @@ export const stages = [
   ['vertex-cms','꼭짓점'], ['reco-cms','Particle Flow'], ['analysis-cms','중이온 분석'], ['dump-cms','빔 덤프']
 ];
 const comparisons = Object.entries(lessons).map(([key,mod]) => ['reco-cms-'+key,mod.name,mod.options]);
-export const scenes = [...stages,...comparisons];
-export const sceneEntries = scenes.map(([id,name,options])=>({
-  title:name, english:id, topic:options?'RECO 비교 실습':'LHC Explorer', href:simulator+'#'+id,
-  summary:options ? options.join(' / ') : 'PbPb · '+id.split('-')[0], body:'CMS PbPb '+id.replaceAll('-',' ')+(id.includes('track')?' Tracking 궤적 재구성 트랙 CKF':'')
+// One registration per set of article labs. The same model supplies metadata
+// at build time and live values in the browser, outside the PbPb export.
+const declared = new Set(articles.flatMap(article=>article.scenes??[]));
+const labSets = [
+  {prefix:'track', model:'trackLabs', draw:'drawTrack', keywords:'Track Analysis 트랙'},
+  {prefix:'pme', model:'pmeLabs', draw:'drawPme', keywords:'PF 뮤온 전자'},
+  {prefix:'gjm', model:'gjmLabs', draw:'drawGjm', keywords:'광자 제트 MET'}
+].filter(set=>[...declared].some(id=>id.startsWith(set.prefix+'-')));
+const modelSource = prefix=>readFileSync(`web/${prefix}-model.js`,'utf8');
+const inlineScenes = labSets.flatMap(({prefix,model,keywords})=>{
+  const labs=runInNewContext(modelSource(prefix)+';'+model+';');
+  return Object.entries(labs).filter(([key])=>declared.has(prefix+'-'+key))
+    .map(([key,lab])=>[prefix+'-'+key,lab.name,lab.labels,keywords]);
+});
+export const scenes = [...stages,...comparisons,...inlineScenes];
+export const sceneEntries = scenes.map(([id,name,options,keywords])=>({
+  title:name, english:id, topic:keywords?'본문 실습':options?'RECO 비교 실습':'LHC Explorer', href:simulator+'#'+id,
+  summary:options ? options.join(' / ') : 'PbPb · '+id.split('-')[0],
+  body:keywords?'CMS '+keywords+' '+id.replaceAll('-',' '):'CMS PbPb '+id.replaceAll('-',' ')+(id.includes('track')?' Tracking 궤적 재구성 트랙 CKF':'')
 }));
 
 export function routeMap(posts) {
@@ -47,8 +63,13 @@ export function labBundle() {
   const diagram = sources.pop();
   if (!diagram.includes(draw) || !diagram.includes('byId("ionView")')) throw Error('PbPb draw API changed');
   sources.push(diagram.replace(draw,'function draw(id,t,state,ip,canvas){').replace('byId("ionView")','canvas'));
+  const web=file=>readFileSync('web/'+file+'.js','utf8');
+  const sets=labSets.map(({prefix,model,draw})=>`
+    ${modelSource(prefix)}
+    ${web('motion/'+prefix)}
+    inlineSets.set('${prefix}',{labs:${model},draw:${draw}});`);
   return '(()=>{\n"use strict";\nconst preferences={language:"ko"},tr=s=>s;\n'+
-    [...sources,map,...['cms-geometry','cms-display','labs'].map(f=>readFileSync('web/'+f+'.js','utf8'))].join('\n;\n')+'\n})();';
+    [...sources,map,web('cms-geometry'),web('cms-display'),'const inlineSets=new Map()',...sets,web('labs')].join('\n;\n')+'\n})();';
 }
 
 const detectorNotes = `<details class="cms-notes"><summary>CMS Phase-1 · 설계 치수와 모형의 한계</summary>
@@ -61,8 +82,9 @@ const detectorNotes = `<details class="cms-notes"><summary>CMS Phase-1 · 설계
 
 function lab(ids, title, anchors=true) {
   const keys = ids.split(' ');
+  const inline=labSets.some(set=>ids.startsWith(set.prefix+'-'));
   const detector=/^(response|tracks|vertex|reco|analysis)-cms(?:-|$)/.test(ids);
-  return `<figure class="experiment" data-scenes="${ids}" aria-label="${esc(title)}">
+  return `<figure class="experiment" data-scenes="${ids}" aria-label="${esc(title)}"${inline?' data-interactive':''}>
     ${anchors && keys.map(k=>`<div class="lab-anchor" id="${k}"></div>`).join('') || ''}
     <div class="lab-bar"><strong>${esc(title)}</strong><button type="button" data-play>재생</button></div>
     <div class="lab-mode"></div>

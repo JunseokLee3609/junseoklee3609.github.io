@@ -57,6 +57,8 @@ function mount(figure) {
   const canvas=select('canvas'), play=select('[data-play]'), controls=select('.lab-controls');
   const steps=select('.lab-steps'), modes=select('.lab-mode'), caption=select('figcaption');
   const keys=figure.dataset.scenes.split(' ');
+  const [prefix,...parts]=keys[0].split('-');
+  const collection=inlineSets.get(prefix),experiment=collection?.labs[parts.join('-')];
   const beam=canvas.id==='ionView' ? beamController(keys,activate,draw) : null;
   const views=select('.cms-views'), detector=views&&cmsDisplay.create(canvas);
   const lens=select('.cms-lens'), inclination=select('.cms-angle'), eta=inclination?.querySelector('input');
@@ -117,7 +119,8 @@ function mount(figure) {
   function describe(i){
     const e=state.event;
     let title,detail;
-    if(flow){
+    if(experiment)[title,detail]=state.captions[i];
+    else if(flow){
       detail=flow.notes[i]; title=flow.labels[i];
       if(lesson){
         title=flow.math[i]+' → '+flow.results[i];
@@ -156,7 +159,8 @@ function mount(figure) {
       if(flow)mark(steps.children,index);
       describe(index);
     }
-    if(detector&&view!==2)detector.draw(id,state,time,view===1,inclination.hidden?0:eta.valueAsNumber);
+    if(experiment)collection.draw(canvas,id,state,index,clamp((state.phase-index)/.72,0,1));
+    else if(detector&&view!==2)detector.draw(id,state,time,view===1,inclination.hidden?0:eta.valueAsNumber);
     else leadDiagrams.draw(id,time,state,5,canvas);
     beam?.draw(time,state,playing&&visible);
   }
@@ -236,8 +240,49 @@ function mount(figure) {
     });
     window.addEventListener('hashchange',()=>{if(keys.includes(location.hash.slice(1)))activate(location.hash.slice(1));});
   }
-  activate(keys.find(k=>location.hash==='#'+k)??keys[0]);
-  play.onclick=()=>{playing=!playing;sync();draw();};
+  if(experiment){
+    id=parts.join('-');
+    flow={labels:experiment.labels,period:3.6*experiment.labels.length};
+    const values={};
+    function calculate(key,n){
+      values[key]=n;
+      pauseAt(step);
+      state=experiment.calculate(values);
+      step=-1;
+      draw();
+    }
+    for(const c of experiment.controls){
+      values[c.key]=c.value;
+      if(c.options){
+        const group=document.createElement('div');
+        group.setAttribute('role','group');
+        group.setAttribute('aria-label',c.name);
+        buttons(group,c.options,c.value,i=>calculate(c.key,i));
+        modes.append(group);
+      }else{
+        const row=document.createElement('label'),input=document.createElement('input'),output=document.createElement('output');
+        row.className='range';
+        Object.assign(input,{type:'range',min:c.min,max:c.max,step:c.step,value:c.value});
+        input.setAttribute('aria-label',c.name);
+        const show=()=>{
+          output.value=input.value+(c.unit?' '+c.unit:'');
+          input.setAttribute('aria-valuetext',output.value);
+        };
+        show();
+        input.oninput=()=>{show();calculate(c.key,input.valueAsNumber);};
+        row.append(c.name,input,output);
+        controls.append(row);
+      }
+    }
+    buttons(steps,flow.labels,0,i=>{pauseAt(i);draw();});
+    state=experiment.calculate(values);
+    time=playing?0:flow.period*.8/flow.labels.length;
+    draw(); sync();
+  }else activate(keys.find(k=>location.hash==='#'+k)??keys[0]);
+  play.onclick=()=>{
+    if(experiment&&!playing&&state.phase-step>=.72)time=step*flow.period/flow.labels.length;
+    playing=!playing;sync();draw();
+  };
   const surface=beam?figure.parentElement:canvas;
   new ResizeObserver(draw).observe(surface);
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting; sync();}).observe(surface);

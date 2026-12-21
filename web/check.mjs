@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert';
 import './check-cms.mjs';
+import './check-track.mjs';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { posts, topics, series } from './catalog.mjs';
@@ -56,7 +57,7 @@ assert(shelf(explore)?.includes('aria-label="주제 목차"'));
 assert.equal(shelf(explore),shelf(book),'Explore: same topic categories as Library');
 const reconstruction = topics.find(t=>t.title==='사건 재구성');
 const archive = read('_site/'+reconstruction.href);
-const categories = ['추적·꼭짓점','입자 흐름','뮤온','전자·광자','제트·MET'];
+const categories = ['궤적 재구성','트랙 물리량','꼭짓점 재구성','추적 성능','트랙 분석','입자 흐름','뮤온','전자·광자','제트·MET'];
 assert.deepEqual([...reco.matchAll(/<dt>([^<]+)<\/dt>/g)].map(m=>m[1]),categories);
 for (const label of categories) {
   assert(shelf(book).includes('<strong>'+label+'</strong>'),label);
@@ -88,7 +89,14 @@ for (const p of posts) {
   assert.deepEqual(embedded(body).sort(),[...p.scenes||[]].sort());
   if (p.scenes) assert(body.includes('<canvas') && !body.includes(simulator+'#'), p.href);
 }
-assert.equal(new Set(sceneEntries.map(s=>s.href)).size,27);
+assert.equal(new Set(sceneEntries.map(s=>s.href)).size,sceneEntries.length,'Duplicate scene ID');
+assert.equal(sceneEntries.filter(s=>!s.english.match(/^(track|pme|gjm)-/)).length,27);
+for(const key of ['record','parameters','impact','covariance','quality','efficiency','secondary','mass']){
+  const href='notes/cms-'+(key==='record'?'track':key)+'.html';
+  assert.equal(routes['track-'+key]?.href,href);
+  assert(read('_site/'+href).includes('data-interactive'));
+  assert(reco.includes('href="'+href+'"')&&shelf(book).includes('href="'+href+'"'));
+}
 for (const score of ['0.44','5.05','4.85','2.25','26.2 GeV','36.0 GeV']) assert(tracking.includes(score),score);
 for (const [hash,page] of Object.entries(routes)) {
   assert(read('_site/pbpb/library-links.js').includes(page.href),page.href);
