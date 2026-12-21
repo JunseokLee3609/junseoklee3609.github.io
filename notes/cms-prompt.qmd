@@ -1,0 +1,64 @@
+---
+topic: 사건 재구성
+subtopic: 트랙 분석
+english: Prompt and nonprompt J/ψ and D⁰, pseudo-proper decay length and DCA templates
+summary: 같은 질량 피크에 섞인 두 생성 경로를 J/ψ의 투영 길이와 D⁰의 후보 DCA로 비교한다.
+order: 3.5
+scenes: [track-prompt]
+---
+
+# 질량은 같은데 왜 prompt와 nonprompt가 나뉠까?
+
+두 뮤온의 불변질량이 모두 $J/\psi$ 피크에 놓인다. 한 쌍은 PV 근처에서 시작하지만 다른 쌍은 수백 μm 떨어진 곳에서 시작한다. **두 경우의 $J/\psi$는 같은 입자다. 다른 것은 그 입자가 만들어지기 전까지의 경로다.**
+
+## 어느 입자가 먼저 날아갔을까?
+
+이 글은 무거운 맛 분석에서 쓰는 분류를 따른다. **Prompt** $J/\psi$에는 충돌에서 직접 생성된 경우와 $\chi_c$, $\psi(2S)$ 등 상위 참쿼코늄의 빠른 붕괴에서 온 경우가 포함된다. 이 짧은 과정은 보통 꼭짓점 분해능으로 구별할 수 없다.
+
+**Nonprompt** $J/\psi$는 $b$ 하드론의 약한 붕괴에서 나온다. 예를 들어 $B^+\to J/\psi\,K^+$에서는 $B^+$가 먼저 유한한 거리를 이동한다. 그 뒤 생긴 $J/\psi$가 거의 즉시 두 뮤온으로 붕괴하므로 뮤온 쌍의 꼭짓점이 $B^+$의 붕괴점을 가리킨다. 길어진 것은 $J/\psi$의 수명이 아니다.
+
+대표적인 $B$ 중간자의 고유 붕괴 길이 $c\tau$는 약 $0.45$ mm다. 실험실에서 평균 횡비행 거리는 $\langle L_{\mathrm T}\rangle=(p_{\mathrm T}/m)c\tau$이다. 여기서 운동량과 질량은 **먼저 날아간 부모**의 값이다. 개별 입자의 붕괴 시각은 확률적으로 달라진다.
+
+## J/ψ에서는 운동량을 따라 잰다
+
+PV에서 두 뮤온의 공통 꼭짓점까지의 횡변위를 $\mathbf L_{\mathrm T}$라 하자. 아래에서는 단순한 기하학적 투영을 쓴다.
+
+$$
+L_{xy}=\frac{\mathbf L_{\mathrm T}\cdot\mathbf p_{\mathrm T}}{p_{\mathrm T}},
+\qquad \ell_{J/\psi}=\frac{M_{J/\psi}}{p_{\mathrm T}}L_{xy}.
+$$
+
+$\ell_{J/\psi}$는 **유사 고유 붕괴 길이**다. $B$ 대신 관측한 $J/\psi$의 질량과 운동량을 넣었으므로 부모의 실제 고유 붕괴 길이가 아니다. 부호가 있는 투영이어서 꼭짓점 측정 오차 등으로 음수도 나온다. 분석에 따라 꼭짓점 공분산을 이용해 투영을 추정하기도 한다.
+
+<!-- lab: track-prompt -->
+
+**J/ψ**에서 $p_{\mathrm T}=8$ GeV, 부모의 횡비행 거리 $500\,\mu\mathrm m$, 두 운동량의 방위각 차이 $10^\circ$를 사용한다. 그러면 $\ell=(3.0969/8)\,500\cos 10^\circ\simeq190.6\,\mu\mathrm m$다. **prompt**로 바꾸면 두 뮤온이 PV에서 출발한다. 두 경우의 질량은 같다.
+
+## D⁰에서는 운동량에 수직으로 잰다
+
+$D^0$ 역시 약한 상호작용으로 붕괴한다. **Prompt $D^0$도 PV에서 떨어져 붕괴할 수 있다.** $D^{*+}\to D^0\pi^+$처럼 강한 상호작용으로 거의 즉시 생성된 경우도 통상 prompt에 포함한다. 반면 $b$ 하드론의 붕괴에서 왔다면 nonprompt다.
+
+**D⁰ → Kπ**를 선택하자. 교육용 사건에서는 $D^0$가 자기 운동량 방향으로 $280\,\mu\mathrm m$ 더 간 뒤 붕괴한다. 그 방향을 $+x$로 놓고, 부모가 PV에서 이동한 횡거리를 $L_b$, 방향 차이를 $\alpha$라고 쓰면
+
+$$
+\mathbf L_{\mathrm T}=(L_b\cos\alpha+L_D,\ L_b\sin\alpha),\qquad
+\mathrm{DCA}_{\mathrm T}=|L_b\sin\alpha|.
+$$
+
+$D^0$ 자체의 비행 거리 $L_D$가 [후보의 횡방향 DCA](cms-dca.qmd)에서 사라졌다. 기본 nonprompt 예에서는 약 $86.8\,\mu\mathrm m$다. **방향 차이를 0으로** 바꾸면 부모가 멀리 날았어도 DCA는 0이 된다. 이때 $J/\psi$의 투영 길이는 오히려 최대다. 이 차이가 두 관측량을 바꾸어 쓸 수 없는 이유다.
+
+## 겹치는 분포에서 어떻게 비율을 얻을까?
+
+실선은 prompt, 점선은 nonprompt다. 계산도에서는 부모의 횡비행 거리를 평균 $500\,\mu\mathrm m$인 지수분포에서 가져오고, 각 후보의 관측량에 폭 $\sigma$인 가우스 측정 오차를 더한다. $D^0$에서는 부호 있는 수직 성분에 오차를 더한 **뒤** 절댓값을 취한다. 두 분포는 각각 전체 면적이 1이며, 화면 범위 밖의 꼬리는 잘린다. 초록색 선은 선택한 사건의 측정 전 값이다. 두 단면은 후보의 횡운동량을 x축으로 잡은 국소 좌표다. 딸 트랙은 방향을 설명하는 그림이고, 분포는 실제 CMS 자료나 검출기 시뮬레이션이 아니다.
+
+분해능을 나쁘게 하면 두 분포가 더 많이 겹친다. 개별 후보의 기원을 거리 하나로 확정할 수 없다. 실제로는 불변질량으로 배경을 구분하고, 길이 또는 DCA 분포에서 두 성분의 비율을 추정한다. 예를 들어 신호 표본의 확률밀도는
+
+$$
+P(x)=(1-f_b)P_{\mathrm{prompt}}(x)+f_b P_{\mathrm{nonprompt}}(x)
+$$
+
+로 쓸 수 있다. 배경이 남아 있다면 별도 성분이 필요하다. 선택 효율이 다르면 이때의 $f_b$는 생성 단계의 비율과도 다르다. 실제 분포 모형에는 운동량 구간, 부모의 종류와 붕괴 운동학, PV 선택, 분해능 및 선택 조건이 반영되어야 한다.
+
+[CMS prompt·nonprompt J/ψ 측정](https://cms-results.web.cern.ch/cms-results/public-results/publications/HIN-14-009/index.html) · [CMS D⁰ DCA 분포](https://cms-results.web.cern.ch/cms-results/public-results/publications/HIN-16-016/index.html) · [PDG 입자 물성표](https://pdg.lbl.gov/)
+
+[다음: 여러 검출기의 측정을 연결하는 Particle Flow](cms-pf.qmd)

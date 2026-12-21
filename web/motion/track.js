@@ -311,6 +311,105 @@ function drawTrack(canvas,id,s,stage,t,plane='calc'){
       else footer(['ΣE '+f(s.e1+s.e2,3),white],['|Σp| '+f(s.p,3),cyan],['M '+f(s.m,3),amber]);
     }
   }
-  const draw={record:tracker,parameters:tracker,impact,covariance,quality,efficiency,secondary,mass};
+  // Local Cartesian projections in micrometres. x follows the transverse momentum.
+  const rise=i=>stage<i?0:stage===i?t:1;
+  function dca(){
+    const u=stage===0?mix(-130,130,t):stage===1?130*(1-t):s.u*rise(2);
+    if(plane==='calc'){
+      header('PV까지의 거리','μm');
+      const x=a=>mid+a*(w-46)/280,dist=a=>Math.hypot(a,s.d,s.z+a*s.slope);
+      const k=155/Math.max(dist(-140),dist(140)),y=d=>210-k*d;
+      seg([lo,210],[hi,210],muted);seg([mid,40],[mid,210],line);
+      for(const a of [-120,0,120])center(a,x(a),225);
+      path(Array.from({length:81},(_,i)=>{const a=-140+3.5*i;return [x(a),y(dist(a))]}),cyan,2);
+      if(stage>=1)ring([mid,y(s.at2)],5,amber,2);
+      if(stage===3)seg([lo,y(s.dca)],[mix(lo,hi,t),y(s.dca)],green,1,[4,3]);
+      seg([x(u),210],[x(u),y(dist(u))],green);dot([x(u),y(dist(u))],green,4);
+      footer(['u '+f(u,1),white],['D '+f(dist(u),1)+' μm',green]);return;
+    }
+    const rz=plane==='rz',k=Math.min((w-48)/300,92/Math.max(130,Math.abs(s.z)+Math.abs(s.slope)*140));
+    const atU=a=>[mid+a*k,cy-(rz?s.z+a*s.slope:s.d)*k],pv=[mid,cy];
+    header(rz?'x–z · 국소 접선':'x–y · 국소 접선','μm');
+    seg([lo,cy],[hi,cy]);seg([mid,35],[mid,231]);right('x',hi,cy+10);center(rz?'z':'y',mid+10,39);
+    path([atU(-140),atU(140)],cyan,2);dot(pv,white,4);txt('PV',mid+7,cy+17,white);
+    if(stage>=1){seg(pv,atU(0),amber,1.8,[3,3]);ring(atU(0),6,amber,1.8)}
+    const q=atU(u);seg(pv,q,stage<2?amber:green,2);dot(q,stage<2?amber:green,4);
+    footer([rz?'dz '+s.z:'dxy '+s.d,amber],['u '+f(u,1)+' μm',green]);
+  }
+  function prompt(){
+    if(plane==='calc'){
+      header(['측정 분해능','b 비행 효과','사건의 위치','두 분포 비교'][stage],s.unit+' [μm]');
+      const left=lo+4,rightEdge=hi-4,x0=s.bins[0].x,x1=s.bins.at(-1).x;
+      const peak=Math.max(...s.bins.map(b=>b.p));
+      const x=n=>left+(n-x0)*(rightEdge-left)/(x1-x0),y=n=>204-134*n/peak;
+      seg([left,204],[rightEdge,204],muted);
+      for(const v of s.kind?[0,100,200,300,400]:[-300,0,300,600,900])center(v,x(v),222);
+      for(const [key,col] of [['p',cyan],['b',amber]]){
+        if(key==='b'&&stage===0)continue;
+        const points=s.bins.map(b=>[x(b.x),y(b[key])]);
+        const u=stage===3?t:rise(key==='p'?0:1);
+        path(points,col,1,[2,4]);path(points.slice(0,1+Math.round(160*u)),col,key==='p'?2:2.4,key==='p'?[]:[6,3]);
+      }
+      txt('prompt',lo,43,cyan,'left',true);if(stage)right('nonprompt',hi,43,amber,true);
+      if(stage>=2){const a=x(s.value);seg([a,204],[a,204-144*rise(2)],green,1.8);dot([a,204],green,4)}
+      footer(['σ '+s.sigma+' μm',white],[s.unit+' '+f(s.value,1),green]);return;
+    }
+    const rz=plane==='rz',k=(w-56)/1690,project=p=>[lo+9+p[0]*k,162-p[rz?2:1]*k];
+    const pv=project([0,0,0]),a=project(s.origin),v=project(s.sv);
+    header(s.source?'nonprompt':'prompt',rz?'x–z · μm':'x–y · μm');
+    seg(pv,[hi,pv[1]],line);ring(pv,5,white,1.8);txt('PV',lo,184,white);
+    if(s.source){seg(pv,at(pv,a,rise(0)),ion,2.5,[5,3]);dot(at(pv,a,rise(0)),ion,4);txt('b 하드론',lo,51,ion)}
+    if(stage>=1){
+      vector(a,v,amber,rise(1),2.5);dot(at(a,v,rise(1)),amber,4.5);
+      txt(s.kind?'D⁰':'J/ψ',v[0]+3,v[1]-18,amber,'left',true);
+    }
+    if(stage>=2){
+      for(const j of [-1,1])vector(v,[v[0]+390*k,v[1]+j*(rz?125:195)*k],cyan,rise(2));
+      if(!rz){
+        const foot=[pv[0],v[1]];seg(foot,v,muted,1,[4,3]);
+        if(s.kind)seg(pv,foot,green,3);else seg(pv,[v[0],pv[1]],green,3);
+      }
+    }
+    seg([lo,221],[lo+250*k,221],muted,2);txt('250 μm',lo+250*k+5,221);
+    footer(['x '+f(s.sv[0],0),white],[(rz?'z ':'y ')+f(s.sv[rz?2:1],0)+' μm',amber]);
+  }
+  function kinfit(){
+    const a=rise(1),b=rise(2),z=mix(s.zFree,s.zFit,b),m=mix(mix(s.mass,s.mFree,a),s.mFit,b);
+    const p=Math.sqrt(m*m-4*.105658**2);
+    if(plane==='calc'){
+      header('두 뮤온 질량','GeV');
+      const x=n=>mid+(n-3.1)*(w-64)/.72;
+      const tx=x(s.target);seg([tx,35],[tx,219],ion,1.5,[4,4]);
+      for(const [i,name,value,col] of [[0,'측정',s.mass,muted],[1,'공통점',s.mFree,cyan],[2,s.constraint?'질량 고정':'추가 제약 없음',s.mFit,green]]){
+        if(stage<i)continue;
+        const y=75+60*i,v=mix([s.mass,s.mass,s.mFree][i],value,rise(i));
+        txt(name,lo,y-20,col);right(f(v,4),hi,y-20,col,true);seg([lo,y],[hi,y]);
+        const error=i===0?s.sm:i===1||!s.constraint?Math.sqrt(s.vm):0;
+        band(x(v),y,Math.abs(x(v+error)-x(v)),col);
+      }
+      if(stage===3)seg([lo,228],[mix(lo,hi,t),228],green,2);
+      footer(['M '+f(m,4),green],['p '+f(p,3)+' GeV',white]);return;
+    }
+    const rz=plane==='rz',k=Math.min((w-60)/234,94/Math.max(120,Math.abs(z)+55,Math.abs(s.z1)+s.sigma)),u=rz?z:0;
+    const pos=(x,v)=>[mid+x*k,cy-v*k];
+    header(rz?'x–z · 공통점':'x–y · 공통점','μm');
+    seg([lo,cy],[hi,cy]);seg([mid,37],[mid,231],muted,1,[3,3]);
+    const slope=Math.tan(Math.PI/6)/Math.SQRT2;
+    for(const j of [1,-1]){
+      const v=rz?(j>0?s.z1:s.z2):j*10,err=rz&&j>0?s.sigma:20,col=j>0?cyan:amber;
+      const offset=mix(v,u,a),start=pos(0,offset),len=90*p/3.1;
+      seg(pos(-70,v-70*j*slope),pos(99,v+99*j*slope),muted,1,[3,4]);
+      const x=-j*24;seg(pos(x,v-err),pos(x,v+err),col,2);
+      seg(pos(x,v),pos(0,v),col,1,[3,3]);ring(pos(0,v),4,col,1.4);
+      vector(start,pos(len,offset+j*len*slope),col,rise(0),2.4);
+    }
+    if(stage>=1){
+      const size=rz?mix(s.szFree,s.sz,b):Math.sqrt(200);
+      ring(pos(0,u),5,green,2);seg(pos(0,u-size),pos(0,u+size),green,3);
+      if(stage===3)vector(pos(0,u),pos(108,u),green,t);
+    }
+    footer([rz?'Δz '+s.gap:'Δy 20',white],[stage?(rz?'z '+f(u,1):'y 0')+' μm':'적합 전',green]);
+  }
+  const draw={dca,prompt,kinfit,record:tracker,parameters:tracker,impact,covariance,quality,efficiency,secondary,mass};
   draw[id]();
 }

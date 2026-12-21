@@ -55,8 +55,8 @@ for(const {id,figure} of detectorPages){
   for(const part of ['cms-angle','cms-lens','cms-key','cms-notes'])assert(figure.includes(part),id+': '+part);
 }
 const projectedPages=new Set([...detectorPages.map(({id})=>id),'pme-pf-block','pme-pf-balance',
-  'pme-muon-match','pme-electron-brem','track-record','track-parameters','gjm-photon-direction']);
-assert.equal(projectedPages.size,20);
+  'pme-muon-match','pme-electron-brem','track-record','track-parameters','gjm-photon-direction','track-dca','track-prompt','track-kinfit']);
+assert.equal(projectedPages.size,23);
 for(const {id,figure} of figures){
   const triple=projectedPages.has(id);
   assert.deepEqual([...figure.matchAll(/data-plane="(\w+)"/g)].map(m=>m[1]),triple?['xy','rz','calc']:[],id);
@@ -105,7 +105,7 @@ for (const p of posts) {
 }
 assert.equal(new Set(sceneEntries.map(s=>s.href)).size,sceneEntries.length,'Duplicate scene ID');
 assert.equal(sceneEntries.filter(s=>!s.english.match(/^(track|pme|gjm)-/)).length,27);
-for(const key of ['record','parameters','impact','covariance','quality','efficiency','secondary','mass']){
+for(const key of ['record','parameters','impact','dca','kinfit','prompt','covariance','quality','efficiency','secondary','mass']){
   const href='notes/cms-'+(key==='record'?'track':key)+'.html';
   assert.equal(routes['track-'+key]?.href,href);
   assert(read('_site/'+href).includes('data-interactive'));

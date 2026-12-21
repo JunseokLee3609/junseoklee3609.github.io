@@ -52,4 +52,4 @@ $$
 
 [CMS TrackBase의 변위 정의](https://github.com/cms-sw/cmssw/blob/CMSSW_10_6_18/DataFormats/TrackReco/interface/TrackBase.h) · [CMS 트랙과 꼭짓점 재구성](https://arxiv.org/abs/1405.6569)
 
-[다음: 상관이 예측 오차를 바꾸는 이유](cms-covariance.qmd)
+[다음: DCA가 가장 작은 점 찾기](cms-dca.qmd)

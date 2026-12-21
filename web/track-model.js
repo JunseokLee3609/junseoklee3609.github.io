@@ -60,6 +60,67 @@ const trackLabs = (() => {
         ]};
       }
     },
+    dca:{
+      projections:true,name:'어느 점이 가장 가까울까?',labels:['트랙을 따라가기','횡방향 최소','3차원 최소','거리 비교'],
+      controls:[range('d','dxy',60,-120,120,5,'μm'),range('z','dz',100,-160,160,5,'μm'),range('eta','η',.7,-1.8,1.8,.1)],
+      calculate({d,z,eta}){
+        // Rotate the transverse tangent onto x. u is transverse path length.
+        const slope=Math.sinh(eta),u=-z*slope/(1+slope*slope),z3=z+u*slope;
+        const dca=Math.hypot(d,u,z3),at2=Math.hypot(d,z);
+        return {d,z,slope,u,z3,dca,at2,captions:[
+          ['PV에서 트랙까지의 거리','점이 국소 접선을 따라 움직인다. 가로축 u는 트랙 방향으로 잰 횡방향 거리다. 두 단면에서 같은 점을 보자.'],
+          [`u = 0 · 횡방향 DCA ${fixed(Math.abs(d),1)} μm`,`주황색 점에서 dz = ${z} μm다. 이 점까지의 공간 거리는 ${fixed(at2,1)} μm지만 반드시 최솟값은 아니다.`],
+          [`u = ${fixed(u,1)} μm · 3D DCA ${fixed(dca,1)} μm`,`초록색 점의 z는 ${fixed(z3,1)} μm다. PV에서 이 점으로 잇는 선은 3차원에서 접선에 수직이다.`],
+          [`|dxy| ≤ DCA(3D) ≤ √(dxy² + dz²)`,`세 거리는 ${fixed(Math.abs(d),1)}, ${fixed(dca,1)}, ${fixed(at2,1)} μm다. η를 0으로 만들면 두 최근접점이 겹친다.`]
+        ]};
+      }
+    },
+    prompt:{
+      projections:true,name:'생성 경로와 변위 분포',labels:['생성','약한 붕괴','딸 트랙','분포 비교'],
+      controls:[choice('kind','후보',['J/ψ → μ⁺μ⁻','D⁰ → Kπ']),choice('source','생성 경로',['prompt','nonprompt'],1),range('flight','b 하드론 Lxy',500,0,900,25,'μm'),range('angle','방향 차이',10,0,10,1,'°'),range('sigma','분해능 σ',35,15,100,5,'μm')],
+      calculate({kind,source,flight,angle,sigma}){
+        const theta=rad(angle),c=Math.cos(theta),q=Math.sin(theta),parent=source*flight;
+        // Candidate along x. Its own flight cancels in the transverse pointing residual.
+        const own=kind?280:0,origin=[parent*c,parent*q,.25*parent],sv=[origin[0]+own,origin[1],origin[2]],pt=8;
+        const dca=Math.abs(sv[1]),ell=sv[0]*3.0969/pt,value=kind?dca:ell;
+        // Gaussian resolution convolved with an exponential via exponential quantiles.
+        const scale=500*(kind?q:c*3.0969/pt),unit=kind?'DCA':'ℓ',limit=kind?400:900;
+        const gauss=x=>Math.exp(-.5*(x/sigma)**2)/(Math.sqrt(2*Math.PI)*sigma);
+        const samples=96,offsets=Array.from({length:samples},(_,j)=>-scale*Math.log((j+.5)/samples));
+        const bins=Array.from({length:161},(_,i)=>{
+          const x=kind?limit*i/160:-320+(320+limit)*i/160;
+          const response=m=>gauss(x-m)+(kind?gauss(x+m):0);
+          return {x,p:response(0),b:offsets.reduce((a,m)=>a+response(m),0)/samples};
+        });
+        return {kind,source,flight,angle,sigma,origin,sv,dca,ell,own,unit,value,bins,scale,captions:[
+          [source?'nonprompt · 먼저 b 하드론이 생긴다':'prompt · PV 부근에서 생성',source?'점선은 b 하드론의 비행 구간이다. 같은 최종 상태라도 앞선 약한 붕괴가 하나 더 있다.':'이 경로에는 b 하드론의 비행 구간이 없다. 비행 거리를 조절해도 이 사건의 생성점은 움직이지 않는다.'],
+          [`생성점 x = ${fixed(origin[0],1)} μm`,kind?'D⁰는 자체 수명 때문에 생성점에서 다시 280 μm 이동한다. prompt D⁰도 PV에서 떨어져 붕괴한다.':'J/ψ 자체의 비행은 이 배율에서 무시한다. 두 뮤온의 공통점으로 J/ψ가 생성된 곳을 추정한다.'],
+          [`${unit} = ${fixed(value,1)} μm`,kind?'횡단면의 초록색은 PV에서 D⁰ 운동량 연장선까지의 수선이다. D⁰가 그 선을 따라 더 멀리 가도 DCA는 같다.':'횡단면의 초록색은 PV에서 붕괴점까지의 변위를 J/ψ 횡운동량에 투영한 길이다. 여기에 M/pT를 곱한다.'],
+          [`σ = ${sigma} μm · ${unit} = ${fixed(value,1)} μm`,'각 곡선의 전체 면적을 1로 맞춘 비교다. 세로선은 선택한 사건의 참값이다. 비행 길이는 이 사건만, 분해능은 분포만 바꾼다.']
+        ]};
+      }
+    },
+    kinfit:{
+      projections:true,name:'공통 꼭짓점과 운동학적 제약',labels:['측정','공통점','질량 제약','적합 결과'],
+      controls:[choice('constraint','추가 제약',['꼭짓점만','J/ψ 질량 고정'],1),range('gap','z₁ − z₂',60,-120,120,5,'μm'),range('sigma','첫 트랙 σz',30,10,80,5,'μm'),range('mass','측정 질량',3.05,2.95,3.25,.005,'GeV'),range('rho','상관계수 ρ',.6,-.9,.9,.1)],
+      calculate({constraint,gap,sigma,mass,rho}){
+        // Reduced Gaussian state: y1, y2, z1, z2, m. Only cov(z1,m) is nonzero off diagonal.
+        const target=3.0969,sm=.04,z1=gap/2,z2=-gap/2,s2=20,V=sigma**2+s2**2,C=rho*sigma*sm;
+        const zFree=z1-sigma**2*gap/V,szFree=sigma*s2/Math.sqrt(V);
+        const mFree=mass-C*gap/V,vm=sm**2-C**2/V,cov=C*s2**2/V;
+        const delta=target-mFree,shift=constraint?delta:0,zFit=zFree+cov*shift/vm;
+        const sz=Math.sqrt(szFree**2-(constraint?cov**2/vm:0)),mFit=mFree+shift;
+        const chiFree=20**2/(2*20**2)+gap**2/V,penalty=shift**2/vm,chi=chiFree+penalty;
+        // Symmetric dimuon directions ±30° about x, tilted equally in y and z.
+        const momentum=m=>Math.sqrt((m/2)**2-masses[0]**2)/Math.sin(rad(30));
+        return {constraint,gap,sigma,mass,rho,z1,z2,zFree,zFit,szFree,sz,mFree,mFit,target,sm,vm,chiFree,penalty,chi,p:momentum(mFit),p0:momentum(mass),pf:momentum(mFree),captions:[
+          [`두 트랙의 Δz = ${gap} μm`,`x = 0에서 두 트랙을 비교한다. 첫 트랙의 σz는 ${sigma} μm, 둘째는 20 μm다. 점선은 측정한 방향의 연장이다.`],
+          [`공통 z = ${fixed(zFree,1)} ± ${fixed(szFree,1)} μm`,`공통점만 요구하면 질량은 ${fixed(mFree,4)} GeV다. 첫 트랙의 z와 질량에 상관이 있으면 꼭짓점 조건만으로도 질량이 바뀐다.`],
+          [constraint?`J/ψ 질량 고정 · Δχ² = ${fixed(penalty)}`:'질량 제약 없음',constraint?`추가 제약으로 z가 ${fixed(zFit-zFree,1)} μm 이동한다. ρ를 0으로 놓으면 이 이동은 사라진다.`:'두 트랙이 같은 점에서 나왔다는 조건만으로는 J/ψ라고 단정하지 않는다. 질량은 자유롭게 둔다.'],
+          [`χ² / ndof = ${fixed(chi)} / ${2+constraint}`,`z = ${fixed(zFit,1)} ± ${fixed(sz,1)} μm, 각 뮤온의 운동량은 ${fixed(momentum(mFit),3)} GeV다. 질량을 고정했다면 그 값으로 신호를 확인할 수 없다.`]
+        ]};
+      }
+    },
     impact:{
       name:'기준점과 충돌 매개변수',labels:['생성 위치','수선의 발','오차와 유의도'],
       controls:[choice('ref','기준점',['PV','빔 스폿','원점']),range('flight','비행 길이',120,0,300,5,'μm'),range('angle','딸입자 φ',40,-70,70,5,'°'),range('sigma','트랙 σ',18,5,50,1,'μm')],

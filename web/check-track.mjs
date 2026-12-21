@@ -36,6 +36,29 @@ for(const [id,lab] of Object.entries(labs)){
       const dx=s.foot[0]-s.b[0],dy=s.foot[1]-s.b[1];
       near(dx*s.ux+dy*s.uy,0); near(dy*s.ux-dx*s.uy,s.d);
     }
+    if(id==='dca'){
+      near(s.u+s.z3*s.slope,0);
+      near(s.dca,Math.hypot(v.d,v.z/Math.cosh(v.eta)));
+      assert(s.dca>=Math.abs(v.d)-1e-8&&s.dca<=s.at2+1e-8);
+    }
+    if(id==='prompt'){
+      near(s.dca,v.source*v.flight*Math.sin(Math.PI*v.angle/180));
+      if(!v.source)near(s.value,0);
+      for(const row of s.bins){
+        assert(Number.isFinite(row.p+row.b)&&Math.min(row.b,row.p)>=0);
+        if(!s.scale)near(row.p,row.b);
+      }
+    }
+    if(id==='kinfit'){
+      const variance=s.sigma**2,shift=s.z1+s.rho*s.sigma*(s.target-s.mass)/s.sm;
+      const weight=variance*(1-s.rho**2);
+      near(s.zFree,(400*s.z1+variance*s.z2)/(400+variance));
+      near(s.zFit,v.constraint?(400*shift+weight*s.z2)/(400+weight):s.zFree);
+      near(s.p*s.p+4*.105658**2,s.mFit**2);
+      assert(s.sz<=s.szFree+1e-10&&s.chi>=s.chiFree);
+      if(!v.rho)near(s.zFree,s.zFit);
+      if(v.constraint)near(s.mFit,s.target);
+    }
     if(id==='quality'){
       const residuals=s.residuals.filter(z=>z!==null);
       assert.equal(residuals.length,s.n);
@@ -51,6 +74,10 @@ for(const [id,lab] of Object.entries(labs)){
     cases++;
   }
 }
+assert.equal(model('dca').dca.toFixed(1),'99.7');
+assert.equal(model('prompt').ell.toFixed(1),'190.6');
+assert.equal(model('prompt',{kind:1}).dca.toFixed(1),'86.8');
+assert.equal(model('kinfit').penalty.toFixed(2),'5.35');
 const {n,pixels,k}=model('record');
 assert.equal(n,14); assert.equal(pixels,4); assert.equal(model('record',{gap:1}).n,n-1);
 near(k,-model('record',{sign:1}).k);

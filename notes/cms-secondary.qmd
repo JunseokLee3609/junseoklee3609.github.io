@@ -40,4 +40,4 @@ $K^0_{\mathrm S}\to\pi^+\pi^-$와 $\Lambda\to p\pi^-$는 모두 중성 입자가
 
 [CMS WorkBook: V0 재구성](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookTrackAnalysis) · [CMS의 중성 기묘입자 측정](https://arxiv.org/abs/1102.4282)
 
-[다음: 잘 측정한 트랙과 prompt 트랙의 차이](cms-quality.qmd)
+[다음: 공통 꼭짓점과 운동학적 적합](cms-kinfit.qmd)
