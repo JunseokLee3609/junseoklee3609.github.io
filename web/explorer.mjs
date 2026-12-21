@@ -26,8 +26,9 @@ const modelSource = prefix=>readFileSync(`web/${prefix}-model.js`,'utf8');
 const inlineScenes = labSets.flatMap(({prefix,model,keywords})=>{
   const labs=runInNewContext(modelSource(prefix)+';'+model+';');
   return Object.entries(labs).filter(([key])=>declared.has(prefix+'-'+key))
-    .map(([key,lab])=>[prefix+'-'+key,lab.name,lab.labels,keywords]);
+    .map(([key,lab])=>[prefix+'-'+key,lab.name,lab.labels,keywords,lab.projections]);
 });
+const projected = new Set(inlineScenes.filter(scene=>scene[4]).map(([id])=>id));
 export const scenes = [...stages,...comparisons,...inlineScenes];
 export const sceneEntries = scenes.map(([id,name,options,keywords])=>({
   title:name, english:id, topic:keywords?'본문 실습':options?'RECO 비교 실습':'LHC Explorer', href:simulator+'#'+id,
@@ -73,10 +74,10 @@ export function labBundle() {
 }
 
 const detectorNotes = `<details class="cms-notes"><summary>CMS Phase-1 · 설계 치수와 모형의 한계</summary>
-  <p>횡단면은 중앙 휠을 빔 축 방향에서 본 그림입니다. 종단면에서는 빔 축을 가로로 놓고 위아래를 입자의 y 부호로 나눕니다. 점선 사각형이 확대할 영역입니다. 단면이나 확대창을 누르면 그 위치를 중심으로 옮깁니다. −와 +로 배율을 조절하고 ‘자동’으로 현재 단계의 확대 위치로 돌아갑니다. 작은 영역의 표시는 실제보다 크게 그립니다.</p>
+  <p>횡단면은 중앙 휠을 빔 축 방향에서 본 그림입니다. 종단면에서는 빔 축을 가로로 놓고 위아래를 입자의 y 부호로 나눕니다. 점선 사각형이 확대할 영역입니다. 단면이나 확대창을 누르면 그 위치를 중심으로 옮깁니다. −와 +로 두 확대창의 배율을 함께 조절하고 ‘자동’으로 현재 단계의 확대 위치로 돌아갑니다. 작은 영역의 표시는 실제보다 크게 그립니다.</p>
   <p><a href="https://arxiv.org/abs/2012.14304">픽셀</a> 배럴 반지름은 29, 68, 109, 160 mm이고, 양쪽 디스크의 |z|는 291, 396, 516 mm입니다. <a href="https://pos.sissa.it/309/013/pdf">스트립</a> 배럴은 4 + 6층입니다. <a href="https://arxiv.org/abs/0911.4044">ECAL</a>은 반지름 1.29 m에서 시작하고 <a href="https://pos.sissa.it/476/895/pdf">HCAL</a> 배럴은 1.77–2.95 m에 걸쳐 있습니다.</p>
   <p><a href="https://arxiv.org/abs/1212.1657">철 요크</a>는 12각형 휠 5개입니다. <a href="https://arxiv.org/abs/1804.04528">뮤온 스테이션</a>은 배럴과 양쪽 엔드캡에 각각 4곳입니다. 뮤온 매칭 실습은 그중 3곳을 씁니다. 챔버·코일·엔드캡 외곽선과 센서 간격은 근사했으며 모듈별 형상과 지지 구조는 생략했습니다.</p>
-  <p>가상 입자를 솔레노이드 안에서 균일한 3.8 T 자기장으로 전파합니다. 곡률 반지름은 pₜ/(0.3|q|B) m입니다(pₜ 단위 GeV, 전하는 기본 전하 단위). 바깥에서는 직선으로 연장하며 귀환장과 다중 산란은 생략합니다. 종단면의 유사신속도 η는 입사 방향을 바꿉니다. 검출기 응답 실습에서는 뮤온 방향이 기준입니다. 계산도의 입력값은 고정합니다.</p>
+  <p>가상 입자를 솔레노이드 안에서 균일한 3.8 T 자기장으로 전파합니다. 곡률 반지름은 pₜ/(0.3|q|B) m입니다(pₜ 단위 GeV, 전하는 기본 전하 단위). 바깥에서는 직선으로 연장하며 귀환장과 다중 산란은 생략합니다. 유사신속도 η를 조절하면 같은 입자의 두 투영이 함께 바뀝니다. 검출기 응답 실습에서는 뮤온 방향이 기준입니다. 계산도의 입력값은 고정합니다.</p>
   <p>점은 히트, 색 막대는 상대적인 열량계 신호입니다. 점선은 중성 입자의 추정 경로나 매칭 가설입니다. 히트 크기, 샤워 폭, 후보 사이 간격과 재생 시간은 설명용입니다. 제트와 MET 화살표는 횡운동량으로, 위치나 실제 궤적이 아닙니다. 실제 사건이나 Geant4 시뮬레이션 결과가 아닙니다.</p>
 </details>`;
 
@@ -84,21 +85,28 @@ function lab(ids, title, anchors=true) {
   const keys = ids.split(' ');
   const inline=labSets.some(set=>ids.startsWith(set.prefix+'-'));
   const detector=/^(response|tracks|vertex|reco|analysis)-cms(?:-|$)/.test(ids);
-  return `<figure class="experiment" data-scenes="${ids}" aria-label="${esc(title)}"${inline?' data-interactive':''}>
+  const triptych=detector||projected.has(ids);
+  const panels=triptych && [['xy','횡단면'],['rz','종단면'],['calc','계산도']].map(([key,name])=>
+    `<div class="lab-panel" data-panel="${key}"><span>${name}</span>
+      <canvas data-plane="${key}"${detector&&key!=='calc'?' class="cms-section"':''} width="440" height="288" role="img" aria-label="${name} · ${esc(title)}"></canvas>
+    </div>`).join('');
+  return `<figure class="experiment" data-scenes="${ids}" aria-label="${esc(title)}"${inline?' data-interactive':''}${triptych?' data-triptych':''}>
     ${anchors && keys.map(k=>`<div class="lab-anchor" id="${k}"></div>`).join('') || ''}
     <div class="lab-bar"><strong>${esc(title)}</strong><button type="button" data-play>재생</button></div>
     <div class="lab-mode"></div>
-    ${detector?`<div class="cms-toolbar"><div class="cms-views" role="group" aria-label="검출기 보기"></div>
+    ${triptych?'<div class="lab-steps"></div>':''}
+    ${detector?`<div class="cms-toolbar">
+    <label class="range cms-angle" hidden>입사 방향 η<input type="range" min="-2" max="2" step="0.5" value="0.5" aria-label="입사 방향 η"><output>0.5</output></label>
     <div class="cms-lens" role="group" aria-label="확대창 배율">
       <button type="button" aria-label="확대창 축소" data-factor="2">−</button>
       <button type="button" aria-label="확대창 확대" data-factor="0.5">+</button>
       <button type="button" aria-label="단계별 자동 확대" aria-pressed="true" data-factor="0">자동</button>
-    </div></div>
-    <label class="range cms-angle" hidden>입사 방향 η<input type="range" min="-2" max="2" step="0.5" value="2" aria-label="종단면 입사 방향 η"><output>2.0</output></label>`:''}
-    <canvas${anchors?'':' id="ionView"'} width="440" height="288" role="img" aria-label="${esc(title)}"></canvas>
+    </div></div>`:''}
+    ${triptych?`<div class="lab-views">${panels}</div>`:
+      `<canvas${anchors?'':' id="ionView"'} width="440" height="288" role="img" aria-label="${esc(title)}"></canvas>`}
     ${detector?`<div class="cms-key"><span>트래커</span><span>ECAL</span><span>HCAL</span><span>코일</span><span>철 요크</span><span>뮤온</span></div>`:''}
     <div class="lab-controls"></div>
-    <div class="lab-steps"></div>
+    ${triptych?'':'<div class="lab-steps"></div>'}
     <figcaption aria-live="polite"><strong></strong><span></span></figcaption>
     ${detector?detectorNotes:''}
     <noscript>실습을 조작하려면 자바스크립트를 켜 주세요.</noscript>

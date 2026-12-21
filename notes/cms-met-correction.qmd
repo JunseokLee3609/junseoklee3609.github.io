@@ -1,0 +1,43 @@
+---
+topic: 사건 재구성
+subtopic: 제트·MET
+english: Type-1 MET corrections and unclustered energy
+summary: 제트의 벡터 변화량을 원시 MET에서 빼고, 어느 제트에도 넣지 않은 입자의 반응을 따로 변화시킨다.
+order: 11.2
+scenes: [gjm-met-correction]
+---
+
+# 제트 보정은 왜 반대 부호로 들어갈까?
+
+측정된 제트의 횡운동량을 10 GeV 올렸다. MET도 10 GeV 올라갈까? [같은 사건](cms-met-balance.qmd)에서 제트 A의 응답만 낮춘 상태로 시작하자.
+
+## 이미 원시 합에 들어간 제트
+
+PF 후보 전체로 만든 원시 MET에는 제트 안의 입자도 이미 있다. [제트 에너지 보정](cms-jet-response.qmd) 뒤에 보정된 제트 전체를 다시 넣으면 그 입자를 두 번 세게 된다. 바꿀 것은 보이는 합에 들어간 제트의 **전후 차이**다.
+
+$$
+\begin{aligned}
+\Delta\vec J&=\sum_j(\vec p_{T,j}^{\rm corr}-\vec p_{T,j}^{\rm raw}),\\
+\vec p_T^{\rm miss,corr}&=\vec p_T^{\rm miss,raw}-\Delta\vec J.
+\end{aligned}
+$$
+
+이것이 Type-1 보정의 원리다. 합은 보정 대상으로 선택한 제트에 대해서만 취한다. CMS 2016년 pp 성능 논문 식 (4)의 제트 문턱은 해당 분석의 조건이다. 실습은 A 하나만 보정하며 공식 제트 선택을 흉내 내지 않는다.
+
+## 성분을 먼저 보정한다
+
+응답 0.8에서 A는 $(40,0)$ GeV, 보이는 합은 $(2,16)$ GeV다. 배율 1.25를 쓰면 $\Delta\vec J=(10,0)$ GeV다. 따라서 원시 $(-2,-16)$에서 보정 후 $(-12,-16)$ GeV가 된다. 크기는 $\sqrt{260}=16.12$ GeV에서 20 GeV로, 10 GeV가 아니라 약 3.88 GeV 커진다.
+
+<!-- lab: gjm-met-correction -->
+
+## 제트 밖에도 입자가 있다
+
+다른 재구성 물체나 선택된 제트에 속하지 않은 PF 후보의 기여를 비군집 성분이라고 한다. 여기서는 두 제트와 뮤온을 제외한 $\vec U=(-2,4)$ GeV다. 원시 합에서 빠져 있던 성분이 아니다. 불확실도를 살피기 위해 U만 상대적으로 $a$만큼 변화시키면 빠진 벡터에 $-a\vec U$를 더한다.
+
+**U 변동**을 $-50\%$로 주면 $\Delta\vec U=(1,-2)$ GeV다. 결과는 $(-13,-14)$ GeV, 크기는 약 19.10 GeV로 예시 20 GeV 경계를 밑돈다. 이 큰 변동폭은 부호를 보기 위한 값이지 CMS의 권장 불확실도가 아니다. 뮤온을 누락시켰다면 제트만 정확히 보정해도 원래 사건이 돌아오지 않는다.
+
+실제 분석에서는 제트와 다른 물체의 중복을 정리하고 제트 척도, 분해능, 비군집 성분의 변동을 구분한다. MiniAOD에 이미 Type-1 보정이 반영된 경우 같은 보정을 한 번 더 전파하면 안 된다.
+
+[CMS MET 성능 §5, 식 (4)](https://arxiv.org/pdf/1903.06078) · [WorkBook MET 분석](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMetAnalysis) · [MiniAOD 보정 정보](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMiniAOD2017)
+
+[다음: 같은 크기의 MET가 얼마나 드문가?](cms-met-significance.qmd)

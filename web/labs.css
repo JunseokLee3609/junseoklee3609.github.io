@@ -74,12 +74,12 @@
 @media(prefers-reduced-motion:reduce) { .experiment button[aria-pressed] { transition:none } }
 
 /* Same step controls and caption in the detector projections and calculation view. */
-.cms-toolbar,.cms-views,.cms-key { display:flex; align-items:center; flex-wrap:wrap; gap:3px 12px }
+.cms-toolbar,.cms-key { display:flex; align-items:center; flex-wrap:wrap; gap:3px 12px }
 .cms-toolbar { justify-content:space-between; margin-bottom:6px }
 .cms-lens button { min-width:32px; color:var(--color-alt) }
 .cms-lens button:not([aria-pressed]) { font-size:1.08rem }
 @media(max-width:410px) {
-  .cms-views,.cms-toolbar { gap:0 5px }
+  .cms-toolbar { gap:0 5px }
   .cms-lens button { min-width:27px }
 }
 .experiment .cms-angle[hidden],.cms-key[hidden] { display:none }
@@ -101,3 +101,24 @@
 .experiment[data-interactive] .lab-mode { column-gap:20px }
 .experiment[data-interactive] label.range { gap:6px; white-space:nowrap }
 .experiment[data-interactive] output { font-variant-numeric:tabular-nums; color:var(--color-ink) }
+
+/* One event, one clock. Keep text at its drawing size when the article narrows. */
+.experiment[data-triptych] { container-type:inline-size }
+.lab-views { display:grid; gap:14px 20px; margin:8px 0 12px }
+.lab-panel { min-width:0; border-top:var(--rule-thin); padding-top:5px }
+.lab-panel>span { display:block; color:var(--color-muted); font-size:.82rem; font-weight:600 }
+.lab-views canvas { margin-block:4px 0 }
+.cms-toolbar .cms-lens { margin-left:auto }
+.cms-toolbar label.range { width:min(100%,340px); flex:1 1 210px; max-width:340px }
+@container (min-width:550px) {
+  .lab-views { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .experiment:not([data-interactive]) .lab-views { grid-template-columns:minmax(0,1.08fr) minmax(0,1fr) }
+  .experiment:not([data-interactive]) [data-panel=xy] { grid-row:span 2 }
+  .experiment[data-interactive] [data-panel=calc] { grid-column:1/-1 }
+}
+@container (min-width:768px) {
+  .experiment[data-interactive] .lab-views { grid-template-columns:repeat(3,minmax(0,1fr)); column-gap:12px }
+  .experiment[data-interactive] [data-panel=calc] { grid-column:auto }
+}
+
+.experiment[data-triptych] button { scroll-margin-top:calc(var(--mast) + 12px) }

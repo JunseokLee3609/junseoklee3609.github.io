@@ -1,0 +1,45 @@
+---
+topic: 사건 재구성
+subtopic: 전자·광자
+english: Photon conversions and vertex pointing
+summary: 전환 반경은 두 전하의 입사점 간격을 바꾸고, 충돌 꼭짓점 선택은 같은 샤워에서 추정한 광자의 횡운동량을 바꾼다.
+order: 9.1
+scenes: [gjm-photon-direction]
+---
+
+# 광자는 어느 꼭짓점에서 왔을까?
+
+[한 광자에서 트랙 두 개가 나왔다](cms-photon.qmd). 두 트랙이 만나는 지점에서 ECAL 샤워까지 선을 그으면 광자를 만든 pp 충돌의 위치도 알 수 있을까? 한 사건에 여러 충돌이 겹치면 **쌍이 생긴 점**과 **광자를 방출한 점**을 구별해야 한다.
+
+## 서로 다른 두 출발점
+
+비전환 광자는 트래커에 연속적인 하전 입자 히트를 남기지 않는다. 물질에서 광자가 $e^-e^+$로 전환되면 그 지점부터 두 전하가 반대로 휜다. 같은 자기장에서 운동량이 작은 쪽이 더 많이 휜다. 전환이 늦으면 바깥쪽에 남은 검출층이 적어 두 트랙을 모두 찾기 어려울 수도 있다.
+
+`reco::Conversion`은 전환 후보의 트랙, 전환 꼭짓점과 쌍의 운동량 등에 접근할 수 있게 한다. 두 트랙을 다시 맞춘 운동량의 합을 거꾸로 연장하면 어느 충돌에서 왔는지 판단하는 단서가 된다. 한편 `reco::Photon`은 여러 ECAL 군집을 모은 슈퍼클러스터와 연결되고, 에너지와 **채택한 방향**으로 만든 사중운동량을 갖는다. 저장된 방향이 생성점의 독립적인 측정은 아니다.
+
+## 같은 샤워를 다른 위치에서 보면
+
+빔축 위에서 고른 [1차 꼭짓점](cms-vertex.qmd)을 $z_v$, 샤워 중심을 $(r,z_s)$라 두자. 횡방향 빔 폭은 무시한다. 광자 질량이 0일 때 방향과 운동량은 다음과 같다. 길이 단위는 통일하고 에너지와 운동량은 $c=1$에서 GeV로 쓴다.
+
+$$
+\eta=\operatorname{asinh}\frac{z_s-z_v}{r},\qquad
+p_T=\frac{E}{\cosh\eta}.
+$$
+
+반경 129 cm에서 $z_s=64.5$ cm, $z_v=0$이면 $\sinh\eta=0.5$다. 따라서 30 GeV 광자의 $p_T$는 $30/\sqrt{1.25}=26.83$ GeV다. 전환 쌍의 에너지는 이 30 GeV에 다시 더하지 않는다.
+
+<!-- lab: gjm-photon-direction -->
+
+## 두 입력을 따로 바꿔 보기
+
+**전환**에서 반경을 30 cm에서 90 cm로 옮기자. CMS Phase-1 검출층과 3.8 T 자기장에서 처음 9 GeV와 21 GeV로 나눈 두 입자가 자기장에서 휘어질 수 있는 구간이 짧아진다. **ECAL**에서 아래 눈금은 한 칸에 원호 20 cm다. 두 점의 간격이 처음의 약 9.93 cm보다 작아진다. 반면 **PV 선택**의 종단면에서 $z_v$만 10 cm로 바꾸면 입사점은 고정된 채 $p_T$가 약 27.63 GeV로 올라가 예시 경계 27 GeV를 넘는다. 전환점이 움직인 것이 아니다. 계산도의 곡선은 같은 샤워에 대해 가정한 PV 위치를 바꾸어 얻은 값이고, 점은 현재 선택한 위치다.
+
+여기서는 전환 직후 두 입자가 나란히 출발하고 두 샤워를 완전히 회수한다고 두었다. 실제로는 물질 분포, 제동복사, 트랙 손실, 군집의 위치 오차가 있다. 두 트랙이 보이지 않는다고 비전환이 증명되는 것도 아니다.
+
+## 어떤 정보가 남을까?
+
+RECO의 상세 재구성 정보 중 일부만 AOD에 남는다. 2017년 MiniAOD 문서의 `pat::Photon` 예에서는 후보 선별과 정보 축약을 거쳐 일부 광자에만 자세한 군집과 선택한 결정 신호가 남는다. 모든 원래 전환 트랙과 히트를 꺼내 새 꼭짓점으로 다시 맞출 수 있다고 가정하면 안 된다. WorkBook 7.5의 Fall17 예도 그 시기의 분석 예시다.
+
+[WorkBook 7.5](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPhotonAnalysis) · [CMS Run 2 전자·광자 성능 §4](https://arxiv.org/pdf/2012.06888) · [Conversion 형식](https://raw.githubusercontent.com/cms-sw/cmssw/CMSSW_10_6_18/DataFormats/EgammaCandidates/interface/Conversion.h) · [CMS 데이터 단계](https://cms-opendata-guide.web.cern.ch/cmssw/cmsswdatamodel/) · [MiniAOD 2017](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMiniAOD2017)
+
+[다음: 같은 에너지인데 R9는 왜 다를까?](cms-photon-shape.qmd)

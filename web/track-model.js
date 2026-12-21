@@ -34,6 +34,7 @@ const trackLabs = (() => {
   }
   return {
     record:{
+      projections:true,
       name:'히트에서 reco::Track까지', labels:['층 통과','곡률','기준점 상태'],
       controls:[charge,choice('gap','히트',['모두 측정','한 층 누락']),momentum,direction],
       calculate(v){
@@ -47,6 +48,7 @@ const trackLabs = (() => {
       }
     },
     parameters:{
+      projections:true,
       name:'다섯 매개변수와 나선',labels:['횡단면','종단면','최근접점 확대'],
       controls:[charge,momentum,direction,range('angle','φ',48,-180,180,1,'°'),range('d','dₓᵧ',.6,-2,2,.1,'mm'),range('z','dz',2,-5,5,.1,'mm')],
       calculate(v){

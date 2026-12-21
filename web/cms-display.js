@@ -428,12 +428,13 @@ const cmsDisplay = (()=>{
     }
   }
 
-  function create(canvas){
+  function projection(canvas,rz){
     // Redraw the several hundred static sectors only on theme/size/lens changes.
     const base=document.createElement('canvas');
-    let cached='',source,scene,angle,boxes,manual;
+    let cached='',boxes,manual;
     function zoom(factor,point){
       if(!factor){manual=null;return;}
+      if(!boxes)return;
       const {main,lens}=boxes;
       let focus=lens.focus;
       if(point){
@@ -446,10 +447,7 @@ const cmsDisplay = (()=>{
       const unit=span<.1?(span*1000).toFixed(1)+' mm':span.toFixed(2)+' m';
       manual={focus,span,title:'선택 영역',detail:'폭 '+unit};
     }
-    function draw(id,state,time,rz,eta){
-      if(state!==source||eta!==angle){
-        source=state;angle=eta;scene=cmsEvent(id,state,eta);
-      }
+    function draw(scene,state,time){
       const width=Math.round(canvas.getBoundingClientRect().width);
       if(!width)return;
       const phase=state.phase??state.layer+(time%4)/4;
@@ -476,7 +474,22 @@ const cmsDisplay = (()=>{
       });
       annotations(c,v,boxes);
     }
-    return {draw,zoom};
+    return {canvas,draw,zoom};
+  }
+  function create(xy,rz){
+    const planes=[projection(xy,false),projection(rz,true)];
+    let source,angle,scene;
+    return {
+      draw(id,state,time,eta){
+        if(state!==source||eta!==angle){
+          source=state;angle=eta;scene=cmsEvent(id,state,eta);
+        }
+        for(const plane of planes)plane.draw(scene,state,time);
+      },
+      zoom(factor,target,point){
+        for(const plane of planes)if(!target||target===plane.canvas)plane.zoom(factor,point);
+      }
+    };
   }
   return {create,focusFor};
 })();

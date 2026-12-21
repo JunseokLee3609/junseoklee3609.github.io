@@ -1,6 +1,6 @@
 // The shared player supplies the stage and its reveal fraction. All geometry below
 // is in CSS pixels; the model owns the physical units and the reported values.
-function drawTrack(canvas,id,s,stage,t){
+function drawTrack(canvas,id,s,stage,t,plane='calc'){
   const w=Math.max(248,canvas.getBoundingClientRect().width),h=284;
   const c=drawing(canvas,w,h)?.context;
   if(!c)return;
@@ -37,8 +37,43 @@ function drawTrack(canvas,id,s,stage,t){
     for(const i of [-1,1])seg([x+i*r,y-5],[x+i*r,y+5],col,1.6);
     dot([x,y],col,3);
   }
+  function trackValues(params){
+    if(!params&&stage===0){
+      header('히트 패턴','안쪽 → 바깥쪽');
+      const gap=(w-58)/Math.max(1,s.hits.length-1);
+      seg([29,104],[w-29,104]);
+      s.hits.forEach((hit,i)=>{
+        const x=29+gap*i;
+        seg([x,75],[x,133],line);
+        if(hit.s>s.path.at(-1).s*t)return;
+        if(i===s.missing)cross([x,104],amber);
+        else dot([x,104],hit.pixel?ion:green,4);
+      });
+      center('유효 히트 = 통과한 층 − 누락',mid,175,white);
+      center(s.hits.length+' − '+(s.missing<0?0:1)+' = '+s.n,mid,205,cyan,true);
+      footer(['픽셀 '+s.pixels,ion],['스트립 '+(s.n-s.pixels),green]);
+      return;
+    }
+    const bend=params?stage===0:stage===1;
+    const rows=bend?[
+      ['pT',f(s.pt)+' GeV'],['R = pT / (0.3 B)',f(s.radius)+' m'],['κ = −q / R',f(s.k,3)+' m⁻¹']
+    ]:params?[
+      ['η',f(s.eta)],['λ = atan(sinh η)',f(s.lambda,3)+' rad'],['p_z = pT sinh η',f(s.pz)+' GeV']
+    ]:[
+      ['pₓ = pT cos φ',f(s.px)+' GeV'],['pᵧ = pT sin φ',f(s.py)+' GeV'],['p_z = pT sinh η',f(s.pz)+' GeV']
+    ];
+    header(bend?'곡률과 반경':params?'종방향 기울기':'운동량 분해',bend?'B = 3.8 T':params?'r–z':'단위 · GeV');
+    rows.forEach(([key,value],i)=>{
+      const y=69+56*i;
+      txt(key,lo,y,white);right(value,hi,y,cyan,true);
+      seg([lo,y+16],[hi,y+16],line);
+      seg([lo,y+16],[lo+(hi-lo)*clamp(3*t-i,0,1),y+16],cyan,1.8);
+    });
+    footer(['q = '+(s.q>0?'+1':'−1'),amber],['|p| '+f(s.p)+' GeV',white]);
+  }
   function tracker(){
-    const params=id==='parameters',rz=params&&stage===1,zoom=params&&stage===2;
+    const params=id==='parameters',rz=plane==='rz',zoom=plane==='calc'&&params&&stage===2;
+    if(plane==='calc'&&!zoom)return trackValues(params);
     const scale=89,origin=[mid,cy],layers=cmsGeometry.barrel;
     const xy=p=>[mid+p.x*scale,cy-p.y*scale];
     const side=p=>[mid+p.z*(mid-18)/2.85,226-p.r*157];
@@ -74,12 +109,12 @@ function drawTrack(canvas,id,s,stage,t){
       center('x',mid+111,cy);center('y',mid-10,34);
       layers.forEach(([r],i)=>ring(origin,r*scale,i<4?ion:line));
     }
-    const progress=params||stage<2?t:1;
+    const progress=stage===0?t:1;
     const pts=s.path.map(project),n=Math.round(progress*(pts.length-1));
     if(!params&&stage===0)path(pts,muted,1,[3,5]);
     else path(pts.slice(0,n+1),cyan,2.4);
     s.hits.forEach((hit,i)=>{
-      if((params||!stage)&&hit.s>s.path[n].s)return;
+      if(!stage&&hit.s>s.path[n].s)return;
       const p=project(hit);
       if(i===s.missing)cross(p,amber);
       else{dot(p,surface,3.5);dot(p,hit.pixel?ion:green,2.55);}
@@ -88,7 +123,8 @@ function drawTrack(canvas,id,s,stage,t){
     if(!rz&&((params&&!stage)||stage===2)){
       vector(xy(s.path[0]),[mid+67*Math.cos(s.phi),cy-67*Math.sin(s.phi)],amber,t,2.4);
     }
-    if(params)footer(['q/p '+f(s.q/s.p,3),cyan],['λ '+f(s.lambda),white],['φ '+f(s.phi),amber]);
+    if(params&&rz)footer(['λ '+f(s.lambda,3),cyan],['dz '+f(s.z,1)+' mm',amber]);
+    else if(params)footer(['q/p '+f(s.q/s.p,3),cyan],['φ '+f(s.phi)+' rad',amber]);
     else if(!stage)footer(['픽셀 '+s.pixels,ion],['스트립 '+(s.n-s.pixels),green],['누락 '+(s.missing>=0?1:0),amber]);
     else footer(['R '+f(s.radius)+' m',cyan],['|p| '+f(s.p)+' GeV',white]);
   }

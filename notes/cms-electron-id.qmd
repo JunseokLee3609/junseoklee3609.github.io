@@ -1,0 +1,52 @@
+---
+topic: 사건 재구성
+subtopic: 전자·광자
+english: Electron matching, identification and isolation
+summary: E/p가 1인 후보도 위치 불일치, 강입자 에너지, 주변 활동 또는 전환 단서로 제외되는 경우를 비교한다.
+order: 8.3
+scenes: [pme-electron-id]
+---
+
+# E/p가 1이면 전자로 충분할까?
+
+운동량 40 GeV인 트랙 근처에 40 GeV짜리 슈퍼클러스터가 있다. 두 신호가 정말 같은 전자에서 왔을까? 그렇더라도 우리가 찾는 충돌점 기원의 고립 전자일까?
+
+## 트랙과 샤워를 짝짓기
+
+ECAL에서 출발하면 슈퍼클러스터와 맞는 픽셀 히트를 찾는다. 반대로 트래커에서 시작해 전자일 가능성이 있는 궤적을 찾는 경로도 있다. `reco::GsfElectron`은 코어를 통해 `reco::GsfTrack`과 `reco::SuperCluster`를 연결하고 위치·에너지 일치도와 샤워 모양 등 식별에 필요한 양을 담는다. 세 가지가 각각 다른 전자를 가리키는 것이 아니다.
+
+실습의 $\Delta\phi$는 SC 중심과 트랙을 ECAL까지 연장한 위치의 방위각 차이다. 실제 선택에서는 어떤 트랙 상태와 어떤 군집 위치를 썼는지, $\Delta\eta$도 맞는지 확인한다. 아래에서는 $\Delta\eta=0$으로 둔다.
+
+## 에너지의 분모를 구분한다
+
+$E/p$에서는 복사 광자까지 회수한 $E_{\rm SC}$와 **안쪽** 운동량 $p_{\rm in}$을 비교한다. 앞 글처럼 40 GeV를 전부 회수했는데 복사 뒤 28 GeV로 나누면 $40/28=1.43$이다. 같은 전자도 비교 지점에 따라 해석이 달라진다.
+
+다른 단서는 ECAL 뒤 HCAL에 남긴 에너지 $H$다. 전자기 샤워는 대부분 ECAL 안에 에너지를 남기므로 큰 $H/E$는 강입자나 다른 샤워가 섞였다는 단서다. 샤워의 $\eta$ 방향 폭도 식별에 쓰인다. 단, ECAL 밖으로 에너지가 새면 전자도 큰 $H/E$를 가질 수 있다.
+
+$$
+E/p=E_{\rm SC}/p_{\rm in},\qquad H/E=H/E_{\rm SC}.
+$$
+
+여기서 $c=1$이고 에너지와 운동량은 GeV로 쓴다. 격리도는 전자 자신의 트랙과 샤워를 제외하고 겹침 기여까지 보정한 주변 횡운동량 합을 전자 $p_{\rm T}$로 나눈다. 이 예에서는 중심부에서 $p_{\rm T}=p_{\rm in}=40$ GeV로 고정한다. 세 비는 모두 무차원이다.
+
+## 한 조건씩 실패시키기
+
+실습 조건은 $|\Delta\phi|<20$ mrad, $0.8<E/p<1.2$, $H/E<0.05$, 격리도 0.15 미만이다. 여기에 전환 단서가 없는 경우만 남긴다. 주황색은 SC의 국소 에너지 모양, 보라색은 뒤쪽 HCAL 신호다. 아래 왼쪽 막대는 주변 합과 허용 상한, 오른쪽 점들은 안쪽 히트의 유무를 보여 준다. 모양은 비교를 위한 예시다.
+
+<!-- lab: pme-electron-id -->
+
+기본값은 $E/p=1$, $H/E=1/40=0.025$, 격리도 $4/40=0.10$이다. 위치 차이도 6 mrad여서 통과한다. 이제 **E/p를 그대로 두고** 한 번에 하나씩 바꿔 보자.
+
+- Δφ를 24 mrad로 옮기면 에너지가 우연히 같아도 위치가 맞지 않는다.
+- HCAL 신호만 3 GeV로 높이면 $H/E=0.075$다. 주변 합만 8 GeV로 높이면 격리도는 0.20이다. 두 실패의 원인은 다르다.
+- ‘전환 쌍 일치’를 선택하면 나머지가 모두 맞아도 충돌점에서 곧바로 나온 전자 표본에서 제외한다. **전환 전자도 실제 전자**다. 안쪽 예상 히트가 빠졌다는 것만으로는 전환을 확정할 수 없다.
+
+실제 전자 ID는 여러 변수를 함께 쓰며 격리까지 포함하는 정의도 있다. 격리를 따로 요구하기 전에 포함 여부를 확인해야 한다. 위 문턱값들은 WorkBook에 등장하는 특정 시기의 ID가 아니다. pp의 겹침 보정과 PbPb의 높은 기저 활동 보정도 같다고 볼 수 없다.
+
+## 어떤 양이 남을까?
+
+RECO에서 찾은 군집과 히트의 세부 정보가 AOD에도 모두 남는 것은 아니다. [Run 2 MiniAOD 형식](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMiniAOD2017)에는 `pat::Electron`의 운동량 구간에 따라 저장하는 군집, 히트, ID와 격리 정보가 달라지는 예가 나온다. 저장하지 않아 0으로 채운 격리 값을 실제로 주변이 비어 있었다는 뜻으로 읽으면 안 된다.
+
+[WorkBook 전자 장](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookElectronAnalysis) · [CMS 전자·광자 성능 논문](https://arxiv.org/pdf/2012.06888) · [전자 데이터 형식](https://twiki.cern.ch/twiki/bin/view/CMSPublic/SWGuideDataFormatRecoEgamma) · [전자 후보 정의](https://raw.githubusercontent.com/cms-sw/cmssw/CMSSW_10_6_18/DataFormats/EgammaCandidates/interface/GsfElectron.h)
+
+다음: [광자가 전자·양전자 쌍으로 바뀌는 경우](cms-photon.qmd)

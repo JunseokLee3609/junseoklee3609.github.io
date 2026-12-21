@@ -47,13 +47,13 @@ chapter: "01"
 - [CMS 공개 SWGuide](https://twiki.cern.ch/twiki/bin/view/CMSPublic/SWGuide)와 [WorkBook 7장](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookIntroHiLevelReco)의 분류를 참고했습니다. 사건 재구성 글은 `topic: 사건 재구성` 아래 `subtopic`과 `order`로 묶습니다. 한 오브젝트의 실습은 한 글에만 등록합니다. 제트 재구성은 `cms-jet.qmd`, 중이온 배경은 기존 `cms-jets.qmd`입니다. 기존 PF·중이온 글의 실습 책갈피는 본문의 새 실습 링크(`글.qmd#실습ID`)를 따라갑니다.
 - `notes/*.qmd`에서 글을 관리합니다. `web/library.mjs`의 `areas`에서 주제를 묶으며, 목록에 없는 새 주제도 자동으로 표시됩니다. 기존 주제·시리즈 URL은 바뀌지 않습니다.
 - 글 머리말의 `scenes: [tracks-cms, reco-cms-track]`에 실습을 등록하고 본문에 `<!-- lab: tracks-cms -->`와 `<!-- lab: reco-cms-track -->`를 넣습니다. 같은 줄에 여러 ID를 적으면 선택기로 전환합니다. 실습은 페이지 안에서 작동하며 검색 결과도 글 안의 위치로 이동합니다. `web/labs.js`는 내보낸 실습의 모형과 그림을 재사용하며 `web/labs.css`는 본문 테마를 따릅니다.
-- CMS 검출기 실습은 `web/cms-geometry.js`에서 m·GeV 단위로 궤적과 검출층 교점을 구하고 `web/cms-display.js`에서 횡단면·종단면과 확대창을 그립니다. 단면이나 확대창을 누르면 위치를 고정하고, −/+로 배율을 조절합니다. ‘자동’은 단계별 확대 위치로 돌아갑니다. ‘계산도’는 같은 단계의 기존 도식입니다. 실습 아래에 치수 출처와 교육용 근사를 표시합니다. 디지털화·L1·DAQ·HLT는 기존 신호 및 판정 도식을 사용합니다.
+- CMS 검출기 실습은 `web/cms-geometry.js`에서 m·GeV 단위로 궤적과 검출층 교점을 구하고 `web/cms-display.js`에서 횡단면·종단면과 확대창을 그립니다. 횡단면·종단면·계산도는 한 사건과 한 재생 시계를 공유합니다. 단면이나 확대창을 누르면 해당 투영의 위치를 고정하고, −/+로 두 확대창의 배율을 조절합니다. ‘자동’은 단계별 확대 위치로 돌아갑니다. ‘계산도’는 같은 단계의 기존 도식입니다. 실습 아래에 치수 출처와 교육용 근사를 표시합니다. 디지털화·L1·DAQ·HLT는 기존 신호 및 판정 도식을 사용합니다.
 - `pbpb/`는 PbPb 전용 정적 내보내기입니다. 교체할 때는 독립 내보내기의 출력만 사용하고 원본 저장소나 다른 프로젝트를 복사하지 마세요. 내보낸 파일 전체가 공개될 수 있으니 사진 출처와 공개 범위를 확인하세요. 웹사이트용 탐색 링크는 빌드할 때만 적용됩니다.
 - 궤적 재구성 실습은 `notes/cms-tracking.qmd`의 `<!-- tracking-exercise -->` 위치에 표시되며 내보낸 예제의 실제 계산 결과를 사용합니다.
 
 - 트랙 분석 8개 실습은 `web/track-model.js`에서 조작 항목·물리 계산·단계 설명을 정의하고 `web/motion/track.js`에서 그립니다. `web/check-track.mjs`가 좌표·단위·선택 기준·분모와 질량 계산을 검사합니다. 예시 표본과 분류 기준은 실제 CMS 데이터나 표준 선택값이 아닙니다.
 
-- 새 실습 묶음은 `web/explorer.mjs`의 `labSets`에 등록합니다. `prefix`가 `track`이면 `web/track-model.js`에서 `model` 이름의 객체를, `web/motion/track.js`에서 `draw` 이름의 함수를 사용합니다. 한 실습은 `name`, `labels`, `controls`, `calculate(입력값)`으로 구성하고, 계산 결과에 단계별 `captions`를 넣습니다. 그리기 함수는 `(canvas, id, state, stage, progress)`를 받습니다.
+- 새 실습 묶음은 `web/explorer.mjs`의 `labSets`에 등록합니다. `prefix`가 `track`이면 `web/track-model.js`에서 `model` 이름의 객체를, `web/motion/track.js`에서 `draw` 이름의 함수를 사용합니다. 한 실습은 `name`, `labels`, `controls`, `calculate(입력값)`으로 구성하고, 계산 결과에 단계별 `captions`를 넣습니다. 궤적이 있는 상세 실습은 `projections: true`로 선언합니다. 그리기 함수 `(canvas, id, state, stage, progress, plane)`는 같은 계산 결과에 대해 `xy`, `rz`, `calc`를 각각 그립니다. 단일 실습은 마지막 인자를 생략할 수 있습니다.
 
 ## 미리보기
 

@@ -1,0 +1,50 @@
+---
+topic: 사건 재구성
+subtopic: 입자 흐름
+english: PF candidate hypotheses and four-momenta
+summary: 후보의 입자 종류와 전하, 사중운동량에서 측정한 성분과 가정한 성분을 구분한다.
+order: 6.1
+scenes: [pme-pf-candidate]
+---
+
+# PF 후보의 에너지는 어디서 왔을까?
+
+트랙으로 운동량 5 GeV를 얻었다. 그런데 후보 목록에는 에너지도 적혀 있다. 검출기에서 질량까지 따로 쟀다는 뜻일까?
+
+## 신호에서 입자 가설로
+
+`reco::PFCandidate`는 신호를 해석한 결과다. 하전 강입자, 전자, 뮤온, 광자, 중성 강입자 등의 **입자 가설**, 전하, 사중운동량을 담는다. 후보에 따라 트랙이나 PF 블록 원소와의 관계, 열량계 에너지 정보도 있다. 한 후보의 트랙과 열량계 신호는 후보와 함께 더할 별도 입자가 아니다.
+
+하전 강입자라는 표지만으로 파이온과 양성자를 식별한 것은 아니다. 예컨대 CMS PF 논문은 하전 강입자에 하전 파이온 질량을 가정하는 경우를 설명한다. 반대로 중성 샤워는 에너지와 위치가 출발점이다. 충돌점에서 군집을 향하는 단위벡터를 $\hat n$으로 잡아야 운동량 성분을 만들 수 있다.
+
+## 방향이 다른 두 후보
+
+$c=1$에서 사중운동량을 $(E,p_x,p_y,p_z)$로 적는다. 단위는 모두 GeV다. 여기서는 두 후보가 횡단면에 있고, 하전 후보는 $+x$ 쪽으로 간다. 질량 $m$을 가정한 하전 후보의 에너지와 질량을 무시한 중성 후보의 운동량은
+
+$$
+E_{+}=\sqrt{p^2+m^2},\qquad \vec p_0\simeq E_0\hat n.
+$$
+
+중성 후보의 각도를 $\alpha$라 하면 합의 횡운동량은 다음과 같다.
+
+$$
+p_{\rm T}=\sqrt{(p+E_0\cos\alpha)^2+(E_0\sin\alpha)^2}.
+$$
+
+## 같은 에너지에서 방향만 바꾸기
+
+파란 화살표 끝에서 주황색 중성 운동량을 이어 그린다. 초록색은 두 화살표를 합한 결과다. 이는 검출기에서 실제로 두 번째 입자가 첫 번째 입자 끝에서 태어났다는 뜻이 아니다.
+
+<!-- lab: pme-pf-candidate -->
+
+기본값에서 하전 후보는 $(5.002,5,0,0)$, 중성 후보는 $(3,0,3,0)$이다. 총에너지는 약 8.002 GeV지만 합의 $p_{\rm T}$는 $\sqrt{34}\simeq5.83$ GeV다. 각도를 180°로 바꾸면 에너지는 그대로인데 $p_{\rm T}$는 2 GeV로 줄어든다.
+
+양성자 질량으로 바꾸면 운동량은 그대로이고 하전 후보의 에너지만 약 5.087 GeV가 된다. 이는 **다른 가정을 시험**한 것이다. 질량을 바꿔 읽는 것만으로 입자 종류를 알아낼 수는 없다. 중성 강입자도 느리면 질량을 무시하기 어렵다.
+
+## 원래 신호까지 되짚을 수 있을까?
+
+RECO에서 신호와 후보 사이의 관계가 있더라도, 분석용 AOD에는 그 중간 산출물이 모두 남지 않을 수 있다. Run 2 MiniAOD의 `pat::PackedCandidate`는 압축해 저장한 후보다. 후보의 운동량을 읽을 수 있다는 사실과 블록·군집·전체 히트를 다시 찾을 수 있다는 사실은 다르다. 자료 제작 시기와 실제로 보존된 참조 대상을 확인해야 한다.
+
+[PF 데이터 형식](https://twiki.cern.ch/twiki/bin/view/CMSPublic/SWGuideDataFormatRecoParticleFlow) · [후보 정의](https://raw.githubusercontent.com/cms-sw/cmssw/CMSSW_10_6_18/DataFormats/ParticleFlowCandidate/interface/PFCandidate.h) · [MiniAOD 형식](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMiniAOD2017) · [CMS PF 논문 §4.4](https://arxiv.org/pdf/1706.04965)
+
+다음: [열량계를 통과하는 뮤온](cms-muon.qmd)

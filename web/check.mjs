@@ -1,6 +1,8 @@
 import { strict as assert } from 'node:assert';
 import './check-cms.mjs';
 import './check-track.mjs';
+import './check-pme.mjs';
+import './check-gjm.mjs';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { posts, topics, series } from './catalog.mjs';
@@ -44,12 +46,24 @@ const explore = read('_site/explore.html');
 const tracking = read('_site/notes/cms-tracking.html');
 for (const p of posts) assert(book.includes('href="'+p.href+'"'),p.href);
 const embedded = html=>[...html.matchAll(/data-scenes="([^"]+)"/g)].flatMap(m=>m[1].split(' '));
-const detectorPages=posts.flatMap(p=>[...read('_site/'+p.href).matchAll(/data-scenes="([^"]+)"[^>]*>([\s\S]*?)<\/figure>/g)])
-  .filter(([,id,figure])=>figure.includes('class="cms-views"'));
+const figures=posts.flatMap(p=>[...read('_site/'+p.href).matchAll(/data-scenes="([^"]+)"[^>]*>([\s\S]*?)<\/figure>/g)])
+  .map(([,id,figure])=>({id,figure}));
+const detectorPages=figures.filter(({figure})=>figure.includes('class="cms-lens"'));
 assert.equal(detectorPages.length,13,'Inline CMS detector views');
-for(const [,id,figure] of detectorPages){
+for(const {id,figure} of detectorPages){
   assert.match(id,/^(response|tracks|vertex|reco|analysis)-cms(?:-|$)/);
   for(const part of ['cms-angle','cms-lens','cms-key','cms-notes'])assert(figure.includes(part),id+': '+part);
+}
+const projectedPages=new Set([...detectorPages.map(({id})=>id),'pme-pf-block','pme-pf-balance',
+  'pme-muon-match','pme-electron-brem','track-record','track-parameters','gjm-photon-direction']);
+assert.equal(projectedPages.size,20);
+for(const {id,figure} of figures){
+  const triple=projectedPages.has(id);
+  assert.deepEqual([...figure.matchAll(/data-plane="(\w+)"/g)].map(m=>m[1]),triple?['xy','rz','calc']:[],id);
+  assert.equal(figure.match(/<canvas/g)?.length,triple?3:1,id);
+  for(const control of ['data-play','lab-steps','lab-controls','<figcaption']){
+    assert.equal(figure.split(control).length,2,id+': '+control);
+  }
 }
 const beamPath = ['source','linac','foil','leir','ps','strip','sps','lhc','ip-cms','dump-cms'];
 const shelf = html=>html.match(/<aside class="shelf">[\s\S]*?<\/aside>/)?.[0];

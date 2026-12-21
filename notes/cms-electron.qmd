@@ -26,3 +26,5 @@ scenes: [reco-cms-electron]
 ‘GSF’에서 바깥쪽 운동량이 29 GeV이면 28 GeV를 예측한 가설의 가중치가 커진다. 이렇게 추정한 복사 전 운동량을 슈퍼클러스터 에너지와 비교한다. 이미 포함한 복사 광자를 별도 입자로 또 세지 않는다.
 
 [CMS 전자와 광자 재구성 성능](https://arxiv.org/abs/2012.06888)
+
+[다음: 복사 위치에 따른 에너지 회수](cms-electron-brem.qmd)
