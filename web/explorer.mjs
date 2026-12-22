@@ -18,6 +18,7 @@ const comparisons = Object.entries(lessons).map(([key,mod]) => ['reco-cms-'+key,
 // at build time and live values in the browser, outside the PbPb export.
 const declared = new Set(articles.flatMap(article=>article.scenes??[]));
 const labSets = [
+  {prefix:'scope', model:'scopeLabs', draw:'drawScope', keywords:'CMS 검출기 EMTF LUT quality trigger HLT'},
   {prefix:'track', model:'trackLabs', draw:'drawTrack', keywords:'Track Analysis 트랙'},
   {prefix:'pme', model:'pmeLabs', draw:'drawPme', keywords:'PF 뮤온 전자'},
   {prefix:'gjm', model:'gjmLabs', draw:'drawGjm', keywords:'광자 제트 MET'}
@@ -128,7 +129,9 @@ export function embedLabs(page,html) {
 export function explore() {
   const branch = `<aside class="branch"><strong>충돌 신호는 어디로 갈까?</strong>
     <p>검출기 신호로 저장할 사건을 고르고 입자를 재구성합니다. 충돌하지 않고 링에 남은 빔의 경로는 ‘10 빔 덤프’ 탭에서 볼 수 있습니다.</p>
+    <a href="notes/cms-detector.html#scope-detector">CMS 단면과 실물 사진 ${icon('next')}</a>
     <a href="notes/cms-trigger.html">검출기와 트리거 ${icon('next')}</a>
+    <a href="notes/cms-trigger-muon.html">L1과 HLT의 뮤온 선택 ${icon('next')}</a>
     <a href="topics.html#reco">사건 재구성 (RECO) ${icon('next')}</a></aside>`;
   const keys=beam.map(([key])=>key).join(' ');
   const nameAt=i=>beam[i][0]==='ip-cms'?'IP5 · CMS 충돌':beam[i][1];

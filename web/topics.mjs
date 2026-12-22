@@ -6,7 +6,7 @@ import { esc } from './render.mjs';
 export const topicIndex = { href:'topics.html', title:'Topics', route:'topics' };
 
 const subjects = new Map([
-  ['검출기와 트리거', ['trigger', 'CMS · Trigger & DAQ']],
+  ['검출기와 트리거', ['trigger', 'CMS · Detector, Trigger & DAQ']],
   ['사건 재구성', ['reco', 'CMS · RECO']],
   ['중이온 물리', ['heavy-ion', 'Heavy ions · PbPb']],
   ['가속기와 빔', ['accelerators', 'Accelerators & beams']],

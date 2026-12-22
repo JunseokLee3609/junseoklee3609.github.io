@@ -55,6 +55,10 @@ article { max-width:none }
 .prose code { font: .9em/1.65 var(--font-code); padding:2px var(--space-xs); background:var(--color-soft); border-radius:var(--radius-sm) }
 .prose pre { padding:var(--space-base); border-radius:var(--radius-md); background:var(--color-soft) }
 .prose pre code { padding:0 }
+.prose table { display:block; max-width:100%; overflow-x:auto; margin-block:var(--space-base); font-size:.94em; border-spacing:0; font-variant-numeric:tabular-nums }
+.prose :is(th,td) { padding:6px 16px 6px 0; white-space:nowrap; border-bottom:var(--rule-thin) }
+.prose th { color:var(--color-ink); font-weight:600 }
+.prose :is(th,td):last-child { padding-right:0 }
 .local { position:sticky; top:calc(var(--mast) + var(--space-3xl)); max-height:calc(96dvh - var(--mast) - var(--space-3xl)); overflow:auto; font-size:var(--text-sm); padding-top:var(--space-sm) }
 .local strong { display:block; margin-bottom:var(--space-md) }
 .local nav + nav { margin-top:var(--space-2xl) }

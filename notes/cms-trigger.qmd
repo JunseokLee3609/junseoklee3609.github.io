@@ -1,5 +1,6 @@
 ---
 topic: 검출기와 트리거
+subtopic: 트리거와 데이터 수집
 english: Trigger and Data Acquisition
 summary: 검출기의 전기 신호가 저장 가능한 사건이 되기까지 L1, DAQ, HLT의 역할을 구분한다.
 order: 1
@@ -11,6 +12,8 @@ scenes: [response-cms, digi-cms, l1-cms, daq-cms, trigger-cms]
 검출기에 신호가 남아도 모든 충돌을 영구 저장할 수는 없다. CMS에서는 판독할 사건을 하드웨어가 먼저 고르고, 조립된 사건을 소프트웨어가 다시 검사한다.
 
 [IP5에서 두 납 이온이 충돌한 뒤](../explore.html#ip-cms) 생긴 입자가 검출기에 남긴 신호부터 보자. 트리거는 빔을 멈추지 않는다. 어떤 교차의 정보를 읽고 저장할지 정한다.
+
+[CMS 검출기 단면과 부품별 사진](cms-detector.qmd#scope-detector)
 
 <!-- lab: response-cms -->
 
@@ -27,6 +30,8 @@ scenes: [response-cms, digi-cms, l1-cms, daq-cms, trigger-cms]
 **DAQ**는 승인된 사건의 여러 검출기 조각을 모은다. 조각들이 같은 충돌에 해당하는지 확인해야 다음 단계에서 서로 다른 검출기의 정보를 함께 쓸 수 있다.
 
 <!-- lab: l1-cms daq-cms -->
+
+단일 뮤온 실습 · [LUT 주소](cms-trigger-muon.qmd#scope-lut) · [quality 조건](cms-trigger-muon.qmd#scope-quality) · [HLT 경로](cms-trigger-muon.qmd#scope-hlt)
 
 ## HLT에서 선택한 경로
 

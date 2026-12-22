@@ -272,6 +272,7 @@ function mount(figure) {
     }
     buttons(steps,flow.labels,0,i=>{pauseAt(i);draw();});
     state=experiment.calculate(values);
+    if(experiment.parts)mountParts(figure,experiment.parts,draw);
     time=playing?0:flow.period*.8/flow.labels.length;
     draw(); sync();
   }else activate(keys.find(k=>location.hash==='#'+k)??keys[0]);

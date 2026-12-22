@@ -35,6 +35,16 @@ export function render(page) {
     },
     extensions: [
       {
+        // A closing parenthesis before a Korean particle prevents Markdown
+        // from recognizing the closing ** in terms such as **픽셀(Pixel)**은.
+        name: 'koreanTerm', level: 'inline',
+        tokenizer(src) {
+          const term = src.match(/^\*\*([가-힣][가-힣 ]*\([A-Za-z0-9 -]+\))\*\*(?=[가-힣])/);
+          if (term) return { type: 'koreanTerm', raw: term[0], text: term[1] };
+        },
+        renderer({ text }) { return `<strong>${esc(text)}</strong>`; }
+      },
+      {
         name: 'displayMath', level: 'block',
         start(src) { return src.indexOf('$$'); },
         tokenizer(src) {

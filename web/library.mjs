@@ -51,7 +51,7 @@ export function welcome() {
     <div class="eyeline">LHC Explorer <span>/</span> PbPb</div>
     <h1>충돌에서 입자까지</h1>
     <p>납 이온이 가속기를 지나 충돌하고, 검출기에 남은 신호가 입자로 재구성되는 과정을 따라갑니다.</p>
-    <div class="cover-actions"><a class="action" href="explore.html">탐색 시작 ${icon('next')}</a><a href="notes/cms-trigger.html">CMS부터 보기</a></div>
+    <div class="cover-actions"><a class="action" href="explore.html">탐색 시작 ${icon('next')}</a><a href="notes/cms-detector.html">CMS부터 보기</a></div>
   </div></section>
   <div class="directory"><section><div class="list-head"><h2><a href="topics.html">주제별 노트</a></h2>
     <button class="density" aria-label="간단히 보기" title="간단히 보기" aria-pressed="false">${icon('rows')}${icon('grid')}</button></div>${index}</section>

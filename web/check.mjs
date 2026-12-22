@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert';
 import './check-cms.mjs';
+import './check-scope.mjs';
 import './check-track.mjs';
 import './check-pme.mjs';
 import './check-gjm.mjs';
@@ -55,8 +56,8 @@ for(const {id,figure} of detectorPages){
   for(const part of ['cms-angle','cms-lens','cms-key','cms-notes'])assert(figure.includes(part),id+': '+part);
 }
 const projectedPages=new Set([...detectorPages.map(({id})=>id),'pme-pf-block','pme-pf-balance',
-  'pme-muon-match','pme-electron-brem','track-record','track-parameters','gjm-photon-direction','track-dca','track-prompt','track-kinfit']);
-assert.equal(projectedPages.size,23);
+  'pme-muon-match','pme-electron-brem','track-record','track-parameters','gjm-photon-direction','track-dca','track-prompt','track-kinfit','scope-detector']);
+assert.equal(projectedPages.size,24);
 for(const {id,figure} of figures){
   const triple=projectedPages.has(id);
   assert.deepEqual([...figure.matchAll(/data-plane="(\w+)"/g)].map(m=>m[1]),triple?['xy','rz','calc']:[],id);
@@ -104,7 +105,13 @@ for (const p of posts) {
   if (p.scenes) assert(body.includes('<canvas') && !body.includes(simulator+'#'), p.href);
 }
 assert.equal(new Set(sceneEntries.map(s=>s.href)).size,sceneEntries.length,'Duplicate scene ID');
-assert.equal(sceneEntries.filter(s=>!s.english.match(/^(track|pme|gjm)-/)).length,27);
+assert.equal(sceneEntries.filter(s=>!s.english.match(/^(track|pme|gjm|scope)-/)).length,27);
+assert(read('_site/notes/cms-detector.html').includes('<strong>픽셀(Pixel)</strong>은'));
+for(const key of ['detector','lut','quality','hlt']){
+  const href=key==='detector'?'notes/cms-detector.html':'notes/cms-trigger-muon.html';
+  assert.equal(routes['scope-'+key]?.href,href);
+  assert(directory.includes('href="'+href+'"')&&shelf(book).includes('href="'+href+'"'));
+}
 for(const key of ['record','parameters','impact','dca','kinfit','prompt','covariance','quality','efficiency','secondary','mass']){
   const href='notes/cms-'+(key==='record'?'track':key)+'.html';
   assert.equal(routes['track-'+key]?.href,href);
