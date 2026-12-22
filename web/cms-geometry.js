@@ -25,6 +25,9 @@ const cmsGeometry = (() => {
   const steel = [[4.615,4.900],[5.350,5.970],[6.375,6.995]];
   const wheels = [0,2.691,5.352], halfWheel=1.268;
   const mb = [4.32,5.125,6.17,7.24];
+  // Two RPC layers flank MB1 and MB2; MB3 and MB4 have one inner layer.
+  const rpc = mb.map((r,i)=>i<2 ? [[r-.23,r-.16],[r+.16,r+.23]] : [[r-.23,r-.16]]);
+  const gem = [5.66,5.74,1.45,2.30];
   const endIron = [[7.269,7.861],[8.524,9.116],[9.784,10.016],[10.68,10.91]];
   const me = [[6.96,1.2,6.95],[8.19,1.5,6.95],[9.45,1.7,6.95],[10.35,1.9,6.95]];
   const sector = Math.PI/6;
@@ -110,7 +113,7 @@ const cmsGeometry = (() => {
     }
     return {path,hits,chambers,ecal,hcal,q,pt,eta,k,stop};
   }
-  return {field,barrel,disks,calo,coil,steel,mb,me,wheels,halfWheel,endIron,sector,trace};
+  return {field,barrel,disks,calo,coil,steel,mb,rpc,gem,me,wheels,halfWheel,endIron,sector,trace};
 })();
 
 // Build only on input/view changes, never refit or propagate particles per frame.

@@ -61,10 +61,6 @@ const leadDiagrams=(()=>{
   // Cross sections are in drawing units. The clock deliberately stretches the
   // process being taught (capture, extraction, etc.), not the speed of light.
   const unit=x=>clamp(x,0,1);
-  function ease(x){
-    const u=unit(x);
-    return u*u*(3-2*u);
-  }
   const ramp=(t,start,end)=>ease((t-start)/(end-start));
   const cycle=(t,period)=>frac(t/period)*period;
   const turnsPerSecond=1/8;
@@ -584,18 +580,24 @@ const leadDiagrams=(()=>{
     const experiment=sections.get(ip);
     const {nearby,flash}=crossing(t,ip);
     const x0=22, w=396, axisY=90;
-    const mid=x0+w*experiment.origin/640;
+    const mid=x0+w*experiment.origin/640,scaleX=ip===5?.52:w/640;
     text(c,"IP"+ip+"  /  "+experiment.name,214,17,white,17);
     c.save();
-    c.translate(x0,axisY);
-    c.scale(w/640,.52);
-    c.translate(0,-125);
+    c.translate(mid,axisY);
+    c.scale(scaleX,.52);
+    c.translate(-experiment.origin,-125);
     drawLongitudinalLayers(c,experiment);
     c.restore();
-    const yAt=(x,d)=>axisY+d*clamp((x-mid)*.088,-14,14);
+    // At IP5 the beams share the narrow aperture all the way through HF.
+    const hf=ip===5?cmsGeometry.calo.HF.at(-1)[0]*experiment.longitudinalScale*scaleX:0;
+    const yAt=(x,d)=>{
+      const dx=x-mid;
+      const offset=ip===5?dx*.004+Math.sign(dx)*Math.max(0,Math.abs(dx)-hf)*.2:dx*.088;
+      return axisY+d*clamp(offset,-14,14);
+    };
     for(const beam of injectionSites){
       const d=beam.direction;
-      for(const s of [-1,1]){
+      for(const s of ip===5?[0]:[-1,1]){
         const path=Array.from({length:60},(_,i)=>{
           const x=x0+i*w/59;
           return [x,yAt(x,d)+s*3];
@@ -979,11 +981,6 @@ const leadDiagrams=(()=>{
     }
   }
 
-  // Transverse barrel sketch. Each sample keeps its azimuth across all
-  // overlays. Bending is exaggerated, not a measurement of pT or field.
-  const pfRings=[14,25,36,47,58];
-  const pfLayout=cmsLab.layout;
-
   // One clock for continuous playback, single-step replay and pause.
   // The top 46 units belong to the keyboard-accessible HTML step bar.
   function objectView(c,f,phase){
@@ -1299,109 +1296,57 @@ const leadDiagrams=(()=>{
   function reco(c,t,{sample,layer,kalman,phase:fitPhase,event,lesson}){
     if(lesson)return objectView(c,lesson,fitPhase);
     if(kalman)return kalmanView(c,fitPhase);
-    const cx=138,cy=144;
-    layers(c,cx,cy);
-    const phase=delay=>paused&&t===0?1:Math.min(1,Math.max(0,(t-delay)/.36));
-    const sector=(r,start,end,color,w)=>{
-      c.beginPath();
-      c.arc(cx,cy,r,start,end);
-      c.strokeStyle=color;
-      c.lineWidth=w;
-      c.stroke();
-    };
-    c.save();
-    c.lineCap="butt";
-    c.globalAlpha=.65;
-    for(let i=0;i<event.count;i++){
-      const angle=i*2.4;
-      for(const r of pfRings){
-        const a=angle+Math.sin(i)*r*.003;
-        disc(c,cx+r*Math.cos(a),cy+r*Math.sin(a),1,muted);
-      }
-    }
-    for(const r of pfRings)orbit(c,cx,cy,r,r,line,1);
-    c.globalAlpha=.34;
-    for(const [r,n,width] of [[72,72,12],[87,48,13],[111,12,5],[120,12,5]]){
-      for(let j=0;j<n;j++)sector(r,tau*j/n+.009,tau*(j+1)/n-.009,line,width);
-    }
-    orbit(c,cx,cy,100,100,ink.steel,6);
-    c.globalAlpha=1;
-    for(const p of leadPF.samples){
-      const [azimuth,bend]=pfLayout[p.tag];
-      const direction=r=>azimuth+Math.asin(bend*r)-Math.asin(bend*87);
-      const point=r=>[cx+r*Math.cos(direction(r)),cy+r*Math.sin(direction(r))];
+    const origin=[138,144],scale=15.6;
+    layers(c,origin,scale);
+    const {rays,project,polar,cells}=cmsBarrel(c,origin,scale,event);
+    const phase=delay=>paused&&t===0?1:unit((t-delay)/.36);
+    const {seg,dot,ring,sweep}=motionKit(c,layer,phase(0));
+    for(const {sample:p,legs,link,signals,hits,ecal,hcal,chambers,phi} of rays){
       const selected=p===sample;
       const path=new Path2D();
-      for(const side of [-1,1])for(let i=0;i<=30;i++){
-        const r=side<0?10+4.4*i:142-4.4*i;
-        const a=direction(r)+side*Math.min(.26,9/r);
-        path.lineTo(cx+r*Math.cos(a),cy+r*Math.sin(a));
+      const anchors=[...signals,{r:140/scale,phi}].filter(h=>h.r*scale>5);
+      for(const side of [-1,1])for(const h of side<0?anchors:anchors.reverse()){
+        const r=h.r*scale;
+        path.lineTo(...polar(r,h.phi+side*Math.min(.26,9/r)));
       }
       path.closePath();
-      inspect.region(c,path,p.tag+" · "+p.name,p.signals+" "+p.link+" "+p.estimate,null,null,point(80));
+      inspect.region(c,path,p.tag+" · "+p.name,p.signals+" "+p.link+" "+p.estimate,null,null,polar(85,phi));
       c.save();
       c.globalAlpha=selected ? .55+.45*phase(0) : .72;
       if(p.track){
-        // Draw a fit only in the tracker; dashed extrapolations are links,
-        // never a continuation of the measured helix into the return yoke.
-        if(layer>=1){
-          const end=58*(selected?phase(0):1);
-          traced(c,Array.from({length:24},(_,i)=>point(i*end/23)),white,2);
-        }
-        for(const r of pfRings)disc(c,...point(r),3,selected?cyan:white);
-        if(selected&&layer>=1)particle(c,...point(58*frac(t/3)),3.5,amber);
-        if(layer>=2){
-          const target=p.muon?111:p.hcal?87:72;
-          const end=58+(target-58)*(selected?phase(.22):1);
-          c.setLineDash([3,3]);
-          traced(c,Array.from({length:16},(_,i)=>point(58+(end-58)*i/15)),white,2);
-          c.setLineDash([]);
+        // Solid fit in silicon, dashed association up to the matching signal.
+        if(layer>=1)sweep(legs[0],project,white,selected?phase(0):1,1.6);
+        if(layer>=2)sweep(link,project,white,selected?phase(.22):1,1.7,[3,2]);
+        for(const h of hits)dot(project(h),selected?cyan:white,h.pixel?.65:1.1);
+        if(selected&&layer>=1){
+          const head=pointOnTrack(legs[0],hits.at(-1).s*frac(t/3));
+          particle(c,...project(head),2.6,amber);
         }
       }
-      function cells(r,color,span){
-        const pitch=r===72?tau/72:tau/48;
-        const a=(Math.floor(direction(r)/pitch)+.5)*pitch;
-        for(let k=-span;k<=span;k++){
-          const cell=a+k*pitch;
-          sector(r,cell-pitch*.43,cell+pitch*.43,color,k?7:p.tag==="A"?5+event.amplitude/10:11);
-        }
-        if(layer>=1){
-          const width=pitch*(span+.56)*(selected?phase(.10):1);
-          for(const edge of [r-7,r+7])sector(edge,a-width,a+width,color,1.6);
-        }
-        if(layer>=2&&selected){
-          const strength=phase(.24);
-          orbit(c,cx+r*Math.cos(a),cy+r*Math.sin(a),10*strength,10*strength,white,1.4);
-        }
+      const cluster=layer<1?0:selected?phase(.10):1;
+      for(const [hit,color] of [[p.ecal&&ecal,cyan],[p.hcal&&hcal,amber]])if(hit){
+        const center=cells(p,hit,color,cluster);
+        if(selected&&layer>=2)ring(center,7*phase(.24),white,1.3);
       }
-      if(p.ecal)cells(72,cyan,p.hcal?0:1);
-      if(p.hcal)cells(87,amber,1);
       if(p.muon){
         // Small ionisation deposits, not a calorimeter shower.
-        for(const r of [72,87])disc(c,...point(r),1.9,ink.muon);
-        for(const r of [111,120]){
-          for(const s of [-2,0,2])disc(c,...point(r+s),1.6,ink.muon);
-          if(layer>=1)traced(c,[point(r-3),point(r+3)],ink.muon,4);
+        for(const h of [ecal,hcal])dot(project(h),ink.muon,1.9);
+        for(const h of chambers){
+          const [x,y]=project(h),dx=3*Math.cos(h.dir),dy=-3*Math.sin(h.dir);
+          if(layer>=1)seg([x-dx,y-dy],[x+dx,y+dy],ink.muon,3);
+          dot([x,y],white,1.8);
         }
       }
       c.restore();
-      const [x,y]=point(133);
+      const [x,y]=polar(132,phi);
       text(c,p.tag,x,y,selected?white:muted,selected?19:16);
       if(selected){
         stroke(c,x-6,y+10,x+6,y+10,cyan,2);
-        // Scan the actual measurements, including neutral candidates
-        // that do not have a track in the silicon detector.
-        const radii=p.track?[...pfRings]:[];
-        if(p.ecal||p.muon)radii.push(72);
-        if(p.hcal||p.muon)radii.push(87);
-        if(p.muon)radii.push(111,120);
-        const scan=frac(t/3)*radii.length;
-        const r=radii[Math.floor(scan)];
-        if(r&&(!p.track||layer===0||layer===3))orbit(c,...point(r),5+6*frac(scan),5+6*frac(scan),white,1.6);
+        const scan=frac(t/3)*signals.length;
+        if(!p.track||layer===0||layer===3)ring(project(signals[Math.floor(scan)]),4+5*frac(scan),white,1.5);
       }
     }
-    c.restore();
-    disc(c,cx,cy,4,white);
+    dot(origin,white,2);
     stroke(c,282,26,282,262,line);
     const {tag,symbol,track,ecal,hcal,muon}=sample;
     const heading=[lang("히트","Hits"),lang("궤적·묶음","Fits"),lang("연결","Links"),symbol][layer];
@@ -1421,19 +1366,21 @@ const leadDiagrams=(()=>{
     });
   }
 
-  function layers(c,cx,cy){
+  function layers(c,[cx,cy],scale){
+    const {calo,coil,mb,sector}=cmsGeometry;
+    const edges=[0,calo.EB[0][1],calo.HB[0][1],coil[0],coil[1],mb.at(-1)/Math.cos(sector/2)].map(r=>r*scale);
     const items=[
-      [0,64,lang("실리콘 트래커","Silicon tracker"),lang("하전 입자가 실리콘 층을 지나며 전하를 남깁니다. 여러 층의 측정 위치인 히트를 연결해 자기장 속 곡률과 횡운동량을 추정합니다. 칼만 필터 보기에서 히트 선택 과정을 따라가세요.","Charged particles release charge in the silicon layers. Fits to their measured positions give curvature and transverse momentum. Open Kalman filter to follow hit selection.")],
-      [64,79,"ECAL",lang("전자와 광자가 전자기 샤워를 만듭니다. 여러 결정에 나뉘어 남은 에너지를 묶고 안쪽 궤적과 비교해 입자를 구별합니다.","Electrons and photons generate electromagnetic showers. Energy deposits across crystals are clustered and compared with inner tracks to help separate the two.")],
-      [79,95,"HCAL",lang("강입자는 흡수체의 원자핵과 반응해 샤워를 만듭니다. 에너지 침적과 연결되는 궤적이 있는지 확인해 중성 강입자 후보를 구별합니다.","Hadrons interact with nuclei in the absorber to form showers. Association with a charged track helps distinguish neutral hadron candidates.")],
-      [95,105,lang("솔레노이드 · 3.8 T","Solenoid · 3.8 T"),lang("초전도 코일이 강한 축 방향 자기장을 만듭니다. 같은 전하량이라면 횡운동량이 작을수록 궤적이 더 많이 휩니다.","The superconducting coil creates a strong axial magnetic field. At fixed charge magnitude, tracks with less transverse momentum curve more strongly.")],
-      [105,126,lang("뮤온 검출기","Muon chambers"),lang("뮤온은 열량계에 비교적 적은 에너지만 남기고 바깥까지 도달합니다. 뮤온 검출기의 짧은 궤적과 안쪽 트래커의 궤적을 비교합니다.","Muons can reach the outer chambers while depositing little calorimeter energy. Short outer segments are compared with inner tracks.")]
+      [lang("실리콘 트래커","Silicon tracker"),lang("하전 입자가 실리콘 층을 지나며 전하를 남깁니다. 여러 층의 측정 위치인 히트를 연결해 자기장 속 곡률과 횡운동량을 추정합니다. 칼만 필터 보기에서 히트 선택 과정을 따라가세요.","Charged particles release charge in the silicon layers. Fits to their measured positions give curvature and transverse momentum. Open Kalman filter to follow hit selection.")],
+      ["ECAL",lang("전자와 광자가 전자기 샤워를 만듭니다. 여러 결정에 나뉘어 남은 에너지를 묶고 안쪽 궤적과 비교해 입자를 구별합니다.","Electrons and photons generate electromagnetic showers. Energy deposits across crystals are clustered and compared with inner tracks to help separate the two.")],
+      ["HCAL",lang("강입자는 흡수체의 원자핵과 반응해 샤워를 만듭니다. 에너지 침적과 연결되는 궤적이 있는지 확인해 중성 강입자 후보를 구별합니다.","Hadrons interact with nuclei in the absorber to form showers. Association with a charged track helps distinguish neutral hadron candidates.")],
+      [lang("솔레노이드 · 3.8 T","Solenoid · 3.8 T"),lang("초전도 코일이 강한 축 방향 자기장을 만듭니다. 같은 전하량이라면 횡운동량이 작을수록 궤적이 더 많이 휩니다.","The superconducting coil creates a strong axial magnetic field. At fixed charge magnitude, tracks with less transverse momentum curve more strongly.")],
+      [lang("뮤온 검출기","Muon chambers"),lang("뮤온은 열량계에 비교적 적은 에너지만 남기고 바깥까지 도달합니다. 뮤온 검출기의 짧은 궤적과 안쪽 트래커의 궤적을 비교합니다.","Muons can reach the outer chambers while depositing little calorimeter energy. Short outer segments are compared with inner tracks.")]
     ];
-    items.forEach(([a,b,name,body],i)=>{
-      const ring=new Path2D();
+    items.forEach(([name,body],i)=>{
+      const ring=new Path2D(),a=edges[i],b=edges[i+1];
       ring.arc(cx,cy,b,0,tau);
       if(a){ring.moveTo(cx+a,cy);ring.arc(cx,cy,a,0,tau);}
-      inspect.region(c,ring,name,body,null,null,i===3?[140,45]:null);
+      inspect.region(c,ring,name,body,null,null,i===3?[cx,cy-(a+b)/2]:null);
       if(i!==3)inspect.box(c,289,61+52*(i===4?3:i),148,48,name,body);
     });
   }

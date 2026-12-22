@@ -1,28 +1,13 @@
 // The shared player supplies the selected stage and its reveal fraction. All
 // trajectories, associations, measurements and decisions come from pmeLabs.
 function drawPme(canvas,id,s,stage,t,plane='calc'){
-  const w=Math.max(248,canvas.getBoundingClientRect().width),h=284;
-  const c=drawing(canvas,w,h)?.context;
+  const {w,c}=labPlate(canvas);
   if(!c)return;
   const {cyan:C,amber:A,ion:I,measurement:G,white:W,muted:M,line:L,rail:R,surface:S,active:B}=ink;
-  const mid=w/2, f=(n,d=2)=>n.toFixed(d), reveal=i=>stage<i?0:stage===i?t:1;
-  const txt=(v,x,y,col=M,align='center',bold=false,size=12)=>label(c,String(v),x,y,{color:col,align,bold,size});
+  const mid=w/2, f=(n,d=2)=>n.toFixed(d);
+  const {text,seg,path:line,dot,ring,bar,cross,at:part,vector,phase:reveal,sweep,whisker}=motionKit(c,stage,t);
+  const txt=(v,x,y,col=M,align='center',bold=false,size=12)=>text(v,x,y,col,align,bold,size);
   const left=(v,x,y,col,b)=>txt(v,x,y,col,'left',b), right=(v,x,y,col,b)=>txt(v,x,y,col,'right',b);
-  const line=(points,col=L,d=1,dash=[])=>{c.setLineDash(dash);traced(c,points,col,d);c.setLineDash([]);};
-  const seg=(a,b,...style)=>line([a,b],...style);
-  const dot=(p,col,d=3)=>disc(c,...p,d,col);
-  const ring=([x,y],r,col,d=1)=>{c.beginPath();c.arc(x,y,r,0,tau);c.strokeStyle=col;c.lineWidth=d;c.stroke();};
-  const bar=(x,y,width,height,col)=>{c.fillStyle=col;c.fillRect(x,y,width,height);};
-  const cross=([x,y],col,d=4)=>{seg([x-d,y-d],[x+d,y+d],col,2);seg([x+d,y-d],[x-d,y+d],col,2);};
-  const part=(a,b,u)=>a.map((x,i)=>mix(x,b[i],u));
-  function vector(a,b,color,u,d=2){
-    if(!u||Math.hypot(b[0]-a[0],b[1]-a[1])<.01)return;
-    const tip=part(a,b,u);seg(a,tip,color,d);arrow(c,...tip,Math.atan2(b[1]-a[1],b[0]-a[0]),color,6);
-  }
-  function whisker(x,y,r,col){
-    seg([x-r,y],[x+r,y],col,1.8);
-    for(const dx of [-r,r])seg([x+dx,y-5],[x+dx,y+5],col,1.5);
-  }
   function footer(a,b,u,v,col=G){
     seg([8,220],[w-8,220],R);
     left(a,10,238,C,true);right(b,w-10,238,A,true);
@@ -33,56 +18,40 @@ function drawPme(canvas,id,s,stage,t,plane='calc'){
   // companion chart magnifies residuals that would be subpixel at detector scale.
   const x0=10,x1=w-10,cx=mid,span=x1-x0;
   function detector(){
-    const {barrel,disks,calo,coil,mb,steel}=cmsGeometry;
     const mu=id==='muon-match',brems=id==='electron-brem',rz=plane==='rz';
-    const width=w,extent=mu?7.65:brems?1.59:2.32;
-    const k=Math.min((width-20)/extent,159/extent),ox=width/2-k*extent/2,oy=195;
+    const extent=mu?7.65:brems?1.59:2.32,size=Math.min(span,159);
+    const k=size/extent,ox=mid-size/2,oy=195;
     const xy=(x,y)=>[ox+x*k,oy-y*k];
     const project=p=>xy(rz?p.z:p.x,rz?p.r:p.y);
-    const layer=(r,z,col,d=1,flat=false)=>{
-      if(r>extent)return;
-      if(rz)seg(xy(0,r),xy(Math.min(z,extent),r),col,d);
-      else if(flat)seg(xy(r,0),xy(r,r*Math.tan(Math.PI/12)),col,d);
-      else {c.beginPath();c.arc(ox,oy,r*k,-Math.PI/2,0);c.lineWidth=d;c.strokeStyle=col;c.stroke();}
-    };
-    txt((rz?'R–z':'R–φ')+'  ·  3.8 T',width/2,14,W,'center',true);
-    for(const [r,z] of barrel)layer(r,z,R);
-    if(rz)for(const [z,a,b] of disks)if(z<=extent)seg(xy(z,a),xy(z,b),R);
-    for(const [key,col] of [['EB',G],['HB',A]]){
-      const [[,r],[z]]=calo[key];layer(r,z,col,1.6);
-      if(!mu&&r<extent){
-        const [x,y]=rz?xy(Math.min(z,extent)*.98,r):xy(.26*r,.965*r);
-        txt(key,x,y-8,col,rz?'right':'center',true,11);
-      }
-    }
-    if(mu){
-      layer((coil[0]+coil[1])/2,coil[2],L,(coil[1]-coil[0])*k);
-      for(const [a,b] of steel)layer((a+b)/2,6.6,R,(b-a)*k,true);
-      for(const r of mb)layer(r,6.6,I,1.3,true);
-      if(!rz)left('MB1–4',ox+4,52,I,true);
-    }
-    function sweep(path,col,u,d=2,dash=[]){
-      if(!u||!path.length)return;
-      const at=u*(path.length-1),last=Math.floor(at);
-      const pts=path.slice(0,last+1).map(project);
-      if(last+1<path.length)pts.push(part(pts.at(-1),project(path[last+1]),at-last));
-      line(pts,col,d,dash);dot(pts.at(-1),col,3);
+    const parts=mu?undefined:brems?['pixel','strip','ecal']:['pixel','strip','ecal','hcal'];
+    cmsSection.paint(c,plane,{origin:[ox,oy],scale:k,clip:[ox,oy-size,size,size],parts,context:true});
+    txt((rz?'R–z':'R–φ')+'  ·  3.8 T',mid,14,W,'center',true);
+    if(mu&&!rz)left('MB1–4',ox+4,52,I,true);
+    if(!mu)for(const [key,col] of [['EB',G],['HB',A]]){
+      const [[,r],[z]]=cmsGeometry.calo[key];
+      if(r>=extent)continue;
+      const [x,y]=rz?xy(Math.min(z,extent)*.98,r):xy(.26*r,.965*r);
+      txt(key,x,y-8,col,rz?'right':'center',true,11);
     }
     const {ray}=s;
-    const path=mu?ray.path.filter(a=>a.s<=ray.chambers[0].s):ray.path;
-    sweep(path,C,reveal(0));
-    for(const p of ray.hits)if(p.s<=path.at(-1).s*reveal(0))dot(project(p),C,1.9);
+    const toChamber=hit=>ray.path.filter(p=>p.s<hit.s).concat(hit);
+    const head=sweep(mu?toChamber(ray.chambers[0]):ray.path,project,C,reveal(0));
+    if(head){
+      // The trace changes step size outside the tracker; follow the actual radius.
+      const radius=rz?oy-head[1]:Math.hypot(head[0]-ox,head[1]-oy);
+      for(const p of ray.hits)if(p.r*k<=radius)dot(project(p),C,1.9);
+    }
     if(mu){
       const segs=s.segments.toReversed();
       for(const p of segs){
         const [x,y]=project(p),d=1+3*reveal(1);
         seg([x-d,y-d],[x+d,y+d],A,2);
       }
-      if(segs.length>1)sweep(segs,A,reveal(1));
-      if(s.global&&stage===3)sweep(ray.path.filter(a=>a.s<=segs[0].s),G,t,2.4,[4,3]);
+      if(segs.length>1)sweep(segs,project,A,reveal(1));
+      if(s.global&&stage===3)sweep(toChamber(ray.chambers.at(-1)),project,G,t,2.4,[4,3]);
     }else if(brems){
       ring(project(s.origin),4,I,1.5);
-      sweep(s.electron.path,C,reveal(1));sweep(s.gamma.path,A,reveal(1),2,[3,3]);
+      sweep(s.electron.path,project,C,reveal(1));sweep(s.gamma.path,project,A,reveal(1),2,[3,3]);
     }else{
       for(const [p,col,val] of [[ray.ecal,G,s.ecal],[ray.hcal,A,s.hcal]]){
         const a=p===ray.ecal?s.e:s.h;
@@ -249,11 +218,10 @@ function drawPme(canvas,id,s,stage,t,plane='calc'){
       const p=pos([0,value]);seg(p,pos([length,value]),R);
       left(f(value,1)+' mm',p[0],p[1]-10,M);
     }
-    const u=reveal(1),pts=s.bend.slice(0,1+Math.floor((s.bend.length-1)*u)).map(pos);
-    line(pts,C,2.2);dot(pts.at(-1),C,4);
-    const photon=pos([u*s.flight,0]);seg(pos([0,0]),photon,A,2,[4,3]);dot(photon,A,3.5);
+    const u=reveal(1),electron=sweep(s.bend,pos,C,u,2.2);
+    const photon=sweep([[0,0],[s.flight,0]],pos,A,u,2,[4,3]);
     if(stage===2){
-      const [x,y]=pts.at(-1),y0=photon[1];
+      const [x,y]=electron,y0=photon[1];
       vector([x,y0],[x,y],G,t,1.5);
       right(f(s.bend.at(-1)[1],1)+' mm',x-8,y-13,G,true);
     }

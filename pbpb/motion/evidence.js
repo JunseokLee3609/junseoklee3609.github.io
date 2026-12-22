@@ -16,8 +16,9 @@ const evidence=(()=>{
     const c=plate.context,{cyan:C,amber:A,white:W,muted:M,line:G,ion:I,field:F,muon:U,surface:S}=ink;
     const e=state.event, f=state.lesson, phase=state.phase??state.layer??0;
     const k=Math.floor(phase), u=phase-k;
-    const unit=x=>clamp(x,0,1), ease=x=>unit(x)**2*(3-2*unit(x));
-    const fill=i=>ease((phase-i)*1.45);
+    const unit=x=>clamp(x,0,1);
+    const motion=motionKit(c,k,stageProgress(phase));
+    const fill=i=>ease(motion.phase(i));
     const margin=Math.min(18,12/plate.cssScale);
     const txt=(s,x,y,col=W,size=15,align="center")=>label(c,String(s),x,y,{color:col,size:Math.max(size,margin),align});
     const seg=(x,y,a,b,col=G,w=1.3)=>traced(c,[[x,y],[a,b]],col,w);
@@ -29,16 +30,11 @@ const evidence=(()=>{
       c.setLineDash([4,4]);seg(x,y,X,Y,col);c.setLineDash([]);
     }
     function vector(x,y,X,Y,col,p=1){
-      const a=mix(x,X,p),b=mix(y,Y,p);
-      if(Math.hypot(a-x,b-y)<4)return;
-      seg(x,y,a,b,col,2.6);arrow(c,a,b,Math.atan2(Y-y,X-x),col,8);
+      motion.vector([x,y],[X,Y],col,p,2.6,8);
     }
     function wire(points,col,p,width=2){
-      traced(c,points,col+"4a",width);
-      const q=unit(p)*(points.length-1),i=Math.min(points.length-2,Math.floor(q));
-      const tip=points[i].map((x,j)=>mix(x,points[i+1][j],q-i));
-      if(q>0)traced(c,[...points.slice(0,i+1),tip],col,width);
-      if(q>0&&p<1)particle(c,...tip,4,col);
+      motion.path(points,col+"4a",width);
+      motion.sweep(points,point=>point,col,p,width);
     }
     function reading(q,eq,result,why){
       set("evidenceQuestion",q);set("evidenceLaw",eq);

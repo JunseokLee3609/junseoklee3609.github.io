@@ -1,11 +1,6 @@
 // Runs in the same private scope as the original PbPb models and drawings.
 const ports = [['CMS',5,'두 빔이 만나는 CMS 충돌점']];
 const port = 0, filling = null, paused = false;
-const frac = x=>x-Math.floor(x);
-function orbit(c,x,y,a,b,color,width=1) {
-  c.beginPath(); c.ellipse(x,y,a,b,0,0,tau); c.strokeStyle=color; c.lineWidth=width; c.stroke();
-}
-// The long-form version uses visible controls and inline descriptions instead of map popovers.
 const inspect = {begin(){},finish(){},circle(){},region(){},box(){}};
 // These diagrams append two alpha digits to colors; theme tokens may use oklch().
 function normalizeInk(){
@@ -57,6 +52,7 @@ function mount(figure) {
   const canvas=select('canvas'), play=select('[data-play]'), controls=select('.lab-controls');
   const steps=select('.lab-steps'), modes=select('.lab-mode'), caption=select('figcaption');
   const keys=figure.dataset.scenes.split(' ');
+  const timeline=select('[data-timeline]');
   const [prefix,...parts]=keys[0].split('-');
   const collection=inlineSets.get(prefix),experiment=collection?.labs[parts.join('-')];
   const beam=canvas.id==='ionView' ? beamController(keys,activate,draw) : null;
@@ -157,13 +153,23 @@ function mount(figure) {
     // In Linac3, phase is the RF angle, not a lesson's animation clock.
     if(flow)state.phase=(time/flow.period%1)*flow.labels.length;
     const index=flow?Math.floor(state.phase):0;
+    if(timeline){
+      if(timeline.hidden!==!flow)timeline.hidden=!flow;
+      if(flow){
+        const position=Math.round(1000*state.phase/flow.labels.length);
+        timeline.value=position;
+        timeline.style.setProperty('--elapsed',position/10+'%');
+        const description=flow.labels[index]+' '+Math.round(stageProgress(state.phase)*100)+'%';
+        if(timeline.getAttribute('aria-valuetext')!==description)timeline.setAttribute('aria-valuetext',description);
+      }
+    }
     if(index!==step){
       step=index;
       if(flow)mark(steps.children,index);
       describe(index);
     }
     if(experiment){
-      const progress=clamp((state.phase-index)/.72,0,1);
+      const progress=stageProgress(state.phase);
       for(const pane of panes)collection.draw(pane,id,state,index,progress,pane.dataset.plane);
     }else{
       if(detector)detector.draw(id,state,time,inclination.hidden?0:eta.valueAsNumber);
@@ -276,8 +282,14 @@ function mount(figure) {
     time=playing?0:flow.period*.8/flow.labels.length;
     draw(); sync();
   }else activate(keys.find(k=>location.hash==='#'+k)??keys[0]);
+  if(timeline)timeline.oninput=()=>{
+    if(!flow)return;
+    playing=false;
+    time=flow.period*Math.min(.999999,timeline.valueAsNumber/1000);
+    sync();draw();
+  };
   play.onclick=()=>{
-    if(experiment&&!playing&&state.phase-step>=.72)time=step*flow.period/flow.labels.length;
+    if(experiment&&!playing&&state.phase-step>=stageDuration)time=step*flow.period/flow.labels.length;
     playing=!playing;sync();draw();
   };
   const surface=beam?figure.parentElement:(grid||canvas);

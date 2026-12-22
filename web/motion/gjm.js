@@ -1,33 +1,17 @@
 // The common player owns time, visibility, theme changes, pause and reduced motion.
 function drawGjm(canvas,id,s,stage,t,plane='calc'){
-  const w=Math.max(248,canvas.getBoundingClientRect().width),h=284,m=w/2;
-  const c=drawing(canvas,w,h)?.context;
+  const {w,c}=labPlate(canvas);
+  const m=w/2;
   if(!c)return;
   const {cyan,amber,white,muted,line,ion,measurement:green}=ink;
   const {cos,sin,PI,min,max,hypot}=Math;
-  const f=(x,n=2)=>x.toFixed(n),lerp=(a,b,u)=>a+(b-a)*u;
-  const ramp=(u=t)=>max(0,min(1,u));
-  const phase=i=>stage===i?t:stage>i?1:0;
-  const txt=(str,x,y,col=muted,align='left',size=12,bold=false)=>label(c,String(str),x,y,{color:col,align,size,bold});
+  const f=(x,n=2)=>x.toFixed(n),lerp=mix;
+  const ramp=(u=t)=>clamp(u,0,1);
+  const {text,seg,path,dot,ring:circle,ellipse,vector:drawVector,bar:rect,at:tween,phase,sweep}=motionKit(c,stage,t);
+  const txt=(str,x,y,col=muted,align='left',size=12,bold=false)=>text(str,x,y,col,align,bold,size);
   const mid=(str,x,y,col,size,bold)=>txt(str,x,y,col,'center',size,bold);
   const end=(str,x,y,col,size,bold)=>txt(str,x,y,col,'right',size,bold);
-  const path=(points,col=line,l=1,dash=[])=>{c.setLineDash(dash);traced(c,points,col,l);c.setLineDash([]);};
-  const seg=(a,b,...styles)=>path([a,b],...styles);
-  const dot=([x,y],col,r=3)=>disc(c,x,y,r,col);
-  const rect=(x,y,width,height,col,alpha=1)=>{c.save();c.globalAlpha=alpha;c.fillStyle=col;c.fillRect(x,y,width,height);c.restore();};
-  const ellipse=([x,y],rx,ry,col,l=1,dash=[])=>{
-    c.beginPath();c.ellipse(x,y,rx,ry,0,0,2*PI);c.strokeStyle=col;c.lineWidth=l;c.setLineDash(dash);c.stroke();c.setLineDash([]);
-  };
-  const circle=(p,r,col,l,dash)=>ellipse(p,r,r,col,l,dash);
-  const tween=(a,b,u)=>a.map((x,i)=>lerp(x,b[i],u));
-  const vector=(a,b,col,u=1,l=2,dash=[])=>{
-    const p=tween(a,b,u),dx=p[0]-a[0],dy=p[1]-a[1],mag=hypot(dx,dy);
-    seg(a,p,col,l,dash);
-    if(mag>3){
-      const theta=Math.atan2(dy,dx),r=min(7,mag*.5);
-      path([-.52,.52].map(d=>[p[0]-r*cos(theta+d),p[1]-r*sin(theta+d)]).toSpliced(1,0,p),col,l);
-    }
-  };
+  const vector=(a,b,col,u,d,dash)=>drawVector(a,b,col,u,d,6,dash);
   const header=(a,b)=>{txt(a,5,13,white,'left',12,true);end(b,w-5,13,cyan);};
   const footer=(a,b)=>{seg([5,250],[w-5,250]);txt(a,5,268,white);end(b,w-5,268,green,12,true);};
   const meter=(name,value,total,y,col,units='')=>{
@@ -58,42 +42,33 @@ function drawGjm(canvas,id,s,stage,t,plane='calc'){
       footer('pT '+f(s.pt)+' GeV',s.ok?'≥ 27 통과':'< 27 탈락');
       return;
     }
-    const g=cmsGeometry,rz=plane==='rz';
-    const k=min((w-32)/(rz?2.3:1.58),116),origin=rz?[m-.22*k,210]:[m-.63*k,105];
+    const rz=plane==='rz';
+    // Keep the full ECAL depth and both charge branches inside the sector, even at 10% sharing.
+    const k=rz?min((w-32)/2.3,105):108,origin=rz?[m-.22*k,210]:[m-.63*k,113];
     const at=(x,y)=>[origin[0]+x*k,origin[1]-y*k];
     const map=p=>rz?at(p.z,p.r):at(p.x,p.y);
-    header(rz?'R–z · PV → ECAL':`R–φ · ${g.field} T`,`E ${s.energy} GeV`);
+    const clip=rz?[origin[0]-.9*k,48,2.22*k,162]:[origin[0]-.2*k,49,1.78*k,128];
+    cmsSection.paint(c,plane,{origin,scale:k,clip,parts:['pixel','strip','ecal'],context:true});
+    header(rz?'R–z · PV → ECAL':`R–φ · ${cmsGeometry.field} T`,`E ${s.energy} GeV`);
+    const sc=at(s.z,s.r);
     if(rz){
-      g.barrel.forEach(([r,len],j)=>seg(at(-min(.9,len),r),at(min(1.32,len),r),j<4?ion:line));
-      for(const [z,r1,r2] of g.disks)for(const sign of [-1,1])if(z*sign>=-.9&&z*sign<=1.32)seg(at(sign*z,r1),at(sign*z,r2),line);
-      seg(at(-.9,0),at(1.32,0),muted);seg(at(-.9,s.r),at(1.32,s.r),cyan,4);
-      const pv=at(s.pv,0),sc=at(s.z,s.r);
+      seg(at(-.9,0),at(1.32,0),muted);
       seg(origin,sc,muted,1,[3,3]);dot(origin,muted);
-      const endPoint=s.pair.length?map(s.v):sc;
-      vector(origin,endPoint,white,phase(0));
-      if(s.pair.length){
-        for(const [j,p] of s.pair.entries()){
-          const pts=p.path.slice(0,1+Math.ceil(phase(1)*(p.path.length-1)));
-          path(pts.map(map),j?amber:green,1.7);
-        }
-        circle(endPoint,4,white,1.5);
-      }
+    }
+    sweep(s.ray.path,map,white,phase(0));
+    for(const [j,p] of s.pair.entries()){
+      const col=j?amber:green,u=phase(1);
+      sweep(p.path,map,col,u,rz?1.7:2,rz&&j?[4,3]:[]);
+      if(!rz)for(const hit of p.hits)if(hit.s<=p.path.at(-1).s*u)dot(map(hit),col,2.3);
+    }
+    if(s.pair.length)circle(map(s.v),rz?4:5,white,1.5);
+    if(rz){
+      const pv=at(s.pv,0);
       if(stage===3)vector(pv,sc,amber,t);
       dot(pv,amber,4);dot(sc,cyan,5);
       mid(`PV ${f(s.pv*100,0)} cm`,pv[0],227,amber);end('z →',w-6,209);mid('ECAL',sc[0],sc[1]-16,cyan);
       txt(`η ${f(s.eta,3)}`,7,37,white);
     }else{
-      // Clip the barrel to the outward sector; the ECAL strip below magnifies the separation.
-      c.save();c.beginPath();c.rect(4,49,w-8,128);c.clip();
-      g.barrel.forEach(([r],i)=>circle(origin,r*k,i<4?ion:line));circle(origin,k*s.r,cyan,4);
-      const ray=(p,col,u)=>{
-        const points=p.path.slice(0,1+Math.ceil(u*(p.path.length-1)));
-        path(points.map(map),col,2);for(const hit of p.hits)if(hit.s<=points.at(-1).s)dot(map(hit),col,2.3);
-        dot(map(points.at(-1)),col,3);
-      };
-      ray(s.ray,white,phase(0));s.pair.forEach((p,j)=>ray(p,j?amber:green,phase(1)));
-      if(s.pair.length)circle(map(s.v),5,white,1.5);
-      c.restore();
       txt(s.pair.length?`r = ${f(s.v.r*100,0)} cm`:'비전환',6,39,white);end(`${s.hits} 히트`,w-6,39);
       const y=213,scale=(m-14)*s.r/.65;
       seg([15,y],[w-15,y],line,6);txt('ECAL 확대',6,190);end(`Δℓ ${f(s.gap)} cm`,w-6,190,white);

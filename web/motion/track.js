@@ -1,40 +1,21 @@
 // The shared player supplies the stage and its reveal fraction. All geometry below
 // is in CSS pixels; the model owns the physical units and the reported values.
 function drawTrack(canvas,id,s,stage,t,plane='calc'){
-  const w=Math.max(248,canvas.getBoundingClientRect().width),h=284;
-  const c=drawing(canvas,w,h)?.context;
+  const {w,c}=labPlate(canvas);
   if(!c)return;
   const {cyan,amber,white,muted,line,ion,measurement:green,surface}=ink;
   const mid=w/2,cy=136,lo=16,hi=w-lo;
   const f=(v,d=2)=>v.toFixed(d);
-  const txt=(str,x,y,color=muted,align='left',bold=false,size=12)=>label(c,String(str),x,y,{color,align,bold,size});
   const center=(str,x,y,color,bold)=>txt(str,x,y,color,'center',bold);
   const right=(str,x,y,color,bold)=>txt(str,x,y,color,'right',bold);
-  const path=(points,col=line,l=1,dash=[])=>{
-    c.setLineDash(dash);traced(c,points,col,l);c.setLineDash([]);
-  };
-  const seg=(a,b,...styles)=>path([a,b],...styles);
-  const dot=(p,col,r=3)=>disc(c,...p,r,col);
-  const ring=([x,y],r,col,l=1)=>{
-    c.beginPath();c.arc(x,y,r,0,tau);c.strokeStyle=col;c.lineWidth=l;c.stroke();
-  };
-  const cross=([x,y],col,r=4)=>{
-    seg([x-r,y-r],[x+r,y+r],col,1.8);seg([x-r,y+r],[x+r,y-r],col,1.8);
-  };
-  const at=(a,b,u)=>a.map((n,i)=>mix(n,b[i],u));
-  function vector(a,b,col,u=1,l=2){
-    const end=at(a,b,u), dx=end[0]-a[0],dy=end[1]-a[1];
-    seg(a,end,col,l);
-    if(Math.hypot(dx,dy)>7)arrow(c,...end,Math.atan2(dy,dx),col,6);
-  }
+  const {text:txt,seg,path,dot,ring,vector,cross,at,phase:rise,sweep,whisker}=motionKit(c,stage,t);
   function header(a,b){txt(a,lo,15,white,'left',true);right(b,hi,15);}
   function footer(...rows){
     seg([lo,249],[hi,249]);
     rows.forEach(([str,col],i)=>center(str,(i+.5)*w/rows.length,267,col,true));
   }
   function band(x,y,r,col){
-    seg([x-r,y],[x+r,y],col,2);
-    for(const i of [-1,1])seg([x+i*r,y-5],[x+i*r,y+5],col,1.6);
+    whisker(x,y,r,col);
     dot([x,y],col,3);
   }
   function trackValues(params){
@@ -74,10 +55,7 @@ function drawTrack(canvas,id,s,stage,t,plane='calc'){
   function tracker(){
     const params=id==='parameters',rz=plane==='rz',zoom=plane==='calc'&&params&&stage===2;
     if(plane==='calc'&&!zoom)return trackValues(params);
-    const scale=89,origin=[mid,cy],layers=cmsGeometry.barrel;
-    const xy=p=>[mid+p.x*scale,cy-p.y*scale];
-    const side=p=>[mid+p.z*(mid-18)/2.85,226-p.r*157];
-    const project=rz?side:xy;
+    const origin=[mid,rz?226:cy];
     if(zoom){
       header('빔 축 근처 · x–y','눈금 1 mm');
       const unit=34, u=Math.cos(s.phi),v=Math.sin(s.phi);
@@ -94,34 +72,31 @@ function drawTrack(canvas,id,s,stage,t,plane='calc'){
       footer(['dₓᵧ '+f(s.d,1)+' mm',amber],['φ '+f(s.phi)+' rad',cyan]);
       return;
     }
+    const scale=rz?(mid-18)/2.85:89,scaleY=rz?157:scale;
+    const project=p=>[origin[0]+(rz?p.z:p.x)*scale,origin[1]-(rz?p.r:p.y)*scaleY];
+    cmsSection.paint(c,plane,{origin,scale,scaleY,parts:['pixel','strip'],context:true,
+      clip:rz?[lo,42,hi-lo,184]:[lo,32,hi-lo,208]});
     if(rz){
       header('종단면 · r–z','r, z  [m]');
       seg([lo,226],[hi,226],muted);seg([mid,42],[mid,226],muted);
       center('r',mid,33);right('z',hi,236);
-      for(const n of [-2,-1,0,1,2])center(n,side({z:n,r:0})[0],237);
-      layers.forEach(([r,z],i)=>seg(side({r,z:-z}),side({r,z}),i<4?ion:line,1.4));
-      for(const [z,a,b] of cmsGeometry.disks)for(const sign of [-1,1]){
-        seg(side({r:a,z:z*sign}),side({r:b,z:z*sign}),z<.6?ion:line,1.4);
-      }
+      for(const n of [-2,-1,0,1,2])center(n,mid+n*scale,237);
     }else{
       header('횡단면 · x–y','B = 3.8 T ⊙');
       seg([mid-104,cy],[mid+104,cy]);seg([mid,32],[mid,240]);
       center('x',mid+111,cy);center('y',mid-10,34);
-      layers.forEach(([r],i)=>ring(origin,r*scale,i<4?ion:line));
     }
-    const progress=stage===0?t:1;
-    const pts=s.path.map(project),n=Math.round(progress*(pts.length-1));
-    if(!params&&stage===0)path(pts,muted,1,[3,5]);
-    else path(pts.slice(0,n+1),cyan,2.4);
+    const progress=rise(0),distance=progress*s.path.at(-1).s;
+    if(!params&&stage===0)path(s.path.map(project),muted,1,[3,5]);
+    sweep(s.path,project,cyan,progress,2.4);
     s.hits.forEach((hit,i)=>{
-      if(!stage&&hit.s>s.path[n].s)return;
+      if(hit.s>distance)return;
       const p=project(hit);
       if(i===s.missing)cross(p,amber);
       else{dot(p,surface,3.5);dot(p,hit.pixel?ion:green,2.55);}
     });
-    if(t<1&&n>0&&(params||stage!==2))dot(pts[n],cyan,4);
     if(!rz&&((params&&!stage)||stage===2)){
-      vector(xy(s.path[0]),[mid+67*Math.cos(s.phi),cy-67*Math.sin(s.phi)],amber,t,2.4);
+      vector(project(s.path[0]),[mid+67*Math.cos(s.phi),cy-67*Math.sin(s.phi)],amber,t,2.4);
     }
     if(params&&rz)footer(['λ '+f(s.lambda,3),cyan],['dz '+f(s.z,1)+' mm',amber]);
     else if(params)footer(['q/p '+f(s.q/s.p,3),cyan],['φ '+f(s.phi)+' rad',amber]);
@@ -290,7 +265,7 @@ function drawTrack(canvas,id,s,stage,t,plane='calc'){
       const o=[mid-s.px*k/2,cy],a=[o[0]+x*k*s.pt1,cy-y*k*s.pt1],b=[o[0]+x*k*s.pt2,cy+y*k*s.pt2];
       const sum=[o[0]+s.px*k,cy-s.py*k];
       seg([lo,cy],[hi,cy]);seg([o[0],39],[o[0],234]);
-      vector(o,a,cyan);vector(o,b,ion);
+      vector(o,a,cyan,1);vector(o,b,ion,1);
       seg(a,at(a,sum,t),ion,1.7,[4,3]);
       vector(o,sum,amber,t,2.6);dot(o,white,3.5);
       footer(['p⁺ '+f(s.pt1,1),cyan],['p⁻ '+f(s.pt2,1),ion],['합 '+f(s.p),amber]);
@@ -312,7 +287,6 @@ function drawTrack(canvas,id,s,stage,t,plane='calc'){
     }
   }
   // Local Cartesian projections in micrometres. x follows the transverse momentum.
-  const rise=i=>stage<i?0:stage===i?t:1;
   function dca(){
     const u=stage===0?mix(-130,130,t):stage===1?130*(1-t):s.u*rise(2);
     if(plane==='calc'){

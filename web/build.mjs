@@ -6,7 +6,7 @@ import { site, posts, topics, series, groupHref } from './catalog.mjs';
 
 import { library, explorePage, about, bookshelf, welcome, libraryIndex, introduction } from './library.mjs';
 import { topicIndex, topicShelf, topicDirectory, topicEntries } from './topics.mjs';
-import { routeMap, explore, embedLabs, labBundle, trackingExercise, sceneEntries, withLibraryLinks, libraryScript } from './explorer.mjs';
+import { routeMap, explore, embedLabs, labBundle, sharedMotion, trackingExercise, sceneEntries, withLibraryLinks, libraryScript } from './explorer.mjs';
 
 const map = routeMap(posts);
 const refs = readPage('references.qmd');
@@ -153,6 +153,10 @@ for (const file of ['web/labs.css','web/reader.js', 'web/mark.svg', 'web/library
   cpSync(file, '_site/' + file.replace('web/', ''));
 }
 cpSync('pbpb', '_site/pbpb', {recursive:true});
+// Keep the standalone export self-contained, using the exact same geometry as inline labs.
+for(const name of sharedMotion){
+  cpSync('web/'+name+'.js','_site/pbpb/motion/'+name.split('/').at(-1)+'.js');
+}
 write('pbpb/index.html',withLibraryLinks());
 write('pbpb/library-links.js', libraryScript(map));
 cpSync('web/motion', '_site/motion', {recursive:true});

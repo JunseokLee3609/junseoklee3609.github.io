@@ -22,35 +22,33 @@ const collisionExperiments = {
     source: "https://cms.cern/about/detector/",
     design: "https://cds.cern.ch/record/357153/files/HCAL_TDR1997.pdf#page=160",
     geometrySource: "https://cds.cern.ch/record/687318/files/note00_060.pdf#page=7",
+    longitudinalScale: 15,
     crossSection: {
-      center: [218, 124], scale: 13.4, reach: 7.5,
-      parts: [
-        { rings: [.029, .068, .109, .16], marker: [434, 155] },
-        { rings: [.25, .34, .43, .52, .61, .69, .78, .87, .97, 1.09], marker: [538, 79] },
-        { band: [1.29, 1.71], angle: -1.05, segments: 18 },
-        { band: [1.806, 2.95], angle: -.25, segments: 18 },
-        { band: [2.95, 3.8], angle: .55 },
-        { rings: [3.82, 4.07], angle: 1.28, segments: 12 },
-        { bands: [[4.22, 4.77], [5.03, 5.87], [6.12, 6.90]], angle: 2.36, sides: 12 },
-        { rings: [4.02, 4.91, 5.98, 7.0], angle: -2.32, segments: 12 },
-      ],
+      center: [218, 124], scale: 13.4,
+      // Only the callouts live here. Both sections and the inset use the shared detector.
+      get parts() {
+        const { barrel, calo, coil, steel, mb, sector } = cmsGeometry;
+        return [
+          { radius: barrel[3][0], marker: [434, 155] },
+          { radius: barrel.at(-1)[0], marker: [538, 79] },
+          { radius: calo.EB[0][1], angle: -1.05 },
+          { radius: calo.HB[0][1], angle: -.25 },
+          { radius: coil[0], angle: .55 },
+          { radius: coil[1], angle: 2 * sector },
+          { radius: steel[0][0], angle: 4 * sector },
+          { radius: mb.at(-1), angle: -4 * sector },
+        ];
+      },
     },
-    endcaps: [
-      { layer: 2, z: 52, radial: [8, 32], width: 5 },
-      { layer: 3, z: 74, radial: [8, 40], width: 18 },
-      { layer: 7, z: 119, radial: [16, 82], width: 3 },
-      { layer: 7, z: 137, radial: [17, 78], width: 3 },
-      { layer: 7, z: 154, radial: [17, 70], width: 3 },
-    ],
     layers: [
-      detectorLayer(tr("픽셀"), tr("실리콘 픽셀 트래커"), ink.cyan, ["barrel", 320, 6, 0, 2], null, tr("빔관 가까운 네 픽셀층이 입자가 지나간 위치를 기록합니다. 층의 반경은 약 3–16 cm입니다."), tr("충돌 위치와 수명이 짧은 입자의 붕괴 위치를 구분합니다.")),
-      detectorLayer(tr("스트립"), tr("실리콘 스트립 트래커"), ink.steel, ["barrel", 320, 47, 3, 13], null, tr("실리콘 스트립 층들이 전하 입자의 위치를 반복해서 기록합니다."), tr("픽셀에서 시작한 궤적을 이어 자기장 안에서 전하 부호와 운동량을 측정합니다.")),
-      detectorLayer("EB", tr("배럴 전자기 열량계 (EB)"), ink.ion, ["barrel", 320, 48, 15.5, 20.5], null, tr("전자나 광자가 납텅스테이트 결정 안에서 연쇄적으로 2차 입자를 만들면 결정에서 빛이 납니다."), tr("모인 빛의 양으로 전자와 광자의 에너지를 측정합니다.")),
-      detectorLayer("HB", tr("배럴 강입자 열량계 (HB)"), ink.amber, ["barrel", 320, 69, 21.7, 35.4], null, tr("강입자가 흡수판 속 원자핵과 충돌해 만든 2차 입자를 흡수판 사이의 섬광층이 읽습니다."), tr("강입자와 제트의 에너지를 측정합니다. HB는 반경 약 1.81–2.95 m에 놓입니다.")),
-      detectorLayer(tr("솔레노이드"), tr("초전도 솔레노이드와 저온 용기"), ink.field, ["barrel", 320, 104, 35.4, 45.6], null, tr("초전도 코일이 빔 축과 나란한 자기장을 만듭니다. 코일과 저온 용기 영역의 안쪽 반경은 약 3 m입니다."), tr("트래커에서 전하 입자의 궤적이 휘는 정도로 운동량을 잽니다.")),
-      detectorLayer("HO", tr("외부 강입자 열량계 (HO)"), ink.outer, ["barrel", 320, 110, 45.8, 49], null, tr("솔레노이드 바깥에 놓인 섬광층이 HB에서 다 흡수되지 않고 새어 나온 강입자 샤워를 감지합니다."), tr("코일을 통과해 빠져나온 에너지까지 강입자 에너지 측정에 포함합니다.")),
-      detectorLayer(tr("철 요크"), tr("철 귀환 요크"), ink.steel, ["barrel", 320, 114, 52, 83], null, tr("솔레노이드 바깥의 철 구조가 자기장이 돌아오는 통로를 제공합니다."), tr("자기장을 제어하고, 철 사이에 뮤온 검출기를 배치할 수 있게 합니다.")),
-      detectorLayer(tr("뮤온"), tr("배럴 뮤온 검출기 (MB1–MB4)"), ink.muon, ["chambers", 320, 114, [48.2, 58.9, 71.8, 84]], null, tr("철 귀환 요크 사이와 바깥에 놓인 기체 검출기가 뮤온이 지나갈 때 생기는 신호를 읽습니다."), tr("네 배럴 층에서 뮤온을 추적하고 안쪽 트래커에서 얻은 운동량 측정을 보완합니다.")),
+      detectorLayer(tr("픽셀"), tr("실리콘 픽셀 트래커"), ink.cyan, "pixel", null, tr("빔관 가까운 네 픽셀층이 입자가 지나간 위치를 기록합니다. 층의 반경은 약 3–16 cm입니다."), tr("충돌 위치와 수명이 짧은 입자의 붕괴 위치를 구분합니다.")),
+      detectorLayer(tr("스트립"), tr("실리콘 스트립 트래커"), ink.outer, "strip", null, tr("실리콘 스트립 층들이 전하 입자의 위치를 반복해서 기록합니다."), tr("픽셀에서 시작한 궤적을 이어 자기장 안에서 전하 부호와 운동량을 측정합니다.")),
+      detectorLayer("EB", tr("배럴 전자기 열량계 (EB)"), ink.measurement, "ecal", null, tr("전자나 광자가 납텅스테이트 결정 안에서 연쇄적으로 2차 입자를 만들면 결정에서 빛이 납니다."), tr("모인 빛의 양으로 전자와 광자의 에너지를 측정합니다.")),
+      detectorLayer("HB", tr("배럴 강입자 열량계 (HB)"), ink.amber, "hcal", null, tr("강입자가 흡수판 속 원자핵과 충돌해 만든 2차 입자를 흡수판 사이의 섬광층이 읽습니다."), tr("강입자와 제트의 에너지를 측정합니다. HB는 반경 약 1.81–2.95 m에 놓입니다.")),
+      detectorLayer(tr("솔레노이드"), tr("초전도 솔레노이드와 저온 용기"), ink.field, "coil", null, tr("초전도 코일이 빔 축과 나란한 자기장을 만듭니다. 코일과 저온 용기 영역의 안쪽 반경은 약 3 m입니다."), tr("트래커에서 전하 입자의 궤적이 휘는 정도로 운동량을 잽니다.")),
+      detectorLayer("HO", tr("외부 강입자 열량계 (HO)"), ink.amber, "ho", null, tr("솔레노이드 바깥에 놓인 섬광층이 HB에서 다 흡수되지 않고 새어 나온 강입자 샤워를 감지합니다."), tr("코일을 통과해 빠져나온 에너지까지 강입자 에너지 측정에 포함합니다.")),
+      detectorLayer(tr("철 요크"), tr("철 귀환 요크"), ink.steel, "iron", null, tr("솔레노이드 바깥의 철 구조가 자기장이 돌아오는 통로를 제공합니다."), tr("자기장을 제어하고, 철 사이에 뮤온 검출기를 배치할 수 있게 합니다.")),
+      detectorLayer(tr("뮤온"), tr("배럴 뮤온 검출기 (MB1–MB4)"), ink.muon, "dt", null, tr("철 귀환 요크 사이와 바깥에 놓인 기체 검출기가 뮤온이 지나갈 때 생기는 신호를 읽습니다."), tr("네 배럴 층에서 뮤온을 추적하고 안쪽 트래커에서 얻은 운동량 측정을 보완합니다.")),
     ],
   },
   atlas: {
@@ -137,6 +135,13 @@ const collisionExperiments = {
 
 function drawLongitudinalLayers(context, experiment, activeLayer) {
   const axis = 125;
+  if (experiment.ip === 5) {
+    cmsSection.paint(context, "rz", {
+      origin: [experiment.origin, axis], scale: experiment.longitudinalScale,
+      selected: experiment.layers[activeLayer]?.geometry,
+    });
+    return;
+  }
   if (experiment.crossSection?.forwardInset) {
     for (const [x, width, depth] of [[376, 59, 27], [488, 25, 49]]) {
       for (const sign of [-1, 1]) {
@@ -200,6 +205,7 @@ function drawLongitudinalLayers(context, experiment, activeLayer) {
 }
 
 function crossSectionRadius(part) {
+  if (part.radius !== undefined) return part.radius;
   if (part.band) return (part.band[0] + part.band[1]) / 2;
   if (part.bands) return (part.bands[0][0] + part.bands[0][1]) / 2;
   if (part.coils) return (part.coils[0] + part.coils[1]) / 2;
@@ -242,6 +248,27 @@ function drawTransverseShell(context, center, inner, outer, { sides, segments },
 
 function drawTransverseLayers(context, experiment, activeLayer) {
   const { center, scale, parts, forwardInset } = experiment.crossSection;
+  if (experiment.ip === 5) {
+    const selected = experiment.layers[activeLayer]?.geometry;
+    cmsSection.paint(context, "xy", { origin: center, scale, selected });
+    const inset = [389, 30, 174, 180];
+    cmsSection.paint(context, "xy", {
+      origin: cmsTrackerZoomCenter, scale: cmsTrackerZoomUnitsPerMeter, clip: inset,
+      parts: ["pixel", "strip"], selected,
+    });
+    context.strokeStyle = ink.line;
+    context.strokeRect(...inset);
+    traced(context, [[center[0] + parts[1].radius * scale, center[1] - 3], [388, 106]], ink.line + "80");
+    parts.forEach(({ radius, marker, angle }, index) => {
+      const origin = marker ? cmsTrackerZoomCenter : center;
+      const k = marker ? cmsTrackerZoomUnitsPerMeter : scale;
+      const target = marker ?? detectorMarkerPosition(experiment, index);
+      const direction = angle ?? Math.atan2(target[1] - origin[1], target[0] - origin[0]);
+      const anchor = transversePoint(origin, radius * k, direction);
+      traced(context, [anchor, target], experiment.layers[index].color + "85", 1);
+    });
+    return;
+  }
   parts.forEach((part, index) => {
     const { color } = experiment.layers[index];
     context.save();
@@ -266,23 +293,6 @@ function drawTransverseLayers(context, experiment, activeLayer) {
     context.restore();
   });
 
-  if (experiment.ip === 5) {
-    const zoomCenter = cmsTrackerZoomCenter;
-    const zoomScale = cmsTrackerZoomUnitsPerMeter;
-    context.strokeStyle = ink.line;
-    context.strokeRect(389, 30, 174, 180);
-    traced(context, [[center[0] + 1.3 * scale, center[1] - 3], [388, 106]], ink.line + "80");
-    parts.slice(0, 2).forEach((part, index) => {
-      for (const radius of part.rings) {
-        drawTransverseShell(context, zoomCenter, radius * zoomScale, radius * zoomScale + (index === activeLayer ? 1.5 : .8),
-          part, experiment.layers[index].color);
-      }
-      const [mx, my] = part.marker;
-      const direction = Math.atan2(my - zoomCenter[1], mx - zoomCenter[0]);
-      const anchor = transversePoint(zoomCenter, part.rings.at(-1) * zoomScale, direction);
-      traced(context, [anchor, part.marker], experiment.layers[index].color + "85", 1);
-    });
-  }
   if (forwardInset) {
     context.strokeStyle = ink.line;
     context.strokeRect(390, 44, 219, 166);

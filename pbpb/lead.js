@@ -755,10 +755,6 @@ freeze.onclick=()=>filling?byId("slotPlay").click():setLeadPaused(!paused);
 reduced.addEventListener("change",()=>{if(reduced.matches) paused=true;playback();schedule();});
 window.addEventListener("hashchange",select);
 
-const frac=x=>x-Math.floor(x);
-function orbit(c,x,y,a,b,color,width=1) {
-  c.beginPath(); c.ellipse(x,y,a,b,0,0,tau); c.strokeStyle=color; c.lineWidth=width; c.stroke();
-}
 // Use one clock per octant. Both beams reach the same IP at the same instant.
 function bunchPosition(u,dir){
   const sector=frac(u/8)*8;

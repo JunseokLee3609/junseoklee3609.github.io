@@ -1,5 +1,68 @@
 "use strict";
 
+// Response and PF follow the same five central particles. Only the signals,
+// playback and selection change; trace the event once, after script loading.
+const cmsBarrel=(()=>{
+  let rays;
+  function prepare(){
+    return cmsEvent("response",{sample:leadPF.samples[0]}).particles.map((ray,i)=>{
+      const {path,hits,ecal,hcal,chambers}=ray;
+      const sample=leadPF.samples[i];
+      const between=(a,b)=>[a,...path.filter(h=>h.s>a.s&&h.s<b.s),b];
+      let from=path[0];
+      const legs=[hits.at(-1),ecal,hcal,sample.muon&&path.at(-1)].map(to=>{
+        if(!to)return [];
+        const leg=between(from,to);
+        from=to;
+        return leg;
+      });
+      const link=sample.track?between(hits.at(-1),chambers[0]??hcal??ecal):[];
+      const signals=[...hits];
+      if(sample.ecal||sample.muon)signals.push(ecal);
+      if(sample.hcal||sample.muon)signals.push(hcal);
+      signals.push(...chambers);
+      return {sample,legs,link,signals,hits,ecal,hcal,chambers,phi:from.phi};
+    });
+  }
+  return function(c,origin,scale,event,selected){
+    rays??=prepare();
+    cmsSection.paint(c,"xy",{origin,scale,context:true,selected});
+    const [cx,cy]=origin;
+    const project=({x,y})=>[cx+x*scale,cy-y*scale];
+    const polar=(r,a)=>[cx+r*Math.cos(a),cy-r*Math.sin(a)];
+    const strips=cmsGeometry.barrel.slice(-4);
+    for(let i=0;i<event.count;i++)for(const [r] of strips){
+      disc(c,...polar(r*scale,i*2.4+Math.sin(i)*r*.2),.65,ink.muted+"80");
+    }
+    function cells(p,hit,color,cluster=0){
+      const em=hit.region==="EB",r=hit.r*scale;
+      const depth=(cmsGeometry.calo[hit.region].at(-1)[1]-hit.r)*scale;
+      // Use the containing cell of the compact section, not a second ring layout.
+      const pitch=tau/(em?72:36),span=em?(p.hcal?0:2):1;
+      const angle=(Math.floor(-hit.phi/pitch)+.5)*pitch;
+      const power=p.tag==="A"?clamp(.3+event.amplitude/140,0,1):1;
+      c.save();c.lineCap="butt";
+      function arc(radius,a,width,thickness){
+        c.beginPath();c.arc(cx,cy,radius,a-width,a+width);
+        c.lineWidth=thickness;c.stroke();
+      }
+      c.strokeStyle=ink.surface;
+      arc(r+depth/2,angle,pitch*(span+.5),depth);
+      c.strokeStyle=color;
+      for(let j=-span;j<=span;j++){
+        const d=depth*power*(1-Math.abs(j)*.3);
+        arc(r+d/2,angle+j*pitch,pitch*.43,d);
+      }
+      if(cluster>0)for(const edge of [r-1,r+depth+1]){
+        arc(edge,angle,pitch*(span+.6)*cluster,1);
+      }
+      c.restore();
+      return polar(r+depth/2,-angle);
+    }
+    return {rays,project,polar,cells};
+  };
+})();
+
 // All seven plates share the existing 440 x 288 coordinate system and clock.
 // The last 60 drawing units are reserved for playback and its focus marker.
 function drawCMS(c,id,{event:e,phase},text){
@@ -7,8 +70,8 @@ function drawCMS(c,id,{event:e,phase},text){
   const step=Math.floor(phase),u=phase-step,lesson=cmsLab.lessons[id];
   const labelAt=(s,x,y,color=white,size=15,a="center")=>text(c,s,x,y,color,size,a);
   const segment=(x,y,X,Y,color=line,w=1.4)=>traced(c,[[x,y],[X,Y]],color,w);
-  const ease=x=>{const v=clamp(x,0,1);return v*v*(3-2*v);};
-  const progress=i=>ease((phase-i)*1.3);
+  const {dot,sweep,phase:reveal}=motionKit(c,step,stageProgress(phase));
+  const progress=i=>ease(reveal(i));
   const fade=(alpha,draw)=>{c.save();c.globalAlpha*=alpha;draw();c.restore();};
   const dashed=draw=>{c.save();c.setLineDash([4,4]);draw();c.restore();};
   const move=(x,y,X,Y,f,color=cyan)=>{
@@ -19,40 +82,24 @@ function drawCMS(c,id,{event:e,phase},text){
   const node=(x,y,r,color)=>{disc(c,x,y,r,surface);orbit(c,x,y,r,r,color,1.8);};
   const L=lang;
   function response(){
-    const cx=117,cy=110,at=(r,a)=>[cx+r*Math.cos(a),cy+r*Math.sin(a)];
-    for(const r of [15,24,34,44,56,70,87,98]){
-      orbit(c,cx,cy,r,r,line,r===56?9:r===70?12:1.3);
-      if(r>=56)for(let i=0;i<30;i++){
-        segment(...at(r-5,i*tau/30),...at(r+5,i*tau/30),surface,1.2);
+    const origin=[117,110],focus=[["pixel","strip"],"ecal","hcal",["dt","rpc"]][step];
+    const {rays,project,polar,cells}=cmsBarrel(c,origin,12.3,e,focus);
+    for(const {sample:p,legs,hits,chambers,ecal,hcal,phi} of rays){
+      for(const [i,leg] of legs.entries()){
+        sweep(leg,project,p.track?cyan:amber,reveal(i),p.track?1.6:1.3,p.track?[]:[3,2]);
       }
-    }
-    for(let i=0;i<e.count;i++){
-      const a=i*2.4;
-      for(const r of [15,24,34,44])disc(c,...at(r,a+Math.sin(i)*r*.004),1.2,muted);
-    }
-    const front=[0,49,63,79,103],reach=mix(front[step],front[step+1],progress(step));
-    for(const p of leadPF.samples){
-      const [az,k]=cmsLab.layout[p.tag],a=r=>az+Math.asin(k*Math.min(60,r))-Math.asin(k*87);
-      const point=r=>at(r,a(r)),end=p.muon?98:p.hcal?70:56;
-      const radius=Math.min(end,reach);
-      if(radius>0){
-        const path=Array.from({length:31},(_,j)=>point(radius*j/30));
-        if(p.track)traced(c,path,cyan,1.7);
-        else dashed(()=>traced(c,path,amber,1.3));
-        particle(c,...point(radius),3,p.track?cyan:amber);
+      for(const h of hits)if(h.s<=reveal(0)*hits.at(-1).s)dot(project(h),white,h.pixel?.65:1);
+      if(p.ecal&&reveal(1)===1)cells(p,ecal,amber);
+      if(p.hcal&&reveal(2)===1)cells(p,hcal,amber);
+      if(p.muon){
+        if(reveal(1)===1)dot(project(ecal),ink.measurement,1.4);
+        if(reveal(2)===1)dot(project(hcal),ink.measurement,1.4);
+        const reach=mix(hcal.s,legs[3].at(-1).s,reveal(3));
+        for(const h of chambers)if(h.s<=reach)dot(project(h),white,2.3);
       }
-      if(p.track)for(const r of [15,24,34,44,87,98])if(r<=radius)disc(c,...point(r),2.6,white);
-      if(p.tag==="C"&&reach>=56)disc(c,...point(56),3,amber);
-      if(!p.muon&&reach>=end-3){
-        for(let j=-3;j<=3;j++){
-          const h=(1-Math.abs(j)/5)*(p.hcal?13:p.tag==="A"?e.amplitude/9+3:10);
-          const angle=a(end)+j*.061;
-          segment(...at(end-4,angle),...at(end-4+h,angle),amber,3);
-        }
-      }
-      labelAt(p.tag,...at(107,a(end)),white,13);
+      labelAt(p.tag,...polar(107,phi),white,13);
     }
-    disc(c,cx,cy,3,white);
+    dot(origin,white,2);
     labelAt("CMS",244,24,muted,15,"left");
     ["Si","E","H","μ"].forEach((v,i)=>labelAt(v,324+29*i,24,i===step?cyan:muted,14));
     ["A   e⁻","B   γ","C   h⁺","D   h⁰","E   μ⁻"].forEach((name,i)=>{

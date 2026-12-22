@@ -3,103 +3,17 @@
 const cmsDisplay = (()=>{
   const g=cmsGeometry, {cos,sin,abs,PI}=Math;
   const polar=(r,a)=>[r*cos(a),r*sin(a)];
-  function line(c,points,color,width,dash=[]){
-    c.beginPath();
-    points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
-    c.strokeStyle=color;c.lineWidth=width;c.setLineDash(dash);c.stroke();c.setLineDash([]);
-  }
   function shape(c,points,fill,outline,width){
     c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();
     c.fillStyle=fill;c.fill();
     if(outline){c.strokeStyle=outline;c.lineWidth=width;c.stroke();}
   }
   function dot(c,[x,y],radius,color){
-    c.beginPath();c.arc(x,y,radius,0,tau);c.fillStyle=color;c.fill();
+    disc(c,x,y,radius,color);
   }
   function ring(c,r,color,width){
-    c.beginPath();c.arc(0,0,r,0,tau);c.strokeStyle=color;c.lineWidth=width;c.stroke();
+    orbit(c,0,0,r,r,color,width);
   }
-  function transverse(c,px){
-    const {steel,outer,muon,cyan,amber,measurement,field,line:edge}=ink;
-    function annulus(r,R,color,alpha,divisions=0){
-      ring(c,(r+R)/2,color+alpha,R-r);
-      for(const a of [r,R])ring(c,a,color+'ad',.8*px);
-      for(let i=0;i<divisions;i++){
-        const a=i*tau/divisions;
-        line(c,[polar(r,a),polar(R,a)],color+(i%4?'68':'aa'),.52*px);
-      }
-    }
-    // A wheel consists of twelve flat sectors, not concentric circular shells.
-    function blocks(r,R,color,alpha,gap,offset=0){
-      const span=Math.tan(g.sector/2);
-      for(let i=0;i<12;i++){
-        c.save();c.rotate(i*g.sector+offset);
-        const a=r*span-gap,b=R*span-gap;
-        shape(c,[[r,-a],[R,-b],[R,b],[r,a]],color+alpha,color+'bd',.72*px);
-        c.restore();
-      }
-    }
-    for(const [r,R] of g.steel)blocks(r,R,steel,'70',.018);
-    blocks(3.868,4.048,steel,'76',.025,PI/36);
-    for(const [i,r] of g.mb.entries()){
-      blocks(r-.12,r+.12,muon,'62',.108);
-      blocks(r+.13,r+.158,muon,'75',.108);
-      if(i<2)blocks(r-.158,r-.13,muon,'75',.108);
-      if(px<.02)blocks(r-.024,r+.024,muon,'35',.115);
-    }
-    annulus(g.coil[0],g.coil[1],field,'26');
-    for(const r of [3.19,3.26,3.33,3.40])ring(c,r,field+'98',Math.max(.028,.7*px));
-    annulus(1.77,2.95,amber,'32',72);
-    for(let i=1;i<17;i++)ring(c,1.77+1.18*i/17,amber+'52',.5*px);
-    annulus(1.29,1.52,measurement,'59',px<.013?360:36);
-    for(const [i,[r]] of g.barrel.entries()){
-      const color=i<4?cyan:outer;
-      // The sensors and hit intersections share one nominal cylinder per layer.
-      ring(c,r,color+'b4',px>.012?.8*px:1.14*px);
-    }
-    ring(c,.023,edge,px);
-  }
-  function longitudinal(c,px){
-    const {steel,outer,muon,cyan,amber,measurement,field}=ink;
-    function box(z,Z,r,R,color,alpha='64'){
-      shape(c,[[z,r],[Z,r],[Z,R],[z,R]],color+alpha,color+'b4',.72*px);
-    }
-    for(const sign of [-1,1])for(const side of [-1,1]){
-      c.save();c.scale(sign,side);
-      for(const z of g.wheels){
-        const a=Math.max(0,z-g.halfWheel),b=z+g.halfWheel;
-        for(const [r,R] of g.steel)box(a,b,r,R,steel);
-        if(!z)box(a,b,3.868,4.048,steel);
-        for(const r of g.mb){
-          box(a+.025,b-.025,r-.12,r+.12,muon);
-          box(a+.025,b-.025,r+.14,r+.17,muon);
-        }
-      }
-      for(const [a,b] of g.endIron)box(a,b,.70,6.955,steel);
-      box(6.33,6.78,.52,2.63,steel);
-      for(const [z,r,R] of g.me){
-        for(const k of [-.07,.07])box(z+k-.045,z+k+.045,r,R,muon);
-      }
-      box(0,g.coil[2],g.coil[0],g.coil[1],field,'29');
-      for(const r of [3.19,3.26,3.33,3.40])line(c,[[0,r],[6.2,r]],field+'aa',.7*px);
-      for(const [id,points] of Object.entries(g.calo)){
-        const color=id.startsWith('E')?measurement:amber;
-        shape(c,points,color+'48',color+'c0',.84*px);
-        if(id==='HB'||id==='EB'){
-          const [[,a],[z],[Z],[,b]]=points;
-          for(let i=1;i<17;i++)line(c,[[z*i/17,a],[Z*i/17,b]],color+'74',.65*px);
-        }else{
-          const [[a,r],[,R],[b]]=points;
-          for(let i=1;i<9;i++)line(c,[[a,r+(R-r)*i/9],[b,r+(R-r)*i/9]],color+'75',.63*px);
-        }
-      }
-      g.barrel.forEach(([r,z],i)=>line(c,[[0,r],[z,r]],i<4?cyan:outer,px*.9));
-      g.disks.forEach(([z,r,R],i)=>line(c,[[z,r],[z,R]],i<3?cyan:outer,px*1.05));
-      line(c,[[0,.023],[13,.023]],outer+'90',px*.7);
-      c.restore();
-    }
-  }
-
   function camera(c,box,draw){
     const {x,y,w,h,focus,span}=box,scale=w/span;
     c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
@@ -107,28 +21,6 @@ const cmsDisplay = (()=>{
     draw(c,1/scale);c.restore();
   }
 
-  // A measured shower is drawn in local cell coordinates on the surface it hit.
-  // The lengths encode relative signals, not a particle's penetration depth.
-  function shower(c,hit,project,rz,px,energy,cells,amount,neutralFraction){
-    const [x,y]=project(hit), end=hit.region.endsWith('E'), em=hit.region.startsWith('E');
-    const angle=rz?(end?(x<0?PI:0):(y<0?-PI/2:PI/2)):hit.phi;
-    const pitch=em?.022:.128, depth=em?.215:1.03;
-    const weights=cells??(em?[.08,.28,1,.38,.09]:[.14,.33,.55,1,.82,.48,.21]);
-    const color=em?ink.measurement:ink.amber;
-    c.save();c.translate(x,y);c.rotate(angle);
-    for(const [i,weight] of weights.entries()){
-      if(!weight)continue;
-      const signal=weight*(cells?1/24:Math.min(1,energy/(em?40:32)));
-      const w=depth*signal*amount, y=(i-weights.length/2)*pitch;
-      c.fillStyle=color;c.fillRect(0,y,w,pitch*.92);
-      if(neutralFraction){
-        c.fillStyle=ink.ion;c.fillRect(w*(1-neutralFraction),y,w*neutralFraction,pitch*.92);
-      }
-      if(px<pitch/2){c.strokeStyle=ink.white+'a0';c.lineWidth=.7*px;c.strokeRect(0,y,w,pitch*.92);}
-    }
-    dot(c,[0,0],Math.max(.006,2.45*px),color);
-    c.restore();
-  }
   function drawRay(c,px,p,view){
     const {key,step:i,progress:t,project,rz,f,layer}=view;
     const {path,hits,role,stop,q,chambers}=p;
@@ -202,14 +94,14 @@ const cmsDisplay = (()=>{
     const pathColor=p.soft?ink.muted:color;
     const width=(p.soft?1:role==='global'?2.8:1.9)*px;
     if(showPath){
-      const points=path.filter(a=>a.s>=start&&a.s<=end).map(project);
+      const points=path.filter(a=>a.s>=start&&a.s<end).map(project);
       // At high magnification an 8 mm sampling interval would miss the sensor.
       // Terminate the curve at the interpolated hit, not at the preceding sample.
       const endpoint=hits.find(h=>abs(h.s-end)<1e-7);
-      if(endpoint)points.push(project(endpoint));
+      if(end>=start)points.push(project(endpoint??pointOnTrack(path,end)));
       if(points.length){
-        line(c,points,ink.surface+'da',width+1.8*px);
-        line(c,points,pathColor,width,dashed?[4*px,3*px]:[]);
+        strokePath(c,points,ink.surface+'da',width+1.8*px);
+        strokePath(c,points,pathColor,width,dashed?[4*px,3*px]:[]);
         if(end<last)dot(c,points.at(-1),2.55*px,pathColor);
       }
     }
@@ -232,7 +124,7 @@ const cmsDisplay = (()=>{
             if(i>=4)share=(i===4?t:1)*f.n/(1.2*f.raw);
           }
           const amount=i===2&&(key==='photon'||key==='electron')?t:1;
-          shower(c,view.cluster??h,project,rz,px,energy,f?.cells,amount,share);
+          cmsSection.shower(c,view.cluster??h,project,rz,px,energy,f?.cells,amount,share);
         }
       }
     }
@@ -240,7 +132,7 @@ const cmsDisplay = (()=>{
       if(!pf&&h.s>end)continue;
       const [x,y]=project(h),a=rz?Math.atan2(Math.sign(y),Math.sinh(p.eta)):h.dir;
       c.save();c.translate(x,y);c.rotate(a);
-      if(!mu||i>=1)line(c,[[-.15,0],[.15,0]],ink.ion,2.6*px);
+      if(!mu||i>=1)strokePath(c,[[-.15,0],[.15,0]],ink.ion,2.6*px);
       for(let j=0;j<4;j++)dot(c,[(j-1.5)*.057,0],2.4*px,ink.ion);
       c.restore();
     }
@@ -261,21 +153,21 @@ const cmsDisplay = (()=>{
     if(key==='vertex'&&rz){
       const z=event.z/1000;
       if(px<.0001){
-        line(c,[[-.006,0],[.006,0]],ink.outer,px);
+        strokePath(c,[[-.006,0],[.006,0]],ink.outer,px);
         event.measurements.forEach(([mm,sigma],j)=>{
           const a=mm/1000,r=(j+1)*.00055,color=[ink.cyan,ink.amber,ink.measurement][j];
           if(i>=1){
             const w=sigma/1000*(i===1?t:1);
-            line(c,[[a-w,r],[a+w,r]],color,1.6*px);
-            line(c,[[a,r],[a,0]],color,px,[2*px,2*px]);
-            if(i===3)line(c,[[a,r],[a+t*(z-a),r*(1-t)]],color,1.7*px);
+            strokePath(c,[[a-w,r],[a+w,r]],color,1.6*px);
+            strokePath(c,[[a,r],[a,0]],color,px,[2*px,2*px]);
+            if(i===3)strokePath(c,[[a,r],[a+t*(z-a),r*(1-t)]],color,1.7*px);
           }
           dot(c,[a,i?r:0],2.7*px,color);
         });
       }
       if(i>=2){
         const span=.006*(i===2?t:1);
-        line(c,[[z,-span],[z,span]],ink.ion,1.7*px,[3*px,3*px]);
+        strokePath(c,[[z,-span],[z,span]],ink.ion,1.7*px,[3*px,3*px]);
         dot(c,[z,0],3.5*px,ink.ion);
       }
     }
@@ -289,7 +181,7 @@ const cmsDisplay = (()=>{
           const band=f.width*.022*t;
           if(!rz)c.rotate((v.cluster??particles[0].ecal).phi);
           else if(particles.at(-1).ecal.region==='EB')c.rotate(PI/2);
-          for(const y of [-band,band])line(c,[[-.04,y],[.22,y]],ink.ion,1.5*px,[3*px,2*px]);
+          for(const y of [-band,band])strokePath(c,[[-.04,y],[.22,y]],ink.ion,1.5*px,[3*px,2*px]);
         }else ring(c,(w+.055)*(i===2?t:1),ink.ion+'ce',1.48*px);
         c.restore();
       }
@@ -298,8 +190,8 @@ const cmsDisplay = (()=>{
     function vector(phi,r,color,dashed=false){
       if(r<.03)return;
       const tip=polar(r,phi);
-      line(c,[[0,0],tip],ink.surface+'da',4*px);
-      line(c,[[0,0],tip],color,2.2*px,dashed?[6*px,3*px]:[]);
+      strokePath(c,[[0,0],tip],ink.surface+'da',4*px);
+      strokePath(c,[[0,0],tip],color,2.2*px,dashed?[6*px,3*px]:[]);
       const head=Math.min(8*px,r*.3);
       shape(c,[tip,...[-.45,.45].map(a=>[tip[0]-head*cos(phi+a),tip[1]-head*sin(phi+a)])],color);
     }
@@ -394,7 +286,7 @@ const cmsDisplay = (()=>{
     const {muted,white,cyan,amber}=ink;
     const scale=m.w/m.span;
     function bar(x,y,length,text){
-      line(c,[[x,y-3],[x,y],[x+length,y],[x+length,y-3]],muted,1.25);
+      strokePath(c,[[x,y-3],[x,y],[x+length,y],[x+length,y-3]],muted,1.25);
       label(c,text,x,y-12,{size:11});
     }
     bar(5,m.h-6,(rz?3:2)*scale,rz?'3 m':'2 m');
@@ -451,7 +343,7 @@ const cmsDisplay = (()=>{
       const width=Math.round(canvas.getBoundingClientRect().width);
       if(!width)return;
       const phase=state.phase??state.layer+(time%4)/4;
-      const step=Math.floor(phase),t=clamp((phase-step)/.72,0,1);
+      const step=Math.floor(phase),t=stageProgress(phase);
       const project=rz?p=>[p.z,p.y<0?-p.r:p.r]:p=>[p.x,p.y];
       const v={...scene,rz,project,step,progress:t,f:state.lesson,layer:state.layer,event:state.event};
       boxes=layout(width,v);
@@ -465,7 +357,14 @@ const cmsDisplay = (()=>{
         cached=signature;
         base.width=canvas.width;base.height=canvas.height;
         const bg=base.getContext('2d');bg.setTransform(c.getTransform());
-        for(const box of [main,lens])camera(bg,box,rz?longitudinal:transverse);
+        for(const box of [main,lens]){
+          const {x,y,w,h,span,focus}=box;
+          const scale=w/span;
+          cmsSection.paint(bg,rz?'rz':'xy',{
+            origin:[x+w/2-focus[0]*scale,y+h/2+focus[1]*scale],
+            scale,clip:[x,y,w,h],context:true
+          });
+        }
       }
       c.save();c.resetTransform();c.drawImage(base,0,0);c.restore();
       for(const box of [main,lens])camera(c,box,(ctx,px)=>{

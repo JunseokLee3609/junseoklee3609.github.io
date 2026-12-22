@@ -50,6 +50,8 @@ const beam = [...stages.slice(0,9),stages.at(-1)];
 const beamNotes = runInNewContext(['lead-data','lead-after'].map(file=>
   readFileSync('pbpb/'+file+'.js','utf8')).join('\n')+';[...ions,leadDump]',{preferences:{language:'ko'}});
 
+// The simulator ships its own copy at build time; the source order is shared.
+export const sharedMotion=['motion/core','cms-geometry','motion/cms-section'];
 export function labBundle() {
   // Keep the standalone PbPb page intact. Share its animated map, not its 19-step UI.
   const driver=readFileSync('pbpb/lead.js','utf8');
@@ -58,7 +60,7 @@ export function labBundle() {
   const map=readFileSync('web/beam.js','utf8').replace('/* PbPb map */',()=>[
     readFileSync('pbpb/motion/index.js','utf8'),particles,readFileSync('pbpb/lead-map.js','utf8')
   ].join('\n;\n'));
-  const files = ['shared','geography','collision-experiments','lead-data','lead-after','lead-cms','motion/cms-views','motion/lead-diagrams'];
+  const files = ['geography','collision-experiments','lead-data','lead-after','lead-cms','motion/cms-views','motion/lead-diagrams'];
   const sources = files.map(f=>readFileSync('pbpb/'+f+'.js','utf8'));
   // Accept the individual figure's canvas rather than looking up the single map canvas.
   const draw = 'function draw(id,t,state,ip){';
@@ -70,8 +72,12 @@ export function labBundle() {
     ${modelSource(prefix)}
     ${web('motion/'+prefix)}
     inlineSets.set('${prefix}',{labs:${model},draw:${draw}});`);
+  const scripts=[
+    readFileSync('pbpb/shared.js','utf8'),...sharedMotion.map(web),...sources,map,
+    web('cms-display'),web('motion/trigger'),'const inlineSets=new Map()',...sets,web('labs')
+  ];
   return '(()=>{\n"use strict";\nconst preferences={language:"ko"},tr=s=>s;\n'+
-    [...sources,map,web('cms-geometry'),web('cms-display'),'const inlineSets=new Map()',...sets,web('labs')].join('\n;\n')+'\n})();';
+    scripts.join('\n;\n')+'\n})();';
 }
 
 const detectorNotes = `<details class="cms-notes"><summary>CMS Phase-1 · 설계 치수와 모형의 한계</summary>
@@ -94,6 +100,8 @@ function lab(ids, title, anchors=true) {
   return `<figure class="experiment" data-scenes="${ids}" aria-label="${esc(title)}"${inline?' data-interactive':''}${triptych?' data-triptych':''}>
     ${anchors && keys.map(k=>`<div class="lab-anchor" id="${k}"></div>`).join('') || ''}
     <div class="lab-bar"><strong>${esc(title)}</strong><button type="button" data-play>재생</button></div>
+    <input type="range" data-timeline min="0" max="1000" value="0" aria-label="재생 위치" hidden>
+    ${ids==='scope-detector'?'<div class="scope-camera" role="group" aria-label="검출기 보기"><button type="button" data-camera="overview" aria-pressed="true">전체</button><button type="button" data-camera="follow" aria-pressed="false">입자 따라가기</button></div>':''}
     <div class="lab-mode"></div>
     ${triptych?'<div class="lab-steps"></div>':''}
     ${detector?`<div class="cms-toolbar">
@@ -199,7 +207,10 @@ export function trackingExercise() {
 
 // The standalone export stays intact. Only the published copy gains site navigation.
 export function withLibraryLinks() {
-  const source = readFileSync('pbpb/index.html','utf8');
+  let source = readFileSync('pbpb/index.html','utf8');
+  for(const name of sharedMotion){
+    source=source.replace('../web/'+name+'.js','motion/'+name.split('/').at(-1)+'.js');
+  }
   const brand = /<a class="brand"[^\n]+?<\/a>/;
   if (!brand.test(source)) throw Error('PbPb 머리글을 확인하세요.');
   return source.replace(brand,`<a class="brand" href="../explore.html">← Explore</a>`)

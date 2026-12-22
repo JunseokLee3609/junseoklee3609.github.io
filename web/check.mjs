@@ -9,9 +9,20 @@ import { dirname, join } from 'node:path';
 import { posts, topics, series } from './catalog.mjs';
 
 import { topicEntries } from './topics.mjs';
-import { simulator, sceneEntries, routeMap } from './explorer.mjs';
+import { simulator, sceneEntries, routeMap, sharedMotion } from './explorer.mjs';
 
 const read = file => readFileSync(file, 'utf8');
+// A stale or missing simulator module must fail before an article is deployed.
+const articleScripts=read('_site/labs.js'),simulatorHTML=read('_site/'+simulator);
+let scriptIndex=-1;
+for(const name of sharedMotion){
+  const source=read('web/'+name+'.js'),script='motion/'+name.split('/').at(-1)+'.js';
+  assert(articleScripts.includes(source),name);
+  assert.equal(read('_site/pbpb/'+script),source,script);
+  const next=simulatorHTML.indexOf('src="'+script+'"');
+  assert(next>scriptIndex,'PbPb script order: '+script);
+  scriptIndex=next;
+}
 const docs = ['references.html',...posts.map(p=>p.href)];
 const archives = [simulator,'about.html','library.html','explore.html','index.html','topics.html','series.html',...[...topics,...series].map(g=>g.href)];
 const files = readdirSync('_site',{recursive:true}).filter(f => f.endsWith('.html'));
