@@ -24,9 +24,9 @@ const cmsBarrel=(()=>{
       return {sample,legs,link,signals,hits,ecal,hcal,chambers,phi:from.phi};
     });
   }
-  return function(c,origin,scale,event,selected){
+  return function(c,origin,scale,event,selected,parts){
     rays??=prepare();
-    cmsSection.paint(c,"xy",{origin,scale,context:true,selected});
+    cmsSection.paint(c,"xy",{origin,scale,context:true,selected,parts});
     const [cx,cy]=origin;
     const project=({x,y})=>[cx+x*scale,cy-y*scale];
     const polar=(r,a)=>[cx+r*Math.cos(a),cy-r*Math.sin(a)];
@@ -116,72 +116,126 @@ function drawCMS(c,id,{event:e,phase},text){
     segment(324+step*29,39,324+step*29,198,cyan,1);
   }
   function digi(){
-    const x=i=>38+i*40,y=v=>152-v*1.12;
-    labelAt("ECAL   /   A",32,17,white,16,"left");
-    labelAt("Δt = 25 ns",402,17,muted,15,"right");
-    dashed(()=>segment(30,y(8),415,y(8),muted));
-    const shape=Array.from({length:101},(_,i)=>[x(i/10),y(8+e.amplitude*cmsLab.pulse(i/10-1))]);
+    const origin=[76,98],scale=42.5;
+    const {rays,project,polar,cells}=cmsBarrel(c,origin,scale,e,"ecal",["pixel","strip","ecal"]);
+    const {sample,legs,hits,ecal}=rays[0];
+    const x=i=>159+i*29,y=v=>151-v*1.03;
+    const pulse=t=>8+e.amplitude*cmsLab.pulse(t-1);
+    const tick=step===3?4:Math.min(9,Math.floor(u*12));
+    const time=9*progress(0),v=step===0?pulse(time):e.adc[tick];
+    labelAt("CMS · A e⁻",76,17);
+    labelAt("ADC "+L("최대 ","max ")+Math.max(...e.adc),152,17,white,16,"left");
+    labelAt("Δt = 25 ns",430,17,muted,15,"right");
+    for(const leg of legs.slice(0,2))sweep(leg,project,white,1,1.6);
+    for(const h of hits)dot(project(h),cyan,h.pixel?1:1.6);
+    const cell=cells(sample,ecal,amber,1);
+    const [cx,cy]=cell;
+    segment(cx,cy,x(0),y(8),amber,1.8);
+    orbit(c,cx,cy,6+v/12,6+v/12,amber,2);
+    dot(cell,white,2.3);
+    segment(27,161,...polar(cmsGeometry.barrel.at(-1)[0]*scale,-3*Math.PI/4),cyan);
+    labelAt("Si",26,178,cyan);
+    segment(83,165,...polar(cmsGeometry.calo.EB[0][1]*scale,-1.45),ink.measurement,2);
+    labelAt("ECAL",83,178,ink.measurement);
+    dashed(()=>segment(x(0),y(8),430,y(8),muted));
+    const shape=Array.from({length:91},(_,i)=>[x(i/10),y(pulse(i/10))]);
     traced(c,shape,line,2);
-    traced(c,shape.slice(0,2+Math.floor(progress(0)*99)),cyan,2.5);
-    for(let i=0;i<10;i++){
-      const v=e.adc[i],on=progress(1)*10>i,code=progress(2)*10>i;
-      if(on){
-        segment(x(i),y(0),x(i),y(v),muted);
-        disc(c,x(i),y(v),3.2,amber);
+    traced(c,shape.slice(0,1+Math.floor(time*10)),cyan,2.5);
+    if(step===0)particle(c,x(time),y(v),3.5,amber);
+    e.adc.forEach((value,i)=>{
+      const sampled=step>1||step===1&&i<=tick,code=step>2||step===2&&i<=tick;
+      if(sampled){
+        segment(x(i),y(0),x(i),y(value),muted);
+        disc(c,x(i),y(value),i===tick?4.5:3,amber);
       }
-      segment(x(i)-17,201,x(i)+17,201,code?cyan:line,2);
-      labelAt(code?String(v):"·",x(i),180,code?white:muted);
+      segment(x(i)-11,195,x(i)+11,195,code?cyan:line,2);
+      labelAt(code?String(value):"·",x(i),178,code?(i===tick?amber:white):muted);
+    });
+    if(step===3)move(x(0)-11,195,x(9)+11,195,progress(3));
+  }
+  // Fan out in hit-height order. Silicon is read after L1, never an L1 input.
+  function barrelReadout(row){
+    const full=id==="daq",origin=full?[96,102]:[88,85];
+    const layers=["hcal",...(full?[["pixel","strip"]]:[]),"ecal",["dt","rpc"]];
+    const scan=progress(0)*layers.length;
+    const {rays,project,cells}=cmsBarrel(c,origin,full?12:10.6,e,layers[Math.floor(scan)]);
+    const [electron,,hadron,,muon]=rays;
+    const channels=[["HCAL",amber,cells(hadron.sample,hadron.hcal,amber)]];
+    if(full){
+      for(const h of hadron.hits)dot(project(h),cyan,h.pixel?.8:1.2);
+      channels.push(["Si",cyan,project(hadron.hits.at(-1))]);
     }
-    if(step===3)move(21,211,415,211,progress(3));
+    channels.push(["ECAL",ink.measurement,cells(electron.sample,electron.ecal,ink.measurement)]);
+    for(const h of muon.chambers)dot(project(h),ink.muon,3);
+    channels.push(["μ",ink.muon,project(muon.chambers.at(-1))]);
+    dot(origin,white,2);
+    channels.forEach(([name,color,hit],i)=>{
+      const y=full?45+i*43:41+i*45,x=full?191:180;
+      const wire=[hit,[x-18,y],[x,y]],f=ease(scan-i);
+      traced(c,wire,surface,4);
+      traced(c,wire,line,1.6);
+      sweep(wire,p=>p,color,f,2);
+      orbit(c,...hit,5,5,white,1.4);
+      dot(hit,color,3);
+      labelAt(name,x+6,y,color,15,"left");
+      row(name,color,i,y,f);
+    });
   }
   function l1(){
-    const labels=["ECAL","HCAL","μ"];
-    labels.forEach((name,i)=>{
-      const y=36+45*i;
-      labelAt(name,16,y,white,15,"left");
-      for(let k=0;k<6;k++){
-        const h=4+Math.abs(Math.sin(i+k*2))*14;
-        segment(84+k*6,y+9,84+k*6,y+9-h,k/6<progress(0)?amber:line,4);
+    labelAt("TP",257,15,muted);
+    barrelReadout((name,color,i,y,f)=>{
+      if(name==="μ"){
+        segment(242,y+6,270,y-6,f?color:line,2);
+        for(let j=0;j<4;j++)disc(c,244+j*8,y+5-j*3.4,2.6,j<4*f?color:line);
+      }else{
+        const span=name==="ECAL"?2:1;
+        for(let k=-span;k<=span;k++){
+          const h=(span===2?5+e.amplitude*.16:18)*(1-Math.abs(k)*.3);
+          segment(257+6*k,y+9,257+6*k,y+9-h,f?color:line,4);
+        }
       }
-      move(129,y,196,y,progress(0));
-      move(196,y,271,81,progress(1));
+      move(278,y,306,86,progress(1),color);
     });
-    node(279,81,23,step>=2?cyan:line);
-    labelAt("μGT",279,81);
+    node(328,86,23,step>=2?cyan:line);
+    labelAt("μGT",328,86);
     const color=e.accept?cyan:amber;
-    move(302,81,351,81,progress(2),color);
-    labelAt(e.accept?"L1A":"×",390,81,color,21);
-    labelAt(L("버퍼","Buffer"),16,183,muted,15,"left");
+    move(351,86,379,86,progress(2),color);
+    labelAt(e.accept?"L1A":"×",407,86,color,21);
+    labelAt(L("버퍼","Buffer"),9,182,muted,15,"left");
     for(let i=0;i<11;i++){
-      const x=92+i*28;
-      c.strokeStyle=i===6?color:line;
-      c.strokeRect(x-12,169,24,28);
-      if(i===6)disc(c,x,183,5,color);
-      else if(i<6)disc(c,x,183,3,muted);
+      const x=92+i*20+(i===6?10:i>6?20:0);
+      c.strokeStyle=i===6?color:line;c.lineWidth=1.4;
+      c.strokeRect(x-(i===6?18:8),169,i===6?36:16,26);
+      if(i===6)labelAt(step===3&&!e.accept&&progress(3)>.5?"×":"42",x,182,color);
+      else if(i<6)disc(c,x,182,3,muted);
     }
-    dashed(()=>traced(c,[[390,97],[390,144],[260,144],[260,169]],step===3?color:line,1.5));
-    if(step===3)labelAt(e.accept?L("읽기","Read"):L("덮어쓰기","Overwrite"),260,211,color);
+    const feedback=[[407,102],[407,153],[222,153],[222,169]];
+    dashed(()=>traced(c,feedback,step===3?color:line,1.5));
+    if(e.accept)sweep(feedback,p=>p,color,progress(3),2);
+    if(step===3)labelAt(e.accept?L("읽기","Read"):L("덮어쓰기","Overwrite"),430,182,color,15,"right");
   }
   function daq(){
-    labelAt("FED",111,20,muted);labelAt("Builder",272,20,muted);labelAt("RAW",383,20,white);
-    ["Si","ECAL","HCAL","μ"].forEach((name,i)=>{
-      const y=58+i*42;
-      labelAt(name,12,y,white,15,"left");
-      c.fillStyle=line+"24";c.strokeStyle=line;c.lineWidth=1;
-      c.fillRect(72,y-17,80,34);c.strokeRect(72,y-17,80,34);
-      const entry=i===1?"42 / "+Math.max(...e.adc):"42";
-      labelAt(entry,111,y,progress(0)>i*.2?cyan:muted);
-      move(157,y,251,y,ease(progress(1)*1.6-i*.18));
-      for(let j=0;j<5;j++){
-        const x=174+j*14;
-        const a=i===1?e.adc[j+1]/10:3+((i+2)*(j+1))%6;
-        segment(x,y+4,x,y-a,progress(1)>j/6?cyan:line,3);
-      }
-      const h=88+i*25;
-      move(251,y,345,h,progress(2),amber);
-      for(let j=0;j<7;j++)segment(351+j*10,h-6,351+j*10,h+6,progress(2)>.98?[cyan,ink.ion,amber,ink.muon][i]:line,7);
+    labelAt("FED",287,16,muted);labelAt("Builder",384,16,muted);
+    labelAt("RAW",402,46,white);
+    barrelReadout((name,color,i,y,f)=>{
+      const ecal=name==="ECAL",half=ecal?19:16;
+      c.fillStyle=line+"24";c.strokeStyle=f===1?color:line;c.lineWidth=1;
+      c.fillRect(246,y-half,82,2*half);c.strokeRect(246,y-half,82,2*half);
+      labelAt("42",287,ecal?y-9:y,f===1?white:muted);
+      if(ecal)labelAt("ADC "+Math.max(...e.adc),287,y+9,f===1?color:muted,14);
+      const transfer=ease(progress(1)*1.6-i*.18),build=progress(2);
+      const dest=74+i*25;
+      segment(329,y,360,y);segment(360,y,375,dest);
+      // The ECAL payload carries the same ten codes as the pulse view.
+      const x=mix(344+16*transfer,402,build),h=mix(y,dest,build);
+      if(ecal)e.adc.forEach((v,j)=>{
+        segment(x-13.5+3*j,h+6,x-13.5+3*j,h+6-v*.15,f===1?color:line,2);
+      });
+      else segment(x-12,h,x+12,h,f===1?color:line,9);
+      c.strokeStyle=build===1?color:line;
+      c.strokeRect(377,dest-10,50,20);
     });
-    if(step===3)labelAt("#42",383,58,cyan,20);
+    if(step===3)labelAt("#42",402,184,cyan,20);
   }
   function tracks(){
     // Unroll the silicon layers. A/B/C are alternatives at L4, not particle tags.
@@ -288,8 +342,8 @@ function drawCMS(c,id,{event:e,phase},text){
     }
     labelAt("C",x(0)-13,y(e.phi)-10,white);
     if(step>0)orbit(c,cx,cy,43*progress(1)+.25,43*progress(1)+.25,cyan,1.7);
-    labelAt("anti-kₜ  /  R = 0.4",242,24,white,16,"left");
-    labelAt(L("보정 전","Raw")+"  ·  "+j.pt.toFixed(1)+" GeV",242,65,muted,15,"left");
+    labelAt("anti-kₜ / R = 0.4",323,24,white,16);
+    labelAt(L("보정 전","Raw")+" · "+j.pt.toFixed(1)+" GeV",323,65,muted,15);
     const w=160,end=243+w*e.corrected/j.pt;
     segment(243,90,243+w,90,line,11);
     if(step===2){
@@ -301,13 +355,15 @@ function drawCMS(c,id,{event:e,phase},text){
     segment(243,90,step===2?end:243+w,90,cyan,11);
   }
   ({response,digi,l1,daq,tracks,vertex,analysis})[id]();
+  // Leave the readout markers clear of the standalone player's overlaid buttons.
+  const railY=id==="digi"||id==="l1"||id==="daq"?216:230;
   for(let i=0;i<4;i++){
     const x=55+110*i;
-    if(i<3)segment(x+7,230,x+103,230);
-    node(x,230,4,i<=step?cyan:muted);
-    if(i===step)disc(c,x,230,2.5,cyan);
-    inspect.box(c,x-54,218,108,25,lesson.topics[i],lesson.notes[i]);
+    if(i<3)segment(x+7,railY,x+103,railY);
+    node(x,railY,4,i<=step?cyan:muted);
+    if(i===step)disc(c,x,railY,2.5,cyan);
+    inspect.box(c,x-54,railY-12,108,25,lesson.topics[i],lesson.notes[i]);
   }
-  if(step<3)particle(c,55+step*110+110*ease(u),230,2.8,cyan);
-  inspect.box(c,9,4,422,211,lesson.topics[step],lesson.notes[step]);
+  if(step<3)particle(c,55+step*110+110*ease(u),railY,2.8,cyan);
+  inspect.box(c,9,4,422,railY-19,lesson.topics[step],lesson.notes[step]);
 }

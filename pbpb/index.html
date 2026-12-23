@@ -12,6 +12,7 @@
   <script src="../web/motion/core.js" defer></script>
   <script src="../web/cms-geometry.js" defer></script>
   <script src="../web/motion/cms-section.js" defer></script>
+  <script src="../web/cms-display.js" defer></script>
   <link rel="stylesheet" href="journey.css">
   <link rel="stylesheet" href="pbpb.css">
   <script src="geography.js" defer></script>
@@ -149,6 +150,10 @@
     <a id="more" aria-controls="details"></a>
     <a id="citation"></a><span id="evidence" hidden></span>
   </aside>
+  <div id="cmsProjections" hidden>
+    <canvas id="cmsXY" role="img" aria-label="CMS · x–y" aria-describedby="ionView"></canvas>
+    <canvas id="cmsRZ" role="img" aria-label="CMS · r–z" aria-describedby="ionView"></canvas>
+  </div>
   <section id="fill" data-species="pbpb" hidden></section>
   <section id="details" hidden>
     <h2 id="detailTitle"></h2>

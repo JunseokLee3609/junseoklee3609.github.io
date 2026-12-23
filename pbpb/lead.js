@@ -755,6 +755,19 @@ freeze.onclick=()=>filling?byId("slotPlay").click():setLeadPaused(!paused);
 reduced.addEventListener("change",()=>{if(reduced.matches) paused=true;playback();schedule();});
 window.addEventListener("hashchange",select);
 
+// Local reconstruction and fit plots share the article's event and cameras.
+const projectionPanel=byId("cmsProjections");
+const projections=cmsDisplay.create(byId("cmsXY"),byId("cmsRZ"));
+function drawProjections(id,state,t){
+  const show=id==="tracks"||id==="vertex"||id==="analysis"||
+    (id==="reco"&&!!(state.lesson||state.kalman));
+  if(projectionPanel.hidden===show)projectionPanel.hidden=!show;
+  if(show){
+    const transverse=["analysis","jet","met"].includes(state.lesson?.key??id);
+    projections.draw(state.kalman?"kalman":id,state,t,transverse?0:.5);
+  }
+}
+
 // Use one clock per octant. Both beams reach the same IP at the same instant.
 function bunchPosition(u,dir){
   const sector=frac(u/8)*8;
@@ -851,6 +864,7 @@ function render(now){
   if(eventStage())evidence.draw(journey[stage].id,diagramState,flow,ports[port][0]);
   else leadMap.draw(t,now);
   leadDiagrams.draw(journey[stage].id,t,diagramState,ports[port][1]);
+  drawProjections(journey[stage].id,diagramState,t);
   if(!paused)schedule();
 }
 window.addEventListener("resize",()=>{markSelection(true);schedule();});

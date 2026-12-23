@@ -85,9 +85,9 @@ const cmsGeometry = (() => {
         const h=crossing(path,a=>face(a)-r);
         if(h&&onWheel(h.z))chambers.push({...h,station:'MB'});
       }
-      for(const [z,min,max] of me){
+      for(const [meIndex,[z,min,max]] of me.entries()){
         const h=atZ(z);
-        if(h&&h.r>=min&&h.r<=max)chambers.push({...h,station:'ME'});
+        if(h&&h.r>=min&&h.r<=max)chambers.push({...h,station:'ME',meIndex});
       }
       chambers.sort((a,b)=>a.s-b.s);
       chambers.splice(stations);
@@ -132,7 +132,7 @@ function cmsEvent(id, state, eta=0){
   }
   const phi=.64;
   switch(key){
-    case 'tracks': case 'track': {
+    case 'kalman': case 'tracks': case 'track': {
       const fit=add(f?'−':'+',f?.pt??3.6,phi);
       if(f){
         const sag=mm=>.3*cmsGeometry.field*(125/mm+mm/2000);

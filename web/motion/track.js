@@ -387,3 +387,138 @@ function drawTrack(canvas,id,s,stage,t,plane='calc'){
   const draw={dca,prompt,kinfit,record:tracker,parameters:tracker,impact,covariance,quality,efficiency,secondary,mass};
   draw[id]();
 }
+
+function drawTrackEvent(c,w,id,s,stage,t){
+  const {cyan,amber,white,muted,ion,measurement:green}=ink;
+  const {text,phase,ring,cross,seg,vector}=motionKit(c,stage,t);
+  const pixel=id==='covariance';
+  const {origin,scale,project,ray,mark}=cmsEventView(c,w,{
+    radius:pixel?.18:1.2,selected:pixel?['pixel']:['pixel','strip']
+  });
+  function labels(title,value,color=cyan){
+    text(title,w/2,13,white,'center',true);
+    text(value,w/2,270,color,'center',true);
+  }
+  // The local views use μm (secondary: mm). Keep even subpixel offsets in metres here.
+  function start([x,y,z=0],dir=0,unit=1e-6){
+    x*=unit;y*=unit;z*=unit;
+    return {x,y,z,r:Math.hypot(x,y),phi:Math.atan2(y,x),dir,s:0};
+  }
+  if(id==='impact'||id==='dca'){
+    const impact=id==='impact',phi=impact?Math.atan2(s.uy,s.ux):0;
+    const point=start(impact?s.v:[0,s.d,s.z],phi);
+    const track={pt:2,q:1,phi,eta:impact?.6:Math.asinh(s.slope),origin:point};
+    ray(track,cyan,phase(0));
+    if(stage===1)ray(track,amber,1-t,{hits:false});
+    if(impact){
+      mark(project(start(s.b)),white,5,false);
+      mark(project(stage?start(s.foot):point),stage?amber:ion,2);
+      const ref=['PV','빔 스폿','원점'][s.ref];
+      labels(`딸입자 궤적 예시 · 기준 ${ref}`,[`횡비행 거리 ${s.flight} μm`,
+        `dₓᵧ ${s.d.toFixed(1)} μm`,`dₓᵧ / σ ${s.pull.toFixed(2)}`][stage],amber);
+    }else{
+      if(stage)mark(project(point),amber,5,false);
+      if(stage>=2)mark(project(start([s.u,s.d,s.z3])),green,2);
+      labels(`최근접점 예시 · η ${track.eta.toFixed(1)}`,[`dₓᵧ ${s.d} · dz ${s.z} μm`,
+        `횡방향 DCA ${Math.abs(s.d)} μm`,`3D DCA ${s.dca.toFixed(1)} μm`,
+        `${Math.abs(s.d)} ≤ ${s.dca.toFixed(1)} ≤ ${s.at2.toFixed(1)} μm`][stage],stage<2?amber:green);
+    }
+  }else if(id==='covariance'){
+    const end=project({x:s.L/1000,y:0});
+    seg(origin,project({x:s.L*phase(0)/1000,y:0}),muted,1.6,[4,3]);
+    if(stage)vector(origin,end,cyan,phase(1));
+    if(stage===2)mark(end,amber,4*t,false);
+    labels(`픽셀 · 직선 전파 예시 · L ${s.L} mm`,[
+      `ρ ${s.rho.toFixed(2)} · σ(φ) ${s.sp.toFixed(2)} mrad`,
+      `σ(y) ${s.sigma.toFixed(1)} μm`,
+      `σ ${s.sigma.toFixed(1)} · ρ=0일 때 ${s.independent.toFixed(1)} μm`][stage]);
+  }else if(id==='quality'){
+    const n=s.residuals.length;
+    // Use the same layer clock as the residual panel, even across wide gaps.
+    const input={q:1,pt:2,phi:.72};
+    const tr=ray(input,white,0);
+    const layer=phase(0)*(n-1),j=Math.floor(layer);
+    const distance=mix(tr.hits[j].s,tr.hits[Math.min(j+1,n-1)].s,layer-j);
+    ray(input,white,distance/tr.path.at(-1).s,{hits:false});
+    s.residuals.forEach((z,i)=>{
+      if(i>layer)return;
+      const hit=tr.hits[i];
+      const missing=z===null,outlier=i<phase(1)*n&&Math.abs(z)>3;
+      const color=missing||outlier?amber:i<4?ion:green;
+      ring(origin,hit.r*scale,color,1.5,missing?[3,3]:[]);
+      if(missing)cross(project(hit),amber,3);
+      else mark(project(hit),color,1.7);
+    });
+    labels('층별 측정 예시 · 점선은 누락',[`유효 ${s.n}층 · 누락 ${s.missing.length}층`,
+      `χ²/ndof ${s.chi.toFixed(1)} · 주황 실선 |r| > 3σ`,
+      `${s.workingPoints[s.level]??'모두 탈락'} · |dₓᵧ| ${s.d} μm`][stage]);
+  }else if(id==='efficiency'){
+    // Angles are illustrative. Membership and duplicate flags come from the sample.
+    const track=i=>({pt:2,q:i%2?-1:1,phi:tau*i/s.truth});
+    for(let i=0;i<s.truth;i++){
+      const ref=ray(track(i),muted,1,{dash:[3,4],hits:false,width:1.4});
+      const seen=s.seen.has(i)&&i<phase(1)*s.truth;
+      mark(project(ref.path.at(-1)),seen?green:muted,3.5,seen);
+    }
+    for(const row of s.rows){
+      if(!row.selected)continue;
+      const fake=row.truth<0,tagged=row.i<phase(2)*s.rows.length;
+      const input=track(fake?row.i+.5:row.truth);
+      if(row.duplicate)input.phi+=.07;
+      const color=tagged&&fake?amber:tagged&&row.duplicate?ion:cyan;
+      const progress=clamp(phase(0)*s.rows.length-row.i,0,1);
+      const tr=ray(input,color,progress,{hits:false,dash:row.duplicate?[4,3]:[]});
+      if(tagged&&fake)cross(project(tr.path.at(-1)),amber,4);
+    }
+    labels(`매칭 예시 · 참입자 ${s.truth}개 중 연결 ${s.matched}개`,
+      `선택 ${s.count}개 · 가짜 ${s.fake}개 · 중복 ${s.dup}개`);
+  }else if(id==='secondary'){
+    for(const q of [1,-1]){
+      const phi=s.alpha+q*25*Math.PI/180;
+      const vertex=start([s.length,0,-q*s.dz/2],phi,.001);
+      ray({pt:2,q,phi,origin:vertex},q>0?cyan:ion,phase(0));
+    }
+    const sv=project({x:s.length/1000,y:0});
+    if(stage===2)vector(sv,[sv[0]+72*s.cos,sv[1]-72*Math.sin(s.alpha)],green,t);
+    mark(sv,amber,3);
+    labels('이차 꼭짓점 예시 · π⁺π⁻',[`횡거리 ${s.length} mm`,
+      `|Δz| ${s.dz.toFixed(2)} mm · ${s.zPull.toFixed(1)}σ`,
+      `Lₓᵧ ${s.projection.toFixed(2)} mm · cos α ${s.cos.toFixed(3)}`][stage]);
+  }else if(id==='mass'){
+    for(const q of [1,-1]){
+      const track={pt:q>0?s.pt1:s.pt2,q,phi:q*s.a},color=q>0?cyan:ion;
+      // A soft track may turn back before the tracker edge. Show only its outward arc.
+      const {path,k}=ray(track,color,0);
+      const outward=Math.min(1,Math.PI/(Math.abs(k)*path.at(-1).s));
+      ray(track,color,phase(0)*outward,{hits:outward===1});
+    }
+    labels(`${s.pairs[s.hypothesis]} 예시 · Δφ ${Math.round(s.a*360/Math.PI)}°`,[
+      `|Σp| ${s.p.toFixed(3)}`,`ΣE ${(s.e1+s.e2).toFixed(3)}`,`M ${s.m.toFixed(4)}`][stage]+' GeV');
+  }else if(id==='prompt'){
+    // Example transverse decays: split 8 GeV along x with opposite y components.
+    const py=s.kind?.859:1.545;
+    for(const q of [1,-1]){
+      const phi=q*Math.atan2(py,4),color=q>0?cyan:ion;
+      const track={pt:Math.hypot(4,py),q,phi,origin:start(s.sv,phi)};
+      if(phase(2)<1)ray(track,color,phase(0),{hits:false,dash:[3,4],alpha:.5});
+      if(stage>=2)ray(track,color,phase(2));
+    }
+    mark(project(start(stage?s.sv:s.origin)),stage?amber:ion,3);
+    labels(`${s.source?'nonprompt':'prompt'} · ${s.kind?'D⁰ → Kπ':'J/ψ → μ⁺μ⁻'} 예시`,[
+      s.source?`b 하드론 횡비행 ${s.flight} μm`:'PV에서 생성',`붕괴점 x ${s.sv[0].toFixed(1)} μm`,
+      `${s.unit} ${s.value.toFixed(1)} μm`,`${s.unit} ${s.value.toFixed(1)} μm · σ ${s.sigma} μm`][stage]);
+  }else if(id==='kinfit'){
+    const a=phase(1),b=phase(2),p=mix(mix(s.p0,s.pf,a),s.p,b),z=mix(s.zFree,s.zFit,b);
+    // ±30° in space, with the deflection shared equally between y and z.
+    const slope=Math.tan(Math.PI/6)/Math.SQRT2,angle=Math.atan(slope);
+    const eta=Math.asinh(slope*Math.cos(angle)),pt=p/Math.cosh(eta);
+    for(const q of [1,-1]){
+      const phi=q*angle,point=start([0,q*10*(1-a),mix(q>0?s.z1:s.z2,z,a)],phi);
+      ray({pt,q,phi,eta:q*eta,origin:point},q>0?cyan:amber,phase(0),{hits:false});
+    }
+    if(stage)mark(origin,green,3);
+    labels('두 뮤온 궤적 예시 · '+['측정','공통점',s.constraint?'질량 고정':'추가 제약 없음','적합 결과'][stage],
+      [`Δz ${s.gap} μm`,`공통 z ${z.toFixed(1)} μm`,`M ${s.mFit.toFixed(4)} GeV`,
+        `각 뮤온 |p| ${p.toFixed(3)} GeV`][stage]);
+  }
+}

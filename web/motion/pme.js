@@ -314,3 +314,157 @@ function drawPme(canvas,id,s,stage,t,plane='calc'){
     'electron-brem':brems,'electron-gsf':gsf,'electron-id':electronId};
   draw[id]();
 }
+
+// Examples of the same candidates in x–y. Keep the fitted paths at detector
+// scale; the calculation panels resolve angular differences and fit weights.
+function drawPmeEvent(c,w,id,s,stage,t){
+  const {cyan:C,amber:A,ion:I,measurement:G,white:W,muted:M}=ink;
+  const {text,phase,vector,ring,cross,sweep}=motionKit(c,stage,t);
+  const tracker=id==='electron-gsf'||id==='electron-id'&&stage===3;
+  const muon=id.startsWith('muon-')&&!(id==='muon-isolation'&&(stage===1||stage===2));
+  const {origin,scale,project,ray,mark}=cmsEventView(c,w,{
+    radius:tracker?1.2:muon?7.6:3.2,
+    selected:tracker?['pixel','strip']:muon?['strip','dt']:['ecal','hcal']
+  });
+  const phi=.52,part=(u,a,b)=>clamp((u-a)/(b-a),0,1);
+  const pass=ok=>ok?'통과':'실패';
+  function labels(title,detail,color=W){
+    text(title,w/2,13,W,'center',true);
+    text(detail,w/2,270,color,'center',true);
+  }
+  function shower(hit,energy,u){
+    if(!hit||!energy||!u)return;
+    c.save();c.translate(...origin);c.scale(scale,-scale);
+    cmsSection.shower(c,hit,p=>[p.x,p.y],false,1/scale,energy,null,u,0);
+    c.restore();
+    ring(project(hit),3+.8*Math.sqrt(energy*u),W,1.2);
+  }
+  if(id==='pf-candidate'){
+    ray({pt:s.p,q:1,phi:0},C,phase(0));
+    const u=phase(1),angle=Math.atan2(s.ny,s.nx);
+    const neutral=ray({pt:s.energy,q:0,phi:angle,stop:'hcal'},A,part(u,0,.7),{dash:[4,3]});
+    shower(neutral.hcal,s.energy,part(u,.7,1));
+    // The sum is a direction, not a third track. Opposite momenta can cancel.
+    const directed=s.pt>1e-9;
+    if(directed&&phase(2)){
+      const k=82/s.pt;
+      vector(origin,[origin[0]+k*s.px,origin[1]-k*s.py],G,t,2.4,7,[6,3]);
+    }
+    labels('하전 트랙과 중성 샤워 예시',[
+      `h⁺  p ${s.p} → E ${s.charged.toFixed(3)} GeV`,
+      `h⁰  ${s.energy} GeV · φ ${s.angle}°`,
+      directed?`화살표: 합성 pT 방향 · ${s.pt.toFixed(2)} GeV`:'합성 pT 0 GeV · 방향 없음'
+    ][stage],[C,A,G][stage]);
+  }else if(id==='muon-momentum'){
+    const [inner,outer,global]=s.fits;
+    const fit=(m,stop='muon')=>({pt:m.p,q:-1,phi,stop});
+    // Only one set of hits: the three fits are not three measured muons.
+    ray(fit(global),I,phase(0));
+    if(stage>=1){
+      ray(fit(inner,'tracker'),C,phase(1),{hits:false,width:2.6});
+      const standalone=ray(fit(outer),A,0);
+      sweep(standalone.chambers,project,A,phase(1),2.6);
+    }
+    if(stage===2){
+      const combined=s.best.name==='global';
+      const chosen=ray(fit(s.best,combined?'muon':'tracker'),G,t,{hits:false,width:3});
+      if(t===1)ring(project((combined?chosen.chambers:chosen.hits).at(-1)),6,G,1.6);
+    }
+    labels('μ⁻ 한 개 · 세 적합 예시',[
+      `결합 ${global.p} GeV · 히트 공유`,
+      `안쪽 ${inner.p} · 바깥 ${outer.p} GeV`,
+      `선택 ${s.best.name} · ${s.best.p} GeV`
+    ][stage],[I,W,G][stage]);
+  }else if(id==='muon-isolation'){
+    const track={pt:40,q:-1,phi,stop:'muon'};
+    ray(track,W,phase(0),{width:2.6});
+    for(const n of s.neighbours){
+      if(!n.p||stage===0)continue;
+      // Membership comes from Δη–Δφ in the model, not distance on the canvas.
+      const input={pt:n.p,eta:n.x,phi:phi+n.y},u=phase(1);
+      if(n.type==='γ'||n.type==='h⁰'){
+        const stop=n.type==='γ'?'ecal':'hcal';
+        const neutral=ray({...input,q:0,stop},A,part(u,0,.7),{dash:[3,3]});
+        shower(neutral[stop],n.p*Math.cosh(n.x),part(u,.7,1));
+      }else{
+        const pu=n.type==='PU',color=!n.inside?M:pu?I:C;
+        // End soft tracks on their first outward arc, before they curl back.
+        const reach=2*n.p/(.3*cmsGeometry.field),radius=Math.min(1.13,.9*reach);
+        const neighbour=ray({...input,q:n.y>0?-1:1,radius},color,u,{hits:false,width:1.7});
+        if(u===1){
+          const p=project(neighbour.hits.at(-1));
+          mark(p,color,1.5+.45*Math.sqrt(n.p),!pu);
+          if(pu&&stage===2)ring(p,4+4*t,I,1.4);
+        }
+      }
+    }
+    if(stage===3)ray(track,s.id?G:A,t,{hits:false,width:2.4});
+    labels(['뮤온 트랙 예시','격리 이웃 예시 · 회색은 제외','겹침 보정 예시 · 보라색 PU','뮤온과 주변 입자 예시'][stage],[
+      `μ⁻ 40 GeV · ID ${pass(s.id)}`,
+      `ΔR < 0.4 · PV 하전 ${s.charged.toFixed(1)} GeV`,
+      `보정 뒤 중성 ${Math.max(0,s.neutral-s.sub*t).toFixed(1)} GeV`,
+      `ID ${pass(s.id)} · 격리 ${pass(s.isolated)} (${s.iso.toFixed(3)})`
+    ][stage]);
+  }else if(id==='muon-probe'){
+    // A single pair in its rest frame. This probe passes the default ID but
+    // fails isolation. Only the tag is drawn with measured chamber hits.
+    const probe=s.rows[6],pt=Math.sqrt((probe.mass/2)**2-.10566**2);
+    const input={pt,q:1,phi:phi+Math.PI};
+    ray({pt,q:-1,phi,stop:'muon'},C,phase(0));
+    const color=!probe.eligible?M:probe.ok?G:A;
+    ray({...input,stop:'muon'},stage<2?A:color,phase(1),{dash:[4,4],hits:false});
+    const tr=ray(input,A,phase(0));
+    if(phase(2))ring(project(tr.hits.at(-1)),4+5*phase(2),color,2);
+    labels('태그 μ⁻ · 양전하 프로브 예시',[
+      `mμμ ${probe.mass} GeV · |pull| ${probe.pull}`,
+      `점선은 외삽 · 분모 ${probe.eligible?'포함':'제외'}`,
+      probe.eligible?`|pull| ${probe.pull} · 격리 ${probe.iso.toFixed(2)} · ${pass(probe.ok)}`:'분모 밖 · 판정 제외',
+      `신호 전체 ${s.yes}/${s.all} · 효율 ${(100*s.eff).toFixed(1)}%`
+    ][stage],stage===2?color:W);
+  }else if(id==='electron-gsf'){
+    const u=phase(0),seed=ray({pt:40,q:-1,phi,radius:.255},W,part(u,0,.28));
+    const start=seed.path.at(-1),out={q:-1,phi:start.dir,origin:start};
+    // Both losses begin at the same material layer. Do not fan out the nearly
+    // coincident hypotheses or assign a separate set of hits to each one.
+    const large=mix(s.modes[1].weight,s.large,phase(2));
+    for(const [i,m] of s.modes.entries()){
+      const weight=i?large:1-large;
+      ray({...out,pt:m.p},i?A:C,part(u,.28,1),{
+        hits:false,dash:i?[6,5]:[],width:2+4*weight,alpha:.25+.75*weight
+      });
+    }
+    ray({...out,pt:s.outer},W,phase(1),{width:.9});
+    if(u>=.28)ring(project(start),5,I,1.6);
+    labels('전자 한 개 · 두 손실 가설 예시',stage===1?`바깥 측정 ${s.outer} ± ${s.sigma} GeV`:
+      `${s.modes[0].p} GeV ${(100*(1-large)).toFixed(1)}% · ${s.modes[1].p} GeV ${(100*large).toFixed(1)}%`);
+  }else if(id==='electron-id'){
+    const pair=s.conversion===2,missing=s.conversion===1,u=phase(0);
+    const start=pair?ray({pt:41.5,q:0,phi,radius:.16},M,part(u,0,.1),{dash:[3,2]}).path.at(-1):undefined;
+    const flight=part(u,pair?.1:0,.7);
+    const electron=ray({pt:40,q:-1,phi,origin:start,stop:tracker?'tracker':'ecal'},C,flight,{hits:!missing});
+    if(missing){
+      for(const hit of electron.hits.slice(1)){
+        if(hit.s>flight*electron.path.at(-1).s)break;
+        mark(project(hit),C,clamp(scale*.021,1.1,2.1));
+      }
+    }
+    if(tracker){
+      if(pair)ray({pt:1.5,q:1,phi,origin:start},A,t);
+      if(missing)cross(project(electron.hits[0]),A,3);
+      ring(pair?project(start):origin,4+12*t,s.veto?G:A,1.7);
+    }else{
+      // Locate the shower on the measured SC axis, not the track prediction.
+      const axis=ray({pt:s.energy,q:0,phi:electron.ecal.phi+s.dphi/1000,stop:'hcal'},W,0);
+      shower(axis.ecal,s.energy,part(u,.7,1));
+      shower(axis.hcal,s.had,phase(1));
+      if(flight===1)ring(project(electron.ecal),3.5,C,1.6);
+      if(stage===2&&s.near)ray({pt:s.near,q:-1,phi:phi+.24},I,t,{hits:false});
+    }
+    labels(['전자 트랙과 SC 예시','ECAL과 뒤쪽 HCAL 예시',s.near?'주변 합 예시 · 트랙 한 개':'주변 합 예시','안쪽 히트와 전환 단서 예시'][stage],[
+      `Δφ ${s.dphi} mrad · 위치 ${pass(s.match)}`,
+      `SC ${s.energy} · HCAL ${s.had} GeV`,
+      `보정 합 ${s.near} GeV · 격리 ${pass(s.isolated)}`,
+      `${['단서 없음','안쪽 히트 누락','전환 쌍 일치'][s.conversion]} · 전체 ${pass(s.accepted)}`
+    ][stage]);
+  }
+}

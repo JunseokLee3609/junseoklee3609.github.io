@@ -97,8 +97,12 @@ function scopeReadout(c,w,s,tip,hits,chambers){
 
 function drawScope(canvas,id,s,stage,t,plane='calc'){
   if(id!=='detector'){
-    const {w,c}=labPlate(canvas);
-    if(c)drawTrigger(c,w,id,s,stage,t);
+    const w=canvas.getBoundingClientRect().width;
+    if(!w)return;
+    const layout=triggerLayout(w,id);
+    if(canvas.style.height!==layout.height+'px')canvas.style.height=layout.height+'px';
+    const c=drawing(canvas,w,layout.height)?.context;
+    if(c)drawTrigger(c,w,id,s,stage,t,layout);
     return;
   }
   const w=canvas.getBoundingClientRect().width;

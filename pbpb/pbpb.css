@@ -477,6 +477,16 @@ main button[aria-pressed=true], main button[aria-expanded=true] { color:var(--ac
 
 /* Detector readout through analysis: the second plate is tied to the event,
    not to an accelerator camera. */
+#cmsProjections:not([hidden]) {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr));
+  align-items:start;
+  justify-items:center;
+  gap:16px;
+  padding-block:18px;
+  border-top:1px solid var(--border-strong);
+}
+#cmsProjections canvas { display:block; width:100%; max-width:600px; min-width:0 }
 #sidePanel.with-evidence { grid-template-rows:minmax(0,1fr) auto; }
 #evidenceView {
   display:grid; grid-template-rows:auto auto minmax(160px,1fr) auto auto;

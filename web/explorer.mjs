@@ -51,7 +51,7 @@ const beamNotes = runInNewContext(['lead-data','lead-after'].map(file=>
   readFileSync('pbpb/'+file+'.js','utf8')).join('\n')+';[...ions,leadDump]',{preferences:{language:'ko'}});
 
 // The simulator ships its own copy at build time; the source order is shared.
-export const sharedMotion=['motion/core','cms-geometry','motion/cms-section'];
+export const sharedMotion=['motion/core','cms-geometry','motion/cms-section','cms-display'];
 export function labBundle() {
   // Keep the standalone PbPb page intact. Share its animated map, not its 19-step UI.
   const driver=readFileSync('pbpb/lead.js','utf8');
@@ -71,10 +71,10 @@ export function labBundle() {
   const sets=labSets.map(({prefix,model,draw})=>`
     ${modelSource(prefix)}
     ${web('motion/'+prefix)}
-    inlineSets.set('${prefix}',{labs:${model},draw:${draw}});`);
+    inlineSets.set('${prefix}',{labs:${model},draw:${draw}${prefix==='scope'?'':',event:'+draw+'Event'}});`);
   const scripts=[
     readFileSync('pbpb/shared.js','utf8'),...sharedMotion.map(web),...sources,map,
-    web('cms-display'),web('motion/trigger'),'const inlineSets=new Map()',...sets,web('labs')
+    web('motion/cms-event'),web('motion/trigger'),'const inlineSets=new Map()',...sets,web('labs')
   ];
   return '(()=>{\n"use strict";\nconst preferences={language:"ko"},tr=s=>s;\n'+
     scripts.join('\n;\n')+'\n})();';
@@ -92,18 +92,25 @@ function lab(ids, title, anchors=true) {
   const keys = ids.split(' ');
   const inline=labSets.some(set=>ids.startsWith(set.prefix+'-'));
   const detector=/^(response|tracks|vertex|reco|analysis)-cms(?:-|$)/.test(ids);
-  const triptych=detector||projected.has(ids);
-  const panels=triptych && [['xy','횡단면'],['rz','종단면'],['calc','계산도']].map(([key,name])=>
+  const projections=detector||projected.has(ids);
+  // Micrometre-scale vertex projections show a local fit, not the tracker itself.
+  const local=['track-dca','track-prompt','track-kinfit'].includes(ids);
+  const event=/^(track|pme|gjm)-/.test(ids)&&(!projections||local);
+  const views=[];
+  if(event)views.push(['event','CMS 횡단면']);
+  if(projections)views.push(['xy',local?'횡단면 확대':'횡단면'],['rz',local?'종단면 확대':'종단면']);
+  if(views.length)views.push(['calc','계산도']);
+  const panels=views.map(([key,name])=>
     `<div class="lab-panel" data-panel="${key}"><span>${name}</span>
       <canvas data-plane="${key}"${detector&&key!=='calc'?' class="cms-section"':''} width="440" height="288" role="img" aria-label="${name} · ${esc(title)}"></canvas>
     </div>`).join('');
-  return `<figure class="experiment" data-scenes="${ids}" aria-label="${esc(title)}"${inline?' data-interactive':''}${triptych?' data-triptych':''}>
+  return `<figure class="experiment" data-scenes="${ids}" aria-label="${esc(title)}"${inline?' data-interactive':''}${panels?' data-views="'+views.length+'"':''}>
     ${anchors && keys.map(k=>`<div class="lab-anchor" id="${k}"></div>`).join('') || ''}
     <div class="lab-bar"><strong>${esc(title)}</strong><button type="button" data-play>재생</button></div>
     <input type="range" data-timeline min="0" max="1000" value="0" aria-label="재생 위치" hidden>
     ${ids==='scope-detector'?'<div class="scope-camera" role="group" aria-label="검출기 보기"><button type="button" data-camera="overview" aria-pressed="true">전체</button><button type="button" data-camera="follow" aria-pressed="false">입자 따라가기</button></div>':''}
     <div class="lab-mode"></div>
-    ${triptych?'<div class="lab-steps"></div>':''}
+    ${panels?'<div class="lab-steps"></div>':''}
     ${detector?`<div class="cms-toolbar">
     <label class="range cms-angle" hidden>입사 방향 η<input type="range" min="-2" max="2" step="0.5" value="0.5" aria-label="입사 방향 η"><output>0.5</output></label>
     <div class="cms-lens" role="group" aria-label="확대창 배율">
@@ -111,11 +118,11 @@ function lab(ids, title, anchors=true) {
       <button type="button" aria-label="확대창 확대" data-factor="0.5">+</button>
       <button type="button" aria-label="단계별 자동 확대" aria-pressed="true" data-factor="0">자동</button>
     </div></div>`:''}
-    ${triptych?`<div class="lab-views">${panels}</div>`:
+    ${panels?`<div class="lab-views">${panels}</div>`:
       `<canvas${anchors?'':' id="ionView"'} width="440" height="288" role="img" aria-label="${esc(title)}"></canvas>`}
     ${detector?`<div class="cms-key"><span>트래커</span><span>ECAL</span><span>HCAL</span><span>코일</span><span>철 요크</span><span>뮤온</span></div>`:''}
     <div class="lab-controls"></div>
-    ${triptych?'':'<div class="lab-steps"></div>'}
+    ${panels?'':'<div class="lab-steps"></div>'}
     <figcaption aria-live="polite"><strong></strong><span></span></figcaption>
     ${detector?detectorNotes:''}
     <noscript>실습을 조작하려면 자바스크립트를 켜 주세요.</noscript>

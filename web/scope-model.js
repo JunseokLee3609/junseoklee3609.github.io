@@ -53,6 +53,20 @@ const scopeLabs = (()=>{
     [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,19,20,21,23,25,28,31,34,39,46,55,68,91,136],
     [0,1,2,3,4,6,8,10,12,16,20,25,31,46,68,136]
   ];
+  // CMSSW_14_0_14, L1Trigger/L1TMuonEndCap/interface/TrackTools.h:
+  // calc_theta_deg_from_int. The LUT and HLT use a representative direction.
+  function endcap(bits,pt,thetaCode=45){
+    const degrees=8.5+thetaCode*(45-8.5)/128;
+    const eta=-Math.log(Math.tan(degrees*Math.PI/360));
+    // The LUT input gives only |Δφ|, not a fitted momentum. Project a straight
+    // reference ray there; never infer a curvature from an unsigned difference.
+    const {path,hits,chambers}=cmsGeometry.trace({q:-1,pt,eta,phi:0,stop:'muon'});
+    const stations=cmsGeometry.me.map(([z,lo,hi],i)=>({
+      z,lo,hi,used:bits==null?null:bits[i]==='1',
+      hit:chambers.find(h=>h.meIndex===i)
+    }));
+    return {degrees,path,hits,stations};
+  }
   const lut={
     name:'EMTF · 30비트 주소 만들기',labels:['스테이션 차이','비선형 구간','주소 조립','표 조회'],
     controls:[slider('ab','|Δφ₁₂|',0,511,70),slider('bc','|Δφ₂₃|',0,255,21),slider('cd','|Δφ₃₄|',0,255,9)],
@@ -62,7 +76,7 @@ const scopeLabs = (()=>{
       // Other encoded fields fixed for the exercise; not an event or a conditions payload.
       const address=(1<<29)|(42<<21)|(1<<20)|(2<<18)|(1<<17)|(1<<16)|(bins[2]<<12)|(bins[1]<<7)|bins[0];
       const hex='0x'+address.toString(16).padStart(8,'0').toUpperCase();
-      return {raw,bins,ranges,address,hex,captions:[
+      return {raw,bins,ranges,address,hex,view:endcap('1111',Infinity),captions:[
         ['네 스테이션 · mode 15','슬라이더 한 칸은 1/60°다. 세 쌍에 서로 다른 비트 수를 배정한다.'],
         ['압축 코드 '+bins.join(' / '),'구간의 양 끝을 포함한다. 같은 구간 안에서는 각도가 바뀌어도 주소는 같다.'],
         [hex+' · 30비트','하위 16비트를 세 코드로 채운다. 나머지 14비트는 이 실습에서 고정했다.'],
@@ -83,7 +97,7 @@ const scopeLabs = (()=>{
       const qual=boosted?12:theta>88?base>>2:base;
       const mask=[0xf000,0xff00][maskIndex],bit=(mask>>qual)&1,pt=(hw-1)*.5;
       const ok=!!bit&&pt>=22;
-      return {mode,bits,theta,base,qual,mask,bit,pt,ok,captions:[
+      return {mode,bits,theta,base,qual,mask,bit,pt,ok,view:endcap(bits,pt,theta),captions:[
         ['mode '+mode+' = '+bits,'왼쪽부터 스테이션 1, 2, 3, 4의 사용 여부다. 같은 개수의 스테이션도 조합에 따라 다르다.'],
         ['기본값 '+base+' → quality '+qual,boosted?'mode 7이고 θ 코드가 50 이하여서 12로 올렸다.':theta>88?'θ 코드가 88을 넘어 기본값을 4로 나눈 몫을 쓴다.':'version 2 대응표의 기본값을 쓴다. θ는 각도의 정수 코드다.'],
         ['마스크의 '+qual+'번 비트 = '+bit,'맨 오른쪽이 0번이다. 이 실습은 μGT로 전달된 quality가 그대로라고 가정한다.'],
@@ -124,7 +138,11 @@ const scopeLabs = (()=>{
       if(!matched)reason=fallback?'L1 직접 매칭에 필요한 스테이션이 두 곳 미만이다.':linkNote;
       else if(pt<24)reason='후보 pₜ가 24 GeV보다 작아 탈락한다.';
       const stopped=seed?'L1 seed에서 중단':'L3에서 중단';
-      return {pt,sum,iso,status,ok,stopped,stations,fallback,captions:[
+      // Only the L1 fallback tests a count. The first N layers illustrate one
+      // possible match; neither their identities nor this count gate an L2 link.
+      const example=!seed&&fallback?'1'.repeat(stations).padEnd(4,'0'):null;
+      const view=endcap(example,pt);
+      return {pt,sum,iso,status,ok,stopped,stations,fallback,view,captions:[
         ['L1_SingleMu22 · '+status[0],seed?'이 경로의 다음 필터는 실행하지 않는다. 다른 경로와의 공유 모듈은 별개다.':'이 경로의 prescale과 L1 객체 매칭은 통과한 예다.'],
         ['L2 연결 · '+status[1],seed?'seed에서 이미 멈췄다.':linkNote],
         ['L3 후보 · '+status[2],seed?'실행하지 않은 모듈을 탈락으로 세면 안 된다.':reason],

@@ -1,4 +1,131 @@
-function drawTrigger(c,w,id,s,stage,t){
+// A quarter section keeps the interaction point and all four endcap stations
+// in one projection. Use the same metre scale on both axes, even on a phone.
+function triggerLayout(w,id){
+  const scale=(w-38)/11.05;
+  // Include the full 7.84 m muon envelope and the moving particle at its edge.
+  const origin=[12,Math.round(45+7.9*scale)];
+  const readout=origin[1]+36;
+  const offset=readout-(id==='quality'?80:0);
+  return {origin,scale,offset,height:offset+280};
+}
+
+function triggerSection(c,w,id,s,stage,t,{origin,scale}){
+  const {path,seg,vector,text,dot,ring,phase}=motionKit(c,stage,t);
+  const {cyan,amber,muted,white,rail,line,surface,ion,measurement}=ink;
+  const {stations,hits,path:track}=s.view;
+  const quality=id==='quality',lut=id==='lut';
+  const matching=id==='hlt'&&stations[0].used!==null;
+  const project=p=>[origin[0]+p.z*scale,origin[1]-p.r*scale];
+  const center=(str,x,y,col,bold=false,size=12)=>text(str,x,y,col,'center',bold,size);
+  const progress=phase(0);
+  // Let the muon spend half of its flight in the station stack, not the barrel.
+  const flight=progress<.5?progress*1.18:.59+(progress-.5)*.82;
+  const distance=track.at(-1).s*flight;
+  const head=pointOnTrack(track,distance);
+  const reached=station=>station.hit&&station.hit.s<=distance;
+  const stationColors=stations.map(station=>{
+    if(station.used===null)return null;
+    return station.used&&reached(station)?cyan:null;
+  });
+  const clip=[origin[0],39,11.08*scale,origin[1]-39];
+  seg(origin,[w-12,origin[1]],line,1);
+  cmsSection.paint(c,'rz',{origin,scale,clip,stationColors});
+  text('CMS · r–z',10,12,white,'left',true,13);
+  let title='L2 → L3';
+  if(quality)title='mode '+s.mode+' · '+s.bits;
+  else if(lut)title='mode 15 · 1111';
+  else if(s.status[1]==='미실행')title='L1 seed';
+  else if(matching)title='L1 매칭 예 · '+s.stations+'곳';
+  else if(s.status[1]==='참조 누락')title='L2 참조 누락';
+  text(title,10,31,cyan,'left',true,w<300?11:12);
+
+  // Fan the labels out on narrow screens; leaders still end on the actual CSC.
+  const labels=stations.map(station=>origin[0]+station.z*scale);
+  for(let i=labels.length-2;i>=0;i--){
+    labels[i]=Math.min(labels[i],labels[i+1]-31);
+  }
+  for(const [i,station] of stations.entries()){
+    const [x,top]=project({z:station.z,r:station.hi});
+    const labelX=labels[i];
+    const active=stationColors[i],color=active||muted;
+    center('ME'+(i+1),labelX,12,color,!!active,w<310?11:12);
+    if(quality)center(s.bits[i],labelX,29,color,true,13);
+    const from=quality?37:22;
+    const leader=[[labelX,from],[x,top-5],[x,top-1]];
+    path(leader,surface,3.5);
+    path(leader,active||line,active?1.6:1,station.used===false?[2,3]:[]);
+  }
+
+  c.save();c.beginPath();c.rect(4,39,w-8,origin[1]-32);c.clip();
+  const guide=track.map(project);
+  path(guide,surface,3.3);
+  path(guide,muted,1.25,[3,4]);
+  const trail=track.filter(p=>p.s<distance).map(project);
+  const tip=project(head);
+  trail.push(tip);
+  path(trail,surface,5);path(trail,amber,2.6);
+  // Adjacent pairs refer to azimuth differences, not angles in this r–z view.
+  if(lut)for(const [i,color] of [cyan,ion,measurement].entries()){
+    const a=stations[i],b=stations[i+1];
+    if(reached(a))seg(project(a.hit),reached(b)?project(b.hit):tip,color,3);
+  }
+  if(id==='hlt'&&s.status[1]!=='미실행'&&phase(2)>0){
+    for(const hit of hits){
+      if(hit.s>phase(2)*hits.at(-1).s)break;
+      dot(project(hit),surface,2.75);dot(project(hit),measurement,1.75);
+    }
+  }
+  if(progress>0&&progress<1)particle(c,...tip,4.8,amber);
+  else if(progress===1)vector(project(track.at(-15)),tip,amber,1,2.5,6);
+  for(const [i,station] of stations.entries()){
+    if(!reached(station)||station.used===null)continue;
+    const point=project(station.hit),r=w<330?4.1:5.3;
+    if(station.used&&progress<1){
+      const duration=Math.min(track.at(-1).s*.09,track.at(-1).s-station.hit.s);
+      const pulse=(distance-station.hit.s)/duration;
+      if(pulse<1)ring(point,r+6*pulse,cyan,1.6*(1-pulse));
+    }
+    dot(point,surface,r+2.2);
+    if(station.used)dot(point,stationColors[i],r);
+    else ring(point,r-.6,muted,1.8);
+  }
+  c.restore();
+  dot(origin,surface,5);dot(origin,white,3.1);
+  const y=origin[1]+16;
+  text('IP',10,y,white,'left',true);
+  text('+z',w-10,y,muted,'right');
+  const muon=project(track.at(-1));
+  text('μ',w-9,clamp(muon[1]-3,47,y-23),amber,'right',true,15);
+  if(quality||matching){
+    const noHit=stations.filter(st=>!st.hit).map(st=>stations.indexOf(st)+1);
+    if(noHit.length){
+      center('단면 교차 없음 · ME '+noHit.join(', '),w/2,y,muted,false,w<300?10:12);
+    }else{
+      const left=w/2-48;
+      dot([left,y],cyan,4.4);text(matching?'매칭':'사용',left+10,y,white);
+      ring([left+58,y],4,muted,1.6);text(matching?'미매칭':'미사용',left+68,y,muted);
+    }
+  }else if(lut){
+    for(const [i,color] of [cyan,ion,measurement].entries()){
+      const x=w/2+(i-1)*Math.min(125,(w-54)/3);
+      const angle=(s.raw[i]/60).toFixed(2);
+      center(['1–2','2–3','3–4'][i]+'  '+angle+'°',x,y,color,true,w<300?10:w<360?11:12);
+    }
+  }else{
+    center('μ · 엔드캡 궤적 예',w/2,y,muted);
+  }
+  seg([10,y+9],[w-10,y+9],rail);
+}
+
+function drawTrigger(c,w,id,s,stage,t,layout){
+  triggerSection(c,w,id,s,stage,t,layout);
+  c.save();
+  c.translate(0,layout.offset);
+  drawTriggerReadout(c,w,id,s,stage,t);
+  c.restore();
+}
+
+function drawTriggerReadout(c,w,id,s,stage,t){
   const {text,seg,path,dot,ring,vector,cross,bar,at,phase,sweep}=motionKit(c,stage,t);
   const {cyan,amber,ion,measurement:green,white,muted,surface,line,rail}=ink;
   const left=10,right=w-10,span=right-left,mid=w/2;
@@ -31,20 +158,14 @@ function drawTrigger(c,w,id,s,stage,t){
     const fields=[['12',23,7,cyan],['23',18,5,ion],['34',14,4,green]];
     const start=left+47,step=(right-8-start)/3;
     text('각도차',left,15);text('원시값',left,48);text('구간',left,94);text('코드',left,117);
-    for(let i=0;i<4;i++){
-      const p=[start+i*step,15];
-      ring(p,7,line);center(i+1,...p,white,true,10);
-    }
     text('29',left,153);end('0',153);
     for(const [i,[name,first,n,col]] of [...fields,['고정 14',0,14,muted]].entries()){
       const x=start+(i+.5)*step,base=left+first*pitch;
-      const read=part(phase(0),i*.22,i*.22+.56),encode=part(phase(1),i*.15,i*.15+.7);
+      const read=part(phase(0),.54+i*.14,.70+i*.14),encode=part(phase(1),i*.15,i*.15+.7);
       if(i<3){
         center(['Δφ₁₂','Δφ₂₃','Δφ₃₄'][i],x,15,col,true);
-        for(const sign of [-1,1]){
-          const lead=[[x+sign*step/2,23],[x+sign*step*.39,34],[x,34]];
-          path(lead,rail,1.5);signal(lead,col,read);
-        }
+        const lead=[[x,25],[x,36]];
+        path(lead,rail,1.5);signal(lead,col,read);
         center(s.raw[i],x,48,read===1?col:white,true);
         // Each lane magnifies its own inclusive interval, with a slot per raw code.
         const [lo,hi]=s.ranges[i],count=hi-lo+1,width=step*.85,a=x-width/2;
@@ -92,20 +213,11 @@ function drawTrigger(c,w,id,s,stage,t){
     return;
   }
   if(id==='quality'){
-    text('ME 스테이션',left,12,white,'left',true);end('mode '+s.mode+' · '+s.bits,12,cyan,true);
-    const bus=left+.41*span;
-    for(let i=0;i<4;i++){
-      const x=left+(i+.5)*span/4,on=s.bits[i]==='1',col=on?cyan:muted;
-      const p=[x,52],to=[bus+(i-1.5)*9,75],u=part(phase(0),i*.16,i*.16+.52);
-      const wire=[[x,62],[x,66],to];
-      path(wire,rail,1.5);signal(wire,col,u,1.6,on?[]:[2,3]);
-      center('ME'+(i+1),x,32);pin(p,on,col,10);center(s.bits[i],...p,on?surface:white,true);
-      pin(to,on,u===1?col:line);
-    }
-    text('θ 코드 '+s.theta,left,92,white);end('quality '+s.base+' → '+s.qual,92,white,true);
+    const angle=w>=320?' · '+s.view.degrees.toFixed(1)+'°':'';
+    text('θ 코드 '+s.theta+angle,left,92,white);end('quality '+s.base+' → '+s.qual,92,white,true);
     const pitch=span/16,x=q=>right-(q+.5)*pitch;
     const base=[x(s.base),112],selected=[x(s.qual),128];
-    const decode=[[bus,79],[bus,102],base,selected];
+    const decode=[[right-53,102],[right-53,108],base,selected];
     path(decode,rail,2);signal(decode,ion,phase(1));
     ring(base,3.5,phase(1)?ion:line);pin(selected,phase(1)===1,ion,4);
     const mask=phase(2),bitColor=result(s.bit),gate=right-44;
@@ -155,11 +267,8 @@ function drawTrigger(c,w,id,s,stage,t){
     end(l3,109,statusColor(2),true);
     const check=run?phase(2):0;
     if(fallback){
-      for(let i=0;i<4;i++){
-        const p=[left+6+i*16,133],on=i<s.stations;
-        pin(p,on,on&&check>i*.1?ion:line,5);
-      }
-      center('≥ 2곳',left+30,156,check>=.4?result(s.stations>=2):muted,true);
+      center(s.stations+' / 4',left+27,133,check?ion:muted,true);
+      center('≥ 2곳',left+27,156,check>=.4?result(s.stations>=2):muted,true);
     }
     compare(fallback?left+78:left,right,133,s.pt,18,36,24,'≥ 24',part(check,fallback ? .4 : 0,.85),s.pt>=24);
     text('트랙 격리',left,181,s.iso===null?muted:white,'left',true);end(iso,181,statusColor(3),true);

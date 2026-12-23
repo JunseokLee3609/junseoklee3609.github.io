@@ -305,3 +305,218 @@ function drawGjm(canvas,id,s,stage,t,plane='calc'){
     'met-balance':met,'met-correction':met,'met-significance':met};
   render[id]();
 }
+
+function drawGjmEvent(c,w,id,s,stage,t){
+  const {cyan,amber,white,muted,ion,surface,measurement:green}=ink;
+  const {cos,sin,atan2,PI,cosh,sqrt,hypot,max,min}=Math;
+  const {text,phase,seg,path,ring,ellipse,vector,at}=motionKit(c,stage,t);
+  const shape=id==='photon-shape',met=id.startsWith('met-');
+  const {origin,scale,project,ray,mark}=cmsEventView(c,w,{
+    radius:shape?1.8:met?7.6:3.2,
+    selected:shape?['ecal']:met?['dt','hcal']:id==='photon-id'&&stage===3?['pixel','strip']:['ecal','hcal']
+  });
+  const f=(x,n=1)=>x.toFixed(n);
+  const polar=(r,phi)=>[origin[0]+r*cos(phi),origin[1]-r*sin(phi)];
+  const examplePhi=.64;
+  function labels(title,tag,left,right,color=green,leftColor=white){
+    text(title+' 예시',5,13,white,'left',true);text(tag,w-5,13,cyan,'right');
+    text(left,5,270,leftColor);text(right,w-5,270,color,'right',true);
+  }
+  function face(region,phi){
+    const r=cmsGeometry.calo[region][0][1];
+    return {region,phi,x:r*cos(phi),y:r*sin(phi)};
+  }
+  const flight=u=>min(1,u/.7),light=u=>clamp((u-.7)/.3,0,1);
+  function shower(hit,energy,u,cells=null,neutral=0){
+    if(!hit||!energy||u<=0)return;
+    c.save();c.translate(...origin);c.scale(scale,-scale);
+    cmsSection.shower(c,hit,p=>[p.x,p.y],false,1/scale,energy,cells,u,neutral);
+    c.restore();
+  }
+  function highlight(hit,energy,color){
+    if(!hit||!energy)return;
+    const point=project(hit),r=3+.55*sqrt(energy);
+    ring(point,r,surface,3.6);ring(point,r,color,1.8);
+  }
+  function signal({pt,phi,eta=0,q,stop='hcal'},color,u){
+    const hit=ray({pt,phi,eta,q,stop},color,flight(u),{dash:q?[]:[3,3],hits:!!q})[stop];
+    const energy=pt*cosh(eta),amount=light(u);
+    shower(hit,energy,amount);highlight(hit,energy*amount,color);
+    return hit;
+  }
+  // An outer arc shows only the azimuthal span, never a cut in the full y–φ plane.
+  function span(phi,half,color){
+    const arc=Array.from({length:33},(_,i)=>polar(106,phi+half*(i/16-1)));
+    path(arc,surface,5);path(arc,color,2.4);
+    for(const a of [phi-half,phi+half])seg(polar(102,a),polar(110,a),color,2);
+  }
+  // Momentum overlays have arrowheads, no hits and an independent GeV scale.
+  function momentum(start,end,color){
+    if(hypot(end[0]-start[0],end[1]-start[1])<1)return;
+    seg(start,end,surface,5,[6,3]);vector(start,end,color,1,2.5,6,[6,3]);
+  }
+  if(shape){
+    const phi=examplePhi,wing=phi+.18,u=phase(0);
+    const hit=ray({pt:s.raw,phi,q:0,stop:'ecal'},white,flight(u),{dash:[3,3],hits:false}).ecal;
+    // Collapse η rows onto φ. A common scale keeps the largest column inside EB.
+    const columns=[0,0,0,0,0],gain=24/50;
+    for(const d of s.cells)columns[d.x+2]+=d.e*gain;
+    shower(hit,s.e5,light(u),columns);
+    if(!stage)highlight(hit,s.seed*light(u),white);
+    shower(face('EB',wing),s.wing,phase(2),[s.wing*gain]);
+    const cell=.0174,half=cell*(stage===1?1.5:2.5);
+    const r=hit.r*scale-3,R=cmsGeometry.calo.EB.at(-1)[1]*scale+3;
+    function outline(a,b,col){
+      path([polar(r,a),polar(R,a),polar(R,b),polar(r,b),polar(r,a)],col,1.6);
+    }
+    if(stage)outline(phi-half,mix(phi-half,phi+half,t),stage===3?ion:cyan);
+    if(stage===2&&s.wing){
+      seg(polar(R,phi+half),at(polar(R,phi+half),polar(R,wing),t),amber,2);
+      outline(wing-cell/2,wing+cell/2,amber);
+    }
+    labels('ECAL · φ 투영',['결정','3×3','슈퍼클러스터','5×5'][stage],
+      [`중심 ${s.seed} GeV`,`합 ${f(s.e3)} GeV`,`합 ${f(s.raw)} GeV`,'η 로그 가중치'][stage],
+      [`5×5 ${f(s.e5)} GeV`,`테두리 ${f(s.e5-s.e3)} GeV`,`R9 ${f(s.r9,3)}`,`η 폭 ${f(s.width,4)}`][stage]);
+    return;
+  }
+  if(id==='photon-id'){
+    const phi=examplePhi,u=phase(0),v=flight(u),pair=s.match===1,electron=s.match===2;
+    const parent=ray({pt:30,phi,q:electron?-1:0,stop:'ecal',radius:pair?.255:undefined},
+      white,pair?min(1,v*5):v,{dash:electron?[]:[3,3]});
+    const vertex=parent.path.at(-1);
+    if(pair&&v>=.2){
+      for(const q of [-1,1])ray({origin:{...vertex,s:0},pt:q<0?5:25,q,phi,stop:'ecal'},
+        q<0?cyan:amber,(v-.2)/.8);
+      mark(project(vertex),white,2.5);
+    }
+    const hit=pair?face('EB',phi):parent.ecal,hcal=face('HB',hit.phi);
+    shower(hit,30,light(u));highlight(hit,30*light(u),cyan);
+    shower(hcal,s.had,phase(1));
+    if(stage===1)span(hit.phi,.15*t,amber);
+    if(s.had&&stage>=1)ring(project(hcal),3+3*sqrt(s.had*phase(1)),white,1.6);
+    if(stage>=2){
+      const a=phi+s.offset,j=phase(2),col=s.inside?green:muted;
+      span(phi,.30*j,green);
+      if(s.charged){
+        // The softest candidate turns back before the outer tracker layer.
+        const reach=2*s.charged/(.3*cmsGeometry.field);
+        ray({pt:s.charged,q:-1,phi:a,radius:min(1.13,.98*reach)},col,j);
+        mark(polar(106,a),col,2+sqrt(s.charged)*j);
+      }
+      if(s.neutral)mark(polar(106,phi-.16),ion,2+sqrt(s.neutral)*j);
+    }
+    if(stage===3)ring(pair?project(vertex):electron?origin:project(hit),5+5*t,s.tests[2]?green:amber,2);
+    labels('광자 ID',['트랙 없음','전환 쌍','직접 전자'][s.match],
+      ['전자기 후보',`HCAL ${f(s.had)} GeV`,`하전 ΔR ${f(s.offset,2)}`,'전자 배제'][stage],
+      ['30 GeV',`H/E ${f(s.he,3)}`,`격리 ${f(s.iso)} GeV`,s.tests[2]?'통과':'탈락'][stage],
+      stage&&!s.tests[stage-1]?amber:green);
+    return;
+  }
+  if(id==='jet-antikt'||id==='jet-mass'){
+    const mass=id==='jet-mass',step=mass?null:s.steps[stage];
+    const jet=mass?s.jet:step.out,col=step?.b?cyan:green;
+    for(const p of s.inputs){
+      const q=p.name==='A'?1:p.name==='D'?-1:0,stop=p.name==='B'?'ecal':'hcal';
+      const member=jet.name.includes(p.name),color=member?(q?cyan:amber):muted;
+      const hit=signal({...p,q,stop},color,phase(0));
+      if(mass&&stage===3&&member)ring(project(hit),8+6*sqrt(t*p.e/jet.e),color,2);
+    }
+    const u=stage===0?light(t):t;
+    if(u)span(jet.phi,s.radius*u,col);
+    if(step){
+      const {a,b,out,done}=step;
+      for(const p of done)mark(polar(106,p.phi),muted,3,false);
+      if(u)for(const p of b?[a,b]:[a]){
+        const d=p.phi-out.phi;
+        mark(polar(106,out.phi+(1-u)*atan2(sin(d),cos(d))),col,4);
+      }
+      labels('anti-kₜ · φ 투영',`R ${f(s.radius,2)}`,b?`${a.name} + ${b.name} 병합`:`${a.name} 확정`,
+        `${out.name} ${f(out.pt,2)} GeV`,col);
+    }else{
+      if(u)mark(polar(106,jet.phi),green,4);
+      if(stage===1)momentum(origin,polar(jet.pt*t,jet.phi),white);
+      labels('PF · φ 투영',`제트 ${jet.name}`,`B η ${f(s.inputs[1].eta,2)}`,
+        [`ΔR ${f(s.dr,3)}`,`pₜ ${f(jet.pt,2)} GeV`,`m ${f(jet.mass,3)} GeV`,`하전 ${f(100*s.frac)}%`][stage]);
+    }
+    return;
+  }
+  if(id==='jet-response'){
+    const phi=examplePhi,u=phase(0),[main,charged,neutral]=s.parts;
+    const hit=ray({pt:main,q:1,phi,stop:'hcal'},cyan,flight(u)).hcal;
+    if(charged)ray({pt:charged,q:-1,phi},amber,flight(u),{alpha:mix(1,s.selected[1]/charged,phase(1))});
+    if(neutral)ray({pt:neutral,q:0,phi,stop:'hcal'},ion,flight(u),
+      {dash:[3,3],hits:false,alpha:mix(1,s.selected[2]/neutral,phase(1))});
+    // Selection and calibrations move the pT arrow, not the measured shower.
+    shower(hit,s.raw,light(u),null,neutral/s.raw);highlight(hit,s.raw*light(u),white);
+    const pt=[0,s.raw,s.kept,s.corrected,s.smeared],length=.8*mix(pt[stage],pt[stage+1],t);
+    const start=polar(14,phi+PI/2);
+    momentum(start,[start[0]+length*cos(phi),start[1]-length*sin(phi)],white);
+    labels('pp · 겹침','화살표 pₜ',['측정 합','입자 선택','JEC','MC · JER'][stage],`${f(pt[stage+1],2)} GeV`);
+    return;
+  }
+  if(id==='jet-background'){
+    const phi=examplePhi,opposite=phi+PI,u=phase(0);
+    for(const [i,density] of s.patches.entries()){
+      const a=phi+2*PI*(i+.25)/s.patches.length,hit=face('HB',a);
+      shower(hit,density,u,[.45,1,.65].map(x=>24*x*density/275));
+      if(!stage&&u)mark(project(hit),density===s.density?cyan:muted,2+4*density*u/275);
+    }
+    signal({pt:s.raw,phi,q:1},cyan,u);
+    signal({pt:60,phi:opposite,q:0,stop:'ecal'},green,u);
+    if(stage)span(phi,s.radius*phase(1),amber);
+    if(stage>=2){
+      const pt=max(0,s.raw-s.sub*phase(2)),err=s.err*phase(2),k=.6;
+      if(pt>0){
+        if(err)seg(polar(k*max(0,pt-err),phi),polar(k*(pt+err),phi),ion,6);
+        momentum(origin,polar(k*pt,phi),white);
+      }
+      momentum(origin,polar(k*60*phase(3),opposite),white);
+    }
+    labels('PbPb · γ–제트',`R ${f(s.radius,2)}`,
+      [`ρ ${s.density} GeV`,`면적 ${f(s.area,3)}`,`±${f(s.err)} GeV`,'광자 60 GeV'][stage],
+      [`원시 ${s.raw} GeV`,`ρA ${f(s.sub)} GeV`,`차감 ${f(s.corr)} GeV`,s.corr>0?`xⱼγ ${f(s.xj,3)}`:'과차감'][stage]);
+    return;
+  }
+  if(met){
+    const corr=id==='met-correction',sig=id==='met-significance';
+    const [jet,recoil,mu,soft]=s.input,angle=p=>atan2(p.y,p.x),u=phase(0);
+    signal({pt:jet.mag,phi:angle(jet),q:1},cyan,u);
+    signal({pt:recoil.mag,phi:angle(recoil),q:0},ion,u);
+    signal({pt:soft.mag,phi:angle(soft),q:0,stop:'ecal'},amber,u);
+    if(mu.mag)ray({pt:mu.mag,phi:angle(mu),q:-1,stop:'muon'},green,u);
+    // Only visible inputs propagate. MET, truth and uncertainties are overlays.
+    const k=corr?1.2:sig?1.7:2;
+    const tip=p=>[origin[0]+k*p.x,origin[1]-k*p.y];
+    const draw=(p,col,v)=>momentum(origin,at(origin,tip(p),v),col);
+    let left,right,leftColor=white;
+    if(corr){
+      const values=[s.missing,s.missing,s.type1,s.varied],p=values[stage];
+      const start=stage<2?origin:tip(values[stage-1]),end=at(start,tip(p),stage===1?1:t);
+      momentum(origin,end,white);
+      if(stage===1){draw(s.delta,amber,t);leftColor=amber;}
+      if(stage>=2&&hypot(end[0]-start[0],end[1]-start[1])>0)seg(start,end,amber,2,[2,3]);
+      left=['원시',`Δ제트 ${f(s.delta.x)} GeV`,'Type-1','U 변동'][stage];right=`MET ${f(p.mag)} GeV`;
+    }else if(sig){
+      if(stage)for(const n of [1,2])ellipse(origin,n*k*s.sx*phase(1),n*k*s.sy*phase(1),n===1?ion:cyan,1.6,[3,3]);
+      const end=tip(s.missing),corner=[end[0],origin[1]];
+      if(stage>=2){
+        seg(origin,at(origin,corner,phase(2)),amber,2,[3,3]);
+        seg(corner,at(corner,end,phase(2)),green,2,[3,3]);
+      }
+      draw(s.missing,white,u);
+      if(stage===3)ring(end,4+5*t,s.score>=6?amber:green,2);
+      left=`MET ${f(s.missing.mag)} GeV`;
+      right=[`S ${f(s.score,2)}`,`σ ${f(s.sx)} · ${f(s.sy)}`,`(${f(s.nx)}, ${f(s.ny)})`,`S ${f(s.score,2)}`][stage];
+    }else{
+      if(stage===1){draw(s.visible,cyan,t);leftColor=cyan;}
+      if(stage>=2)draw(s.missing,white,phase(2));
+      if(stage===3){
+        if(s.invisible.mag)vector(origin,tip(s.invisible),ion,t,1.4,5,[3,6]);
+        leftColor=ion;
+      }
+      left=[`ΣEₜ ${f(s.scalar)} GeV`,'보이는 합','부호 반전',`생성 ${f(s.invisible.mag)} GeV`][stage];
+      right=stage===1?`${f(s.visible.mag)} GeV`:`MET ${f(s.missing.mag)} GeV`;
+    }
+    labels('MET · 점선 화살표',s.missed?'μ 누락':'μ 측정',left,right,white,leftColor);
+  }
+}

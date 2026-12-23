@@ -52,6 +52,23 @@ const cmsDisplay = (()=>{
         dashed=i>0;
       }else if(i<4)return;
       if(i===4)start=last*(1-t);
+    }else if(key==='kalman'){
+      // The standalone fit has a fourth-layer choice and a sixth-to-first refit.
+      const seed=hits[2].s,next=hits[3].s;
+      if(role==='branch'){
+        if(i!==2||rz)return;
+        start=seed;end=advance(seed,next);
+        color=ink.amber;dashed=true;
+      }else if(i===0)end=advance(begin,seed);
+      else if(i===1){
+        end=advance(seed,next);
+        dashed=true;showHits=false;
+      }else if(i===2)end=next;
+      else if(i===3)end=advance(next,hits[5].s);
+      else{
+        end=hits[5].s;
+        start=advance(end,hits[0].s);
+      }
     }else if(key==='tracks'){
       if(role==='branch'){
         if(i!==2)return;
@@ -224,38 +241,41 @@ const cmsDisplay = (()=>{
     const {particles:ps,key,rz,project,step:i,f,event}=v;
     const p=ps.find(p=>p.selected)??ps[0];
     const lens=(title,span,h,detail)=>({title,span,focus:h?project(h):[0,0],detail});
-    const tracker=()=>lens('실리콘 트래커',rz?5.8:2.4,null,p.hits.length+' hits');
-    const pixel=()=>lens('픽셀',rz?1.21:.39,null,'r₁ = 29 mm');
+    const tracker=()=>lens(lang('실리콘 트래커','Si tracker'),rz?5.8:2.4,null,p.hits.length+' hits');
+    const pixel=()=>lens(lang('픽셀','Pixel'),rz?1.21:.39,null,'r₁ = 29 mm');
     const cal=(h,info)=>h?lens(h.region.startsWith('E')?'ECAL · '+h.region:'HCAL · '+h.region,
       h.region.startsWith('E')?.55:2.58,h,info):tracker();
     const chamber=ray=>{
       const h=ray.chambers[0];
-      return h?lens(h.station==='MB'?'배럴 · DT':'엔드캡 · CSC',.93,h,
-      f&&i>=3?'pull = '+f.pull:'스테이션 '+ray.chambers.length+'곳'):tracker();
+      return h?lens(h.station==='MB'?lang('배럴 · DT','Barrel · DT'):lang('엔드캡 · CSC','Endcap · CSC'),.93,h,
+      f&&i>=3?'pull = '+f.pull:lang('스테이션 '+ray.chambers.length+'곳',ray.chambers.length+' stations')):tracker();
     };
     switch(key){
+      case 'kalman':
+        if(i===0)return pixel();
+        return lens(lang('트랙 예시','Track example'),i<4?.22:1.25,p.hits[3],i<4?'L3 → L4':'L6 → L1');
       case 'track':case 'tracks':
         if(key==='tracks'?i===1:i===0)return pixel();
-        if(key==='track'&&(i===2||i===3)&&!rz)return lens('L'+(i+2)+' · 곡률 가설',
-          i===2?.0012:.002,ps[1].hits[i+1],i===3?f.best.id+' 선택':'A · B · C');
+        if(key==='track'&&(i===2||i===3)&&!rz)return lens('L'+(i+2)+lang(' · 곡률 가설',' · Curvature'),
+          i===2?.0012:.002,ps[1].hits[i+1],i===3?f.best.id+lang(' 선택',' selected'):'A · B · C');
         return tracker();
       case 'vertex':
         if(!rz)return tracker();
-        return {title:'빔 축 부근',focus:[.001,0],span:.005,detail:i>=2?'z = '+event.z.toFixed(2)+' mm':i===1?'z ± 1σ':'A · B · C'};
+        return {title:lang('빔 축 부근','Beam line'),focus:[.001,0],span:.005,detail:i>=2?'z = '+event.z.toFixed(2)+' mm':i===1?'z ± 1σ':'A · B · C'};
       case 'response':return [pixel(),cal(ps[0].ecal,'A · e⁻'),cal(ps[2].hcal,'C · h⁺'),chamber(ps[4])][i];
       case 'muon':return chamber(p);
       case 'electron':case 'photon':{
         if(!i)return key==='electron'?pixel():tracker();
-        if(i<2&&p.role==='parent')return lens(key==='electron'?'제동복사':'쌍변환',rz?1.8:.68,p.path.at(-1),key==='electron'?'e⁻ → e⁻ γ':'γ → e⁻ e⁺');
+        if(i<2&&p.role==='parent')return lens(key==='electron'?lang('제동복사','Brems.'):lang('쌍변환','Conversion'),rz?1.8:.68,p.path.at(-1),key==='electron'?'e⁻ → e⁻ γ':'γ → e⁻ e⁺');
         const target=v.cluster??ps.at(-1).ecal;
         if(key==='photon'){
-          if(i===4)return lens('충돌점 부근',.38,null,'초기 트랙 없음');
+          if(i===4)return lens(lang('충돌점 부근','Near IP'),.38,null,lang('초기 트랙 없음','No track at IP'));
           const detail=i===3?'σ = '+f.width.toFixed(3):i===2?f.cells.join(' '):'γ · 30 GeV';
           return cal(target,detail);
         }
         const energy=f.core+' + '+f.loss+' GeV';
-        if(i===3)return lens('GSF · 12 GeV',rz?5.8:2.4,null,'가중치 '+f.weight.toFixed(2));
-        if(i===4)return lens('트랙과 군집',rz?7:3.4,null,'E = 40 GeV');
+        if(i===3)return lens('GSF · 12 GeV',rz?5.8:2.4,null,lang('가중치 ','Weight ')+f.weight.toFixed(2));
+        if(i===4)return lens(lang('트랙과 군집','Track + cluster'),rz?7:3.4,null,'E = 40 GeV');
         return target&&!rz?lens('ECAL · EB',.23,target,energy):cal(target,energy);
       }
       case 'charged':case 'neutral':{
@@ -265,11 +285,11 @@ const cmsDisplay = (()=>{
         return cal(p.hcal,value+' GeV');
       }
       case 'analysis':
-        if(!i&&rz)return {title:'전방 열량계',span:3.2,focus:[12,0],detail:'HF · +z'};
-        return lens(i>=2?'보정한 제트':'제트 구성 입자',rz?5:3.5,p.hcal,
+        if(!i&&rz)return {title:lang('전방 열량계','Forward calo'),span:3.2,focus:[12,0],detail:'HF · +z'};
+        return lens(i>=2?lang('보정한 제트','Corrected jet'):lang('제트 구성 입자','Constituents'),rz?5:3.5,p.hcal,
           i>=2?event.corrected.toFixed(1)+' GeV':'R = 0.4');
-      case 'jet':return lens('제트 구성 입자',rz?6.3:3.5,p.hcal,'R = 0.4');
-      case 'met':return i<2||rz?tracker():lens(i===2?'횡운동량 합':'빠진 횡운동량',10,null,f.mag.toFixed(1)+' GeV');
+      case 'jet':return lens(lang('제트 구성 입자','Constituents'),rz?6.3:3.5,p.hcal,'R = 0.4');
+      case 'met':return i<2||rz?tracker():lens(i===2?lang('횡운동량 합','Σ pₜ'):lang('빠진 횡운동량','Missing pₜ'),10,null,f.mag.toFixed(1)+' GeV');
       case 'reco':return p.chambers.length?chamber(p):cal(p.hcal??p.ecal,p.tag+' · '+p.symbol);
     }
   }
@@ -321,9 +341,7 @@ const cmsDisplay = (()=>{
   }
 
   function projection(canvas,rz){
-    // Redraw the several hundred static sectors only on theme/size/lens changes.
-    const base=document.createElement('canvas');
-    let cached='',boxes,manual;
+    let boxes,manual;
     function zoom(factor,point){
       if(!factor){manual=null;return;}
       if(!boxes)return;
@@ -343,7 +361,8 @@ const cmsDisplay = (()=>{
       const width=Math.round(canvas.getBoundingClientRect().width);
       if(!width)return;
       const phase=state.phase??state.layer+(time%4)/4;
-      const step=Math.floor(phase),t=stageProgress(phase);
+      const step=Math.floor(phase);
+      const t=scene.key==='kalman'?frac(phase):stageProgress(phase);
       const project=rz?p=>[p.z,p.y<0?-p.r:p.r]:p=>[p.x,p.y];
       const v={...scene,rz,project,step,progress:t,f:state.lesson,layer:state.layer,event:state.event};
       boxes=layout(width,v);
@@ -352,11 +371,8 @@ const cmsDisplay = (()=>{
       if(canvas.style.height!==height+'px')canvas.style.height=height+'px';
       const plate=drawing(canvas,width,height);
       if(!plate)return;
-      const c=plate.context,signature=[canvas.width,canvas.height,rz,ink.surface,lens.span,...lens.focus].join('/');
-      if(cached!==signature){
-        cached=signature;
-        base.width=canvas.width;base.height=canvas.height;
-        const bg=base.getContext('2d');bg.setTransform(c.getTransform());
+      const c=plate.context;
+      cmsSection.backdrop(c,[width,rz,lens.span,...lens.focus],bg=>{
         for(const box of [main,lens]){
           const {x,y,w,h,span,focus}=box;
           const scale=w/span;
@@ -365,8 +381,7 @@ const cmsDisplay = (()=>{
             scale,clip:[x,y,w,h],context:true
           });
         }
-      }
-      c.save();c.resetTransform();c.drawImage(base,0,0);c.restore();
+      });
       for(const box of [main,lens])camera(c,box,(ctx,px)=>{
         for(const p of v.particles)drawRay(ctx,px,p,v);
         overlay(ctx,px,v);

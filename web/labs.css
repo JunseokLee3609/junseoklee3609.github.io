@@ -103,7 +103,7 @@
 .experiment[data-interactive] output { font-variant-numeric:tabular-nums; color:var(--color-ink) }
 
 /* One event, one clock. Keep text at its drawing size when the article narrows. */
-.experiment[data-triptych] { container-type:inline-size }
+.experiment[data-views] { container-type:inline-size }
 .lab-views { display:grid; gap:14px 20px; margin:8px 0 12px }
 .lab-panel { min-width:0; border-top:var(--rule-thin); padding-top:5px }
 .lab-panel>span { display:block; color:var(--color-muted); font-size:.82rem; font-weight:600 }
@@ -114,14 +114,14 @@
   .lab-views { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .experiment:not([data-interactive]) .lab-views { grid-template-columns:minmax(0,1.08fr) minmax(0,1fr) }
   .experiment:not([data-interactive]) [data-panel=xy] { grid-row:span 2 }
-  .experiment[data-interactive] [data-panel=calc] { grid-column:1/-1 }
+  .experiment[data-interactive][data-views="3"] [data-panel=calc] { grid-column:1/-1 }
 }
 @container (min-width:768px) {
-  .experiment[data-interactive] .lab-views { grid-template-columns:repeat(3,minmax(0,1fr)); column-gap:12px }
-  .experiment[data-interactive] [data-panel=calc] { grid-column:auto }
+  .experiment[data-interactive][data-views="3"] .lab-views { grid-template-columns:repeat(3,minmax(0,1fr)); column-gap:12px }
+  .experiment[data-interactive][data-views="3"] [data-panel=calc] { grid-column:auto }
 }
 
-.experiment[data-triptych] button { scroll-margin-top:calc(var(--mast) + 12px) }
+.experiment[data-views] button { scroll-margin-top:calc(var(--mast) + 12px) }
 
 /* A fixed photo slot keeps the detector under the pointer as the selection changes. */
 .scope-inspector { border-top:var(--rule-thin); padding-top:4px }

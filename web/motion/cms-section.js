@@ -11,11 +11,12 @@ const cmsSection = (() => {
 
   function build(plane,detail){
     const layers = new Map();
-    function material(key){
-      if(!layers.has(key))layers.set(key,{
-        key, path:new Path2D(), seams:new Path2D(), sensors:new Path2D(), volume:new Path2D()
+    function material(key,station){
+      const id=station===undefined?key:key+station;
+      if(!layers.has(id))layers.set(id,{
+        key, station, path:new Path2D(), seams:new Path2D(), sensors:new Path2D(), volume:new Path2D()
       });
-      return layers.get(key);
+      return layers.get(id);
     }
     function polygon(path,points){
       path.moveTo(...points[0]);
@@ -155,11 +156,12 @@ const cmsSection = (() => {
         }
         for(const [i,[z,lo,hi]] of g.me.entries()){
           // ME1 has three radial rings, ME2–4 two; offset adjacent rings.
+          const chamber=material('csc',i);
           const bounds=i===0?[lo,2.4,4.1,hi]:[lo,4.45,hi];
           for(let j=1;j<bounds.length;j++){
             const center=z+(j%2===0?.035:-.035);
-            slab('csc',center-.103,center+.103,bounds[j-1],bounds[j]);
-            seam('csc',center,bounds[j-1],center,bounds[j]);
+            box(chamber.path,center-.103,center+.103,bounds[j-1],bounds[j]);
+            segment(chamber.seams,at(center,bounds[j-1]),at(center,bounds[j]));
           }
           slab('rpc',z+.14,z+.23,Math.max(2.25,z/Math.sinh(1.9)),hi);
         }
@@ -186,7 +188,7 @@ const cmsSection = (() => {
     if(!cache.has(id))cache.set(id,build(plane,detail));
     return cache.get(id);
   }
-  function paint(c,plane,{origin,scale,scaleY=scale,clip,parts,context=false,selected}){
+  function paint(c,plane,{origin,scale,scaleY=scale,clip,parts,context=false,selected,stationColors}){
     const focus=Array.isArray(selected)?selected:[selected];
     const px=1/Math.max(scale,scaleY);
     c.save();
@@ -196,9 +198,10 @@ const cmsSection = (() => {
     const opacity=c.globalAlpha;
     for(const m of layers(plane,scale)){
       if(parts&&!parts.includes(m.key))continue;
-      const active=focus.includes(m.key)||(m.key==='ho'&&focus.includes('hcal'));
+      const stationColor=m.key==='csc'?stationColors?.[m.station]:null;
+      const active=stationColor||focus.includes(m.key)||(m.key==='ho'&&focus.includes('hcal'));
       const sensor=m.key==='strip'||m.key==='pixel';
-      const color=ink[colors[m.key]];
+      const color=stationColor||ink[colors[m.key]];
       const alpha=opacity*(context&&!active ? .52 : 1);
       c.strokeStyle=color;c.fillStyle=color;
       const density=m.key==='iron' ? .66 : m.key==='coil' ? .29 : .47;
@@ -252,5 +255,29 @@ const cmsSection = (() => {
     disc(c,0,0,Math.max(.006,2.45*px),color);
     c.restore();
   }
-  return {paint,pick,shower};
+  // Cache only the stationary detector. The event and markers stay live on top.
+  const backgrounds=new WeakMap();
+  function backdrop(c,key,paintLayers){
+    const {width,height}=c.canvas;
+    const signature=[width,height,ink.surface,...key].join('/');
+    let cached=backgrounds.get(c);
+    if(!cached){
+      cached={base:document.createElement('canvas')};
+      backgrounds.set(c,cached);
+    }
+    if(cached.signature!==signature){
+      const base=cached.base;
+      base.width=width;
+      base.height=height;
+      const bg=base.getContext('2d');
+      bg.setTransform(c.getTransform());
+      paintLayers(bg);
+      cached.signature=signature;
+    }
+    c.save();
+    c.resetTransform();
+    c.drawImage(cached.base,0,0);
+    c.restore();
+  }
+  return {paint,pick,shower,backdrop};
 })();

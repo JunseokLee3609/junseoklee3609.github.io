@@ -782,31 +782,6 @@ const leadDiagrams=(()=>{
       for(let i=0;i<3;i++)row(352,61+i*24,92,19,match&&u===1&&i===1?cyan:muted);
       for(let i=-1;i<=1;i++)disc(c,mix(80,end,u)+i*12,85,4,color);
       text(c,match?lang("기록","Write"):lang("이 경로에서는 기록하지 않음","No write on this path"),220,138,color);
-    }else if(flow===flows.CMS&&step===0){
-      for(const [i,label] of [lang("열량계","Calorimeter"),lang("뮤온","Muon")].entries()){
-        const y=46+i*64;
-        text(c,label,123,y,white,16,"right");
-        stroke(c,139,y,224,78,muted,1.5);
-        const v=Math.min(1,u*1.8);
-        particle(c,mix(139,224,v),mix(y,78,v),4,i?amber:cyan);
-      }
-      orbit(c,248,78,28,28,cyan,2);
-      text(c,"L1",248,78);
-      stroke(c,276,78,339,78,cyan,2);
-      if(u>.56)particle(c,mix(276,339,(u-.56)/.44),78,4,cyan);
-      text(c,lang("승인","Accept"),381,78,u>.56?cyan:muted);
-      text(c,lang("빠른 신호로 먼저 판단","Decide from fast signals"),220,138,cyan);
-    }else if(flow===flows.CMS&&step===2){
-      text(c,lang("같은 교차","Same crossing"),125,17);
-      text(c,lang("사건 1개","One event"),356,17);
-      row(356,87,89,99,cyan);
-      for(let i=0;i<3;i++){
-        const y=50+i*37, color=[cyan,amber,white][i];
-        text(c,["Tracker","ECAL","HCAL"][i],108,y,color,16,"right");
-        stroke(c,133,y,309,y,line);
-        const x=mix(136,356,clamp(u*1.4-.2*i,0,1));
-        stroke(c,x-15,y,x+15,y,color,10);
-      }
     }else if(flow===flows.ALICE){
       text(c,lang("신호 묶음","Clusters"),94,25);
       text(c,lang("압축 데이터","Compressed data"),343,25);
@@ -839,6 +814,101 @@ const leadDiagrams=(()=>{
     c.restore();
   }
 
+  // One longitudinal half-section keeps both HF faces on the same z scale.
+  // ZDC is outside this camera; the single input does not specify which side fired.
+  function cmsForward(c,inputs,phase,detail){
+    const origin=[220,224],scale=10.3,step=Math.floor(phase),u=stageProgress(phase);
+    const early=detail&&step<3;
+    const title=detail?[
+      lang("빠른 신호로 먼저 판단","Decide from fast signals"),lang("교차별 버퍼","Crossing buffer"),
+      lang("같은 교차","Same crossing"),null,lang("저장소","Storage")
+    ][step]:lang("HLT · 최소 편향 조건","HLT · Minimum bias")+" / 2023";
+    text(c,"CMS r–z · "+title,220,134);
+    const selected=early?(step===0?["ecal","hcal","dt"]:["pixel","strip","ecal","hcal"]):undefined;
+    cmsSection.paint(c,"rz",{origin,scale,clip:[8,146,424,78],context:true,selected});
+    const {calo,mb,barrel}=cmsGeometry;
+    const [[z,r],[,R],[Z]]=calo.HF;
+    const {seg,vector,cross,dot,ring}=motionKit(c);
+    const at=(z,r)=>[origin[0]+z*scale,origin[1]-r*scale];
+    seg(at(-Z,0),at(Z,0),muted,1);
+    if(early){
+      const hits=[
+        [at(-calo.EB[1][0]/2,calo.EB[0][1]),ink.measurement],
+        [at(calo.HB[1][0]/2,calo.HB[0][1]),amber],
+        step===0?[at(0,mb[2]),ink.muon]:[at(0,barrel.at(-1)[0]),cyan]
+      ];
+      hits.forEach(([p,color],i)=>{
+        dot(p,color,3.5);
+        ring(p,4+4*frac(u+i/3),color,1.3);
+      });
+    }
+    for(const [i,side] of [-1,1].entries()){
+      const on=!early&&inputs[i],color=on?cyan:muted,x=220+side*161;
+      const hit=at(side*(z+Z)/2,(r+R)/2);
+      text(c,i?"HF+":"HF−",x,166,color,17);
+      seg([x,179],at(side*(z+Z)/2,R),color,1.3);
+      if(on){
+        const front=at(side*z,(r+R)/2);
+        seg(origin,front,cyan,1.8);
+        const [a,b]=at(side*z,R);
+        rect(c,a,b,side*(Z-z)*scale,(R-r)*scale,cyan,"86");
+        particle(c,mix(origin[0],hit[0],u),mix(origin[1],hit[1],u),3.5,cyan);
+      }else if(!early)cross(hit,amber,4.5);
+      // Axis breaks and outward arrows, not additional calorimeters beside HF.
+      for(const d of [7,12]){
+        const a=origin[0]+side*(Z*scale+d);
+        seg([a-2,228],[a+2,220],muted);
+      }
+      vector([220+side*149,224],[220+side*210,224],muted,1,1.3);
+      text(c,"ZDC",x,203,!early&&inputs[2]?white:muted,15);
+    }
+    dot(origin,white,3);
+  }
+
+  // Replay a single operation below the section, clear of the step controls.
+  function cmsReadoutDetail(c,step,u,match){
+    const {seg,vector}=motionKit(c);
+    if(step===0){
+      for(const [i,label] of [lang("열량계","Calorimeter"),lang("뮤온","Muon")].entries()){
+        const y=244+i*29,color=i?ink.muon:amber;
+        text(c,label,138,y,color,16,"right");
+        seg([151,y],[217,258],line);
+        vector([151,y],[217,258],color,unit(u*1.8));
+      }
+      orbit(c,241,258,22,22,cyan,2);
+      text(c,"L1",241,258);
+      vector([263,258],[333,258],cyan,unit((u-.56)/.44));
+      text(c,lang("승인","Accept"),383,258,u>.56?cyan:muted);
+    }else if(step===1){
+      ["BX − 1","BX","BX + 1"].forEach((label,i)=>{
+        const x=51+85*i,color=i===1?cyan:muted;
+        rect(c,x-40,235,80,28,color,"16");
+        text(c,label,x,249,color);
+      });
+      const x=mix(136,367,u);
+      stroke(c,136,273,367,273,line);
+      for(const d of [-1,0,1])disc(c,x+d*10,273,3.5,cyan);
+      text(c,read,367,249,white);
+    }else if(step===2){
+      rect(c,307,234,120,49,cyan,"14");
+      text(c,lang("사건 1개","One event"),367,249);
+      ["Si","ECAL","HCAL"].forEach((name,i)=>{
+        const color=[cyan,ink.measurement,amber][i],start=44+i*91;
+        text(c,name,start,249,color);
+        const x=mix(start,331+i*36,unit(u*1.4-(2-i)*.2));
+        stroke(c,x-12,272,x+12,272,color,9);
+      });
+    }else{
+      const color=match?cyan:amber,end=match?380:221;
+      text(c,"#42",38,252);
+      stroke(c,66,252,end,252,color,2);
+      for(let i=0;i<3;i++)rect(c,345,232+i*15,76,12,match&&u===1&&i===1?cyan:muted,"21");
+      for(const d of [-1,0,1])disc(c,mix(79,end,u)+d*10,252,3.5,color);
+      if(!match)text(c,"×",242,252,amber,24);
+      text(c,match?lang("기록","Write"):lang("이 경로에서는 기록하지 않음","No write on this path"),192,276,color);
+    }
+  }
+
   function cmsReadout(c,{inputs,match,phase,focused}){
     const data=leadReadout.CMS;
     const {labels,notes}=flows.CMS;
@@ -862,39 +932,46 @@ const leadDiagrams=(()=>{
       inspect.box(c,x-40,30,80,79,labels[i],notes[i],()=>chooseStep(i));
     }
     const x=44+88*Math.min(phase,match?4:3.48);
-    if(!match)text(c,"×",350,55,amber,24);
+    if(!match)text(c,"×",362,55,amber,24);
     if(phase<4&&(match||phase<3.4))particle(c,x,56,4,white);
     const descriptions=[lang("하드웨어 판단","Hardware decision"),lang("같은 교차의 데이터 읽기","Read matching fragments"),lang("한 사건으로 묶기","Build one event"),lang("소프트웨어 조건 검사","Software selection"),match?lang("기록 대상","Selected"):lang("이 경로에서 제외","Rejected on this path")];
     text(c,descriptions[Math.floor(phase)],220,15,white);
     stroke(c,16,121,424,121);
-    if(focused&&step!==3){
-      readoutDetail(c,flows.CMS,step,frac(phase),match,126);
+    const detail=focused&&step!==3;
+    cmsForward(c,inputs,phase,detail);
+    if(detail){
+      cmsReadoutDetail(c,step,stageProgress(phase),match);
       inspect.box(c,16,126,408,156,labels[step],notes[step]);
       return;
     }
-    text(c,lang("HLT · 최소 편향 조건","HLT · Minimum bias")+" / 2023",220,139,white);
     const help=[
       lang("음의 빔 축 방향에 있는 전방 열량계가 에너지 침적을 측정합니다. 이 예시는 반대편 HF 신호와의 동시성을 요구합니다.","The forward calorimeter on the negative side samples energy deposits. This example requires a coincidence with the opposite HF."),
       lang("양의 빔 축 방향 전방 열량계의 신호입니다. 양쪽 HF가 같은 교차에서 반응해야 이 예시의 동시 조건을 만족합니다.","This is the forward calorimeter on the positive side. Both HF detectors must respond in the same crossing for this example coincidence."),
       lang("영도 열량계는 빔 방향으로 직진하는 중성자를 검출합니다. 이 예시에서는 어느 한쪽에서 중성자가 하나 이상 검출돼야 합니다.","Zero-degree calorimeters detect neutrons continuing along the beam direction. At least one neutron is required on either side here.")];
     ["HF−","HF+","ZDC ≥ 1 n"].forEach((name,i)=>{
-      const y=179+38*i, color=inputs[i]?cyan:muted;
-      text(c,name,112,y,color,17,"right");
-      traced(c,[[130,y],[199,y],[252,217]],color,inputs[i]?2:1);
-      const f=frac(phase);
-      if(inputs[i])particle(c,130+122*f,mix(y,217,Math.max(0,(122*f-69)/53)),3,color);
-      else text(c,"×",146,y,amber,24);
-      inspect.box(c,10,y-17,208,34,name,help[i]);
+      const x=[28,84,170][i],color=inputs[i]?cyan:amber;
+      text(c,name,x,245,inputs[i]?white:muted,16);
+      text(c,inputs[i]?"1":"0",x,271,color,19);
+      if(i<2)text(c,"∧",i?114:56,271,muted);
+      const zone=new Path2D();
+      zone.rect(x-(i===2?55:26),233,i===2?110:52,53);
+      if(i===2){
+        for(const a of [5,357])zone.rect(a,187,78,43);
+      }else{
+        zone.rect(i?325:5,150,110,37);
+        zone.rect(i?330:83,205,27,20);
+      }
+      inspect.region(c,zone,name,help[i],null,null,[[20,166],[420,166],[20,203]][i]);
     });
     const color=match?cyan:amber;
-    stroke(c,260,217,329,217,color,2);
-    if(match)particle(c,285+44*frac(phase),217,3,color);
-    disc(c,260,217,25,surface);
-    orbit(c,260,217,25,25,color,1.8);
-    text(c,"AND",260,217,white,17);
-    text(c,match?lang("통과","Pass"):lang("불충족","No match"),376,217,color,16);
-    inspect.circle(c,260,217,35,"AND · PbPb 2023",data.key);
-    inspect.box(c,306,180,130,72,lang("경로 판정","Path decision"),notes[4]);
+    guide(c,207,271,254,260,color);
+    orbit(c,278,259,23,23,color,1.8);
+    text(c,"AND",278,259,white,17);
+    guide(c,302,259,316,259,color);
+    if(match)particle(c,302+14*frac(phase),259,3,color);
+    text(c,match?lang("통과","Pass"):lang("불충족","No match"),366,259,color,16);
+    note(c,226,232,79,55,[239,240],"AND · PbPb 2023",data.key);
+    note(c,306,232,130,55,[420,237],lang("경로 판정","Path decision"),notes[4]);
   }
 
   function trigger(c,t,state,ip){

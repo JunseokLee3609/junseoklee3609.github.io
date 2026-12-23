@@ -71,8 +71,11 @@ const projectedPages=new Set([...detectorPages.map(({id})=>id),'pme-pf-block','p
 assert.equal(projectedPages.size,24);
 for(const {id,figure} of figures){
   const triple=projectedPages.has(id);
-  assert.deepEqual([...figure.matchAll(/data-plane="(\w+)"/g)].map(m=>m[1]),triple?['xy','rz','calc']:[],id);
-  assert.equal(figure.match(/<canvas/g)?.length,triple?3:1,id);
+  const event=/^(track|pme|gjm)-/.test(id)&&(!triple||['track-dca','track-prompt','track-kinfit'].includes(id));
+  const planes=triple?['xy','rz','calc']:event?['calc']:[];
+  if(event)planes.unshift('event');
+  assert.deepEqual([...figure.matchAll(/data-plane="(\w+)"/g)].map(m=>m[1]),planes,id);
+  assert.equal(figure.match(/<canvas/g)?.length,planes.length||1,id);
   for(const control of ['data-play','lab-steps','lab-controls','<figcaption']){
     assert.equal(figure.split(control).length,2,id+': '+control);
   }

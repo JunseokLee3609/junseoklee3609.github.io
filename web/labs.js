@@ -59,7 +59,7 @@ function mount(figure) {
   const grid=select('.lab-views'),panes=grid?[...grid.querySelectorAll('canvas')]:[canvas];
   const lens=select('.cms-lens'), inclination=select('.cms-angle'), eta=inclination?.querySelector('input');
   const detector=lens&&cmsDisplay.create(panes[0],panes[1]);
-  const planeNames={xy:'횡단면',rz:'종단면',calc:'계산도'};
+  const planeNames={event:'CMS 검출기 횡단면',xy:'횡단면',rz:'종단면',calc:'계산도'};
   let id, lesson, flow, state, visible=false, playing=!reduced.matches, frame=0, previous=0;
   let time=0, value, slider, out, variant=0, layer=3, species=0, inputs, accept, step=-1;
   function buttons(host,labels,active,change) {
@@ -170,7 +170,12 @@ function mount(figure) {
     }
     if(experiment){
       const progress=stageProgress(state.phase);
-      for(const pane of panes)collection.draw(pane,id,state,index,progress,pane.dataset.plane);
+      for(const pane of panes){
+        if(pane.dataset.plane==='event'){
+          const {w,c}=labPlate(pane);
+          if(c)collection.event(c,w,id,state,index,progress);
+        }else collection.draw(pane,id,state,index,progress,pane.dataset.plane);
+      }
     }else{
       if(detector)detector.draw(id,state,time,inclination.hidden?0:eta.valueAsNumber);
       leadDiagrams.draw(id,time,state,5,panes.at(-1));

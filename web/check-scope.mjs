@@ -22,7 +22,15 @@ assert.equal(simulate(lut).address,0x255B6A45);
 assert.equal(simulate(lut,{bc:22}).address,0x255B6A45);
 assert.equal(simulate(lut,{bc:23}).address,0x255B6AC5);
 assert.equal(simulate(lut,{ab:511,bc:255,cd:255}).address,0x255BFFFF);
-const mode7=quality.controls.find(c=>c.key==='modeIndex').options.indexOf('M7');
+const modes=quality.controls.find(c=>c.key==='modeIndex').options;
+const mode7=modes.indexOf('M7');
+const m3=simulate(quality,{modeIndex:modes.indexOf('M3')});
+assert.equal(m3.view.stations.filter(st=>st.used).map(st=>st.hit.meIndex+1).join(','),'3,4');
+assert.equal(m3.qual,4);
+assert.equal(m3.ok,false);
+// Near the beam hole the track skips ME2. Its next crossing is still ME3.
+const sparse=simulate(quality,{theta:6}).view.stations;
+assert.equal(sparse.map(st=>st.hit?st.hit.meIndex+1:'-').join(''),'1-3-');
 assert.equal(simulate(quality,{modeIndex:mode7,promote:1,theta:50}).qual,12);
 assert.equal(simulate(quality,{modeIndex:mode7,promote:1,theta:51}).qual,11);
 assert.equal(simulate(quality,{modeIndex:mode7}).ok,false);
