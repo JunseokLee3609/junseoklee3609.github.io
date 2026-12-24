@@ -8,6 +8,8 @@ export const topicIndex = { href:'topics.html', title:'Topics', route:'topics' }
 const subjects = new Map([
   ['검출기와 트리거', ['trigger', 'CMS · Detector, Trigger & DAQ']],
   ['사건 재구성', ['reco', 'CMS · RECO']],
+  ['CMS 분석 기초', ['analysis-basics', 'CMS Analysis Basics']],
+  ['CMSSW 기초', ['cmssw', 'CMSSW Fundamentals']],
   ['중이온 물리', ['heavy-ion', 'Heavy ions · PbPb']],
   ['가속기와 빔', ['accelerators', 'Accelerators & beams']],
   ['양자장론', ['qft', 'Quantum Field Theory']],

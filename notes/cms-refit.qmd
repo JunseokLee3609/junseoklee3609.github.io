@@ -1,0 +1,76 @@
+---
+topic: CMSSW 기초
+series: CMSSW Fundamentals
+chapter: "05"
+order: 21.5
+english: Tracker alignment, sagitta, track refitting and stored MiniAOD tracks
+summary: 같은 히트에 다른 정렬값을 적용하면 곡률과 횡운동량이 달라질 수 있다. 그런데 MiniAOD에서 읽은 값은 왜 그대로일까?
+scenes: [cmssw-refit]
+---
+
+# Global Tag를 바꿨는데 왜 트랙 운동량은 그대로일까?
+
+`GT_A`로 재구성한 트랙의 횡운동량이 51.30 GeV다. 이번에는 [Global Tag](cms-globaltag.qmd)를 `GT_B`로 설정하고 같은 MiniAOD 파일을 읽었다. 정렬 상수가 달라졌는데도 출력은 여전히 51.30 GeV다. 설정이 잘못된 것일까?
+
+**저장된 트랙의 운동량을 읽는 작업은 트랙을 다시 적합하지 않는다.** 정렬 상수는 센서에서 측정한 위치를 검출기 전체의 좌표로 옮길 때 쓰인다. 새 정렬값이 운동량을 바꾸려면 이 좌표를 다시 계산하고, 새 좌표로 트랙을 적합하는 과정이 실제로 실행되어야 한다.
+
+<!-- lab: cmssw-refit -->
+
+## 같은 사건을 두 경로로 처리하기
+
+파란 실선은 `GT_A`로 미리 만든 트랙이다. 주황 점선은 별도로 준비한 같은 세 히트에 현재 선택한 정렬을 적용하고 원을 다시 맞춘 결과다. 그림에서는 1 mm보다 작은 차이를 구별할 수 있도록 세로축을 확대했다.
+
+**비교**를 누르고 Run 200에서 `GT_A`를 `GT_B`로 바꿔 보자. 왼쪽 MiniAOD 값은 그대로다. 오른쪽만 51.30에서 57.00 GeV로 바뀐다. `GT_B`를 유지하고 Run을 199로 내리면 두 결과가 다시 겹친다. 그때는 두 Tag가 같은 정렬 객체 `A0`을 사용하기 때문이다.
+
+## 100 μm가 5.70 GeV 차이를 만드는 과정
+
+바깥 두 히트를 잇는 선분의 길이를 $L$, 그 선분의 중점에서 가운데 히트까지의 수직 거리를 $s$라고 하자. 이 높이를 **새지타(sagitta)**라고 한다. 세 점을 지나는 원의 반지름을 $R$이라 하면 원의 중심, 선분의 중점, 끝점이 직각삼각형을 이룬다.
+
+$$
+R^2=(R-s)^2+\left(\frac{L}{2}\right)^2,
+\qquad R=\frac{L^2}{8s}+\frac{s}{2}.
+$$
+
+실습에서는 두 끝점을 고정하고 가운데 센서의 측정 좌표에서 위치 보정값을 빼기로 정의했다. $L=0.60$ m이고, 보정 전 높이는 1.00 mm다. 100 μm를 빼면 높이는 0.90 mm가 된다. **가운데 점이 직선에 가까워지면 원의 반지름은 커진다.**
+
+균일한 자기장 $B=3.8$ T에서 전하 크기가 기본 전하 하나인 입자를 가정한다. 길이를 m로 넣으면 횡운동량은 $p_{\mathrm T}[\mathrm{GeV}/c]\simeq0.3\,B[\mathrm T]R[\mathrm m]$다. 표와 실습에서는 $c=1$을 쓴다.
+
+| Run 200의 처리 방식 | 높이 | 반지름 | 횡운동량 |
+|---|---:|---:|---:|
+| 저장된 트랙 읽기 | 1.00 mm | 45.00 m | 51.30 GeV |
+| `GT_A`로 다시 적합 | 1.00 mm | 45.00 m | 51.30 GeV |
+| `GT_B`로 다시 적합 | 0.90 mm | 50.00 m | 57.00 GeV |
+
+다음 파이썬 코드로 그림의 수치를 직접 계산할 수 있다.
+
+```python
+def fit_pt(offset_um):
+    chord_m = 0.60
+    sagitta_m = 1.00e-3 - offset_um * 1.0e-6
+    radius_m = chord_m**2 / (8 * sagitta_m) + sagitta_m / 2
+    return 0.3 * 3.8 * radius_m
+
+stored_pt = fit_pt(0)
+for shift in (0, 100):
+    refitted_pt = fit_pt(shift)
+    print(shift, round(stored_pt, 2), round(refitted_pt, 2))
+```
+
+여기서 100 μm와 5.70 GeV는 이 세 점의 기하 구조와 보정 방향에서 나온 예다. 전체 센서를 똑같이 평행 이동하면 세 점 사이의 상대 위치가 유지되므로 반지름도 그대로다. 반대로 가운데 점이 선분에서 더 멀어지는 방향으로 움직이면 운동량은 낮아진다. 어떤 조건이 물리적으로 타당한지는 숫자가 큰 쪽이 아니라 표본에 맞는 정렬과 독립적인 검증 결과로 판단한다.
+
+## 실제 MiniAOD에서는 어떤 값을 읽는가?
+
+`pat::Muon`의 `innerTrack()`은 트래커에서 만든 트랙의 참조를 돌려준다. 아래는 `slimmedMuons`에서 읽은 `pat::Muon` 하나를 `mu`라고 했을 때의 코드다. 참조가 가리키는 트랙에 접근할 수 있는지 먼저 확인한다.
+
+```cpp
+auto const track = mu.innerTrack();
+if (track.isNonnull() && track.isAvailable()) {
+  std::cout << track->pt() << '\n';
+}
+```
+
+이 코드에는 새 센서 좌표를 만들거나 히트를 적합하는 호출이 없다. 또 `track->pt()`는 내부 트랙의 값이므로 뮤온 객체가 대표 운동량으로 선택한 `mu.pt()`와 항상 같지는 않다.
+
+실제 재적합에서는 먼저 `edmDumpEventContent`로 필요한 트랙, 히트와 연결 정보가 입력에 남아 있는지 살핀다. MiniAOD에 트랙 매개변수가 남아 있다는 사실만으로 원래 히트까지 모두 읽을 수 있다고 볼 수는 없다. 필요한 입력이 없다면 해당 정보를 보존한 데이터 단계에서 출발해야 한다. 실행 뒤에는 재적합 모듈이 만든 **새 컬렉션**을 읽었는지도 확인한다.
+
+실제 CMS 트랙 적합은 여러 층의 측정과 불확도, 자기장, 물질과의 상호작용을 다룬다. [CMS 트랙 재구성 논문](https://arxiv.org/abs/1405.6569), [MiniAOD의 저장 구조](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMiniAOD2017), [pat::Muon의 트랙 접근자](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/DataFormats/PatCandidates/interface/Muon.h)와 [트랙 보관 구현](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/DataFormats/PatCandidates/src/Muon.cc)을 함께 보면 두 처리 경로를 구별할 수 있다.

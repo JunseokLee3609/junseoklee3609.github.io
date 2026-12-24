@@ -59,7 +59,7 @@ function mount(figure) {
   const grid=select('.lab-views'),panes=grid?[...grid.querySelectorAll('canvas')]:[canvas];
   const lens=select('.cms-lens'), inclination=select('.cms-angle'), eta=inclination?.querySelector('input');
   const detector=lens&&cmsDisplay.create(panes[0],panes[1]);
-  const planeNames={event:'CMS 검출기 횡단면',xy:'횡단면',rz:'종단면',calc:'계산도'};
+  const planeNames=new Map(panes.map(pane=>[pane,pane.closest('.lab-panel')?.querySelector('span').textContent]));
   let id, lesson, flow, state, visible=false, playing=!reduced.matches, frame=0, previous=0;
   let time=0, value, slider, out, variant=0, layer=3, species=0, inputs, accept, step=-1;
   function buttons(host,labels,active,change) {
@@ -144,7 +144,7 @@ function mount(figure) {
     caption.firstElementChild.textContent=title;
     caption.lastElementChild.textContent=detail;
     for(const pane of panes){
-      const name=planeNames[pane.dataset.plane];
+      const name=planeNames.get(pane);
       const angle=detector&&!inclination.hidden&&pane.dataset.plane!=='calc'?' η '+eta.value:'';
       pane.setAttribute('aria-label',(name?name+angle+' · ':'')+title+'. '+detail);
     }
@@ -253,7 +253,9 @@ function mount(figure) {
     const values={};
     function calculate(key,n){
       values[key]=n;
-      pauseAt(step);
+      // Show the first stage affected by the change without rewinding a later result.
+      const firstStage=experiment.firstStage?.[key] ?? 0;
+      pauseAt(Math.max(step,firstStage));
       state=experiment.calculate(values);
       step=-1;
       draw();

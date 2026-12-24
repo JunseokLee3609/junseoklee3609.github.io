@@ -19,9 +19,11 @@ const comparisons = Object.entries(lessons).map(([key,mod]) => ['reco-cms-'+key,
 const declared = new Set(articles.flatMap(article=>article.scenes??[]));
 const labSets = [
   {prefix:'scope', model:'scopeLabs', draw:'drawScope', keywords:'CMS 검출기 EMTF LUT quality trigger HLT'},
-  {prefix:'track', model:'trackLabs', draw:'drawTrack', keywords:'Track Analysis 트랙'},
-  {prefix:'pme', model:'pmeLabs', draw:'drawPme', keywords:'PF 뮤온 전자'},
-  {prefix:'gjm', model:'gjmLabs', draw:'drawGjm', keywords:'광자 제트 MET'}
+  {prefix:'track', model:'trackLabs', draw:'drawTrack', event:'drawTrackEvent', keywords:'Track Analysis 트랙'},
+  {prefix:'pme', model:'pmeLabs', draw:'drawPme', event:'drawPmeEvent', keywords:'PF 뮤온 전자'},
+  {prefix:'gjm', model:'gjmLabs', draw:'drawGjm', event:'drawGjmEvent', keywords:'광자 제트 MET'},
+  {prefix:'basics', model:'basicsLabs', draw:'drawBasics', event:'drawBasicsEvent', keywords:'CMS Analysis Basics 분석 기초 CMSSW'},
+  {prefix:'cmssw', model:'cmsswLabs', draw:'drawCmssw', event:'drawCmsswEvent', keywords:'CMSSW Fundamentals 조건 데이터베이스'}
 ].filter(set=>[...declared].some(id=>id.startsWith(set.prefix+'-')));
 const modelSource = prefix=>readFileSync(`web/${prefix}-model.js`,'utf8');
 const inlineScenes = labSets.flatMap(({prefix,model,keywords})=>{
@@ -68,10 +70,10 @@ export function labBundle() {
   if (!diagram.includes(draw) || !diagram.includes('byId("ionView")')) throw Error('PbPb draw API changed');
   sources.push(diagram.replace(draw,'function draw(id,t,state,ip,canvas){').replace('byId("ionView")','canvas'));
   const web=file=>readFileSync('web/'+file+'.js','utf8');
-  const sets=labSets.map(({prefix,model,draw})=>`
+  const sets=labSets.map(({prefix,model,draw,event})=>`
     ${modelSource(prefix)}
     ${web('motion/'+prefix)}
-    inlineSets.set('${prefix}',{labs:${model},draw:${draw}${prefix==='scope'?'':',event:'+draw+'Event'}});`);
+    inlineSets.set('${prefix}',{labs:${model},draw:${draw}${event?',event:'+event:''}});`);
   const scripts=[
     readFileSync('pbpb/shared.js','utf8'),...sharedMotion.map(web),...sources,map,
     web('motion/cms-event'),web('motion/trigger'),'const inlineSets=new Map()',...sets,web('labs')
@@ -90,16 +92,18 @@ const detectorNotes = `<details class="cms-notes"><summary>CMS Phase-1 · 설계
 
 function lab(ids, title, anchors=true) {
   const keys = ids.split(' ');
-  const inline=labSets.some(set=>ids.startsWith(set.prefix+'-'));
+  const inline=labSets.find(set=>ids.startsWith(set.prefix+'-'));
   const detector=/^(response|tracks|vertex|reco|analysis)-cms(?:-|$)/.test(ids);
   const projections=detector||projected.has(ids);
   // Micrometre-scale vertex projections show a local fit, not the tracker itself.
   const local=['track-dca','track-prompt','track-kinfit'].includes(ids);
-  const event=/^(track|pme|gjm)-/.test(ids)&&(!projections||local);
+  const event=inline?.event&&(!projections||local);
   const views=[];
-  if(event)views.push(['event','CMS 횡단면']);
+  const alongBeam=ids==='basics-trigmatch'||ids==='basics-genmatch';
+  if(event)views.push(['event',alongBeam?'CMS 종단면 · R–z':'CMS 횡단면']);
+  if(ids==='cmssw-refit')views.push(['sensor','트래커 센서 확대']);
   if(projections)views.push(['xy',local?'횡단면 확대':'횡단면'],['rz',local?'종단면 확대':'종단면']);
-  if(views.length)views.push(['calc','계산도']);
+  if(views.length)views.push(['calc',ids==='cmssw-refit'?'곡률 계산':'계산도']);
   const panels=views.map(([key,name])=>
     `<div class="lab-panel" data-panel="${key}"><span>${name}</span>
       <canvas data-plane="${key}"${detector&&key!=='calc'?' class="cms-section"':''} width="440" height="288" role="img" aria-label="${name} · ${esc(title)}"></canvas>

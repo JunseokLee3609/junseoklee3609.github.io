@@ -1,0 +1,64 @@
+---
+topic: CMSSW 기초
+series: CMSSW Fundamentals
+chapter: "01"
+order: 21.1
+english: Event and EventSetup in CMSSW
+summary: 같은 채널의 신호는 사건마다 달라지지만 신호에서 뺄 기준값은 여러 사건이 공유한다. 두 값을 어디서 읽는지 살펴본다.
+scenes: [cmssw-setup]
+---
+
+# Event와 EventSetup은 무엇이 다른가?
+
+전자기 열량계(ECAL)의 한 채널에서 252라는 숫자를 읽었다. 입자가 남긴 신호도 252일까? 전자 회로는 입자가 지나가지 않아도 일정한 값 근처를 읽는다. 이 기준값을 **페데스털(pedestal)**이라고 한다. 기준값이 204라면 신호는 같은 단위로 48이다.
+
+CMS의 소프트웨어인 CMSSW에서는 두 수를 서로 다른 곳에서 읽는다. **Event**에는 그 사건에서 측정하거나 재구성한 결과가 들어 있다. **EventSetup**은 그 사건을 처리할 때 유효한 검출기 조건과 기하 구조, 자기장 등의 정보를 제공한다. 기준값 204가 언제까지 유효한지 판단하는 일도 이 구분에서 시작한다.
+
+<!-- lab: cmssw-setup -->
+
+## 사건 번호를 바꾸고, 그다음 Run을 바꿔 보자
+
+그림 왼쪽의 세 막대는 같은 채널에서 서로 다른 사건의 한 시각에 읽은 값이다. 신호를 숫자로 바꾸는 장치인 ADC의 눈금으로 표시했다. 오른쪽은 Run 번호에 따라 사용할 기준값을 찾는 표다. Run은 CMS가 데이터를 수집한 한 운전 구간을 가리킨다.
+
+1. **결과**를 누른다. Run 200의 사건 1은 $252-204=48$이다. 사건 2를 누르면 $263-204=59$가 된다. 바뀐 것은 왼쪽 신호다.
+2. 사건 1을 다시 고르고 Run을 159로 옮긴다. 이번에는 $252-200=52$다. Run 160으로 한 칸 옮기면 기준값이 204로 바뀌면서 결과가 48로 내려간다.
+
+두 번째 비교에서는 조건의 효과만 보려고 같은 세 신호를 서로 다른 Run에 넣었다. 실제로는 Run 번호가 다르면 사건 번호가 같아도 다른 사건이다. CMS에서는 보통 **Run, 루미노시티 블록, 사건 번호** 세 값으로 사건을 식별한다.
+
+이 시리즈의 Run 100–299, `GT_A`, `GT_B`와 네 자릿수 미만의 신호값은 설명용이다. 실제 검출기에서는 여러 시각의 표본과 이득 설정을 함께 사용한다. 한 표본에서 기준값을 뺀 결과가 곧바로 입자의 에너지인 것은 아니다.
+
+## 분석 모듈이 두 값을 요청하는 방법
+
+[앞 시리즈의 InputTag](cms-provenance.qmd)는 어느 모듈이 만든 사건 산출물을 읽을지 지정했다. 여기서는 ECAL 배럴을 해독한 모듈의 출력 `ecalDigis:ebDigis`가 그 예다. 기준값은 모듈 이름으로 찾지 않는다. 필요한 C++ 자료형 `EcalPedestals`와 이를 제공하는 레코드 `EcalPedestalsRcd`를 지정한다.
+
+아래는 CMSSW 14 계열에서 사건을 읽는 `EDAnalyzer` 클래스에 넣는 코드 조각이다. 토큰은 모듈이 무엇을 읽을지 미리 등록하고 돌려받는 식별자다. 입력 파일이나 앞서 실행한 모듈이 배럴 Digi를 제공해야 하고, 작업 설정에는 해당 검출기 조건이 있어야 한다.
+
+```cpp
+edm::EDGetTokenT<EBDigiCollection> ebToken_ =
+    consumes<EBDigiCollection>(edm::InputTag("ecalDigis", "ebDigis"));
+edm::ESGetToken<EcalPedestals, EcalPedestalsRcd> pedToken_ = esConsumes();
+
+void analyze(edm::Event const& event,
+             edm::EventSetup const& setup) override {
+  auto const& digis = event.get(ebToken_);
+  auto const& pedestals = setup.getData(pedToken_);
+  if (digis.size() == 0) return;
+
+  EBDataFrame frame(digis[0]);
+  if (frame.size() == 0) return;
+  auto const sample = frame.sample(0);
+  if (sample.gainId() != 1) return;  // gain ×12 only
+  auto const ped = pedestals.find(frame.id().rawId());
+  if (ped == pedestals.end()) return;
+  std::cout << event.id() << "  "
+            << sample.adc() - ped->mean_x12 << '\n';
+}
+```
+
+먼저 `event.get`으로 표본을 읽고 `setup.getData`로 기준값 모음을 얻는다. 둘을 연결하는 열쇠는 채널 번호 `frame.id().rawId()`다. 같은 채널에서도 이득이 다르면 기준값이 달라질 수 있어 여기서는 12배 이득만 골랐다.
+
+## EventSetup을 매번 부르면 데이터베이스도 매번 읽을까?
+
+여러 사건에 같은 조건이 유효하면 프레임워크는 이미 준비한 데이터를 재사용할 수 있다. `ESSource`는 외부에서 조건과 그 유효 구간을 제공할 수 있고, `ESProducer`는 다른 조건들을 입력으로 받아 새 객체를 만들 수 있다. 예를 들어 정렬 상수와 이상적인 검출기 구조로 센서 위치를 계산한 뒤, 트랙 재구성 모듈은 그 기하 구조를 요청한다.
+
+[CMS WorkBook §2.3](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookCMSSWFramework)과 [§4.1.1의 EventSetup](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMoreOnCMSSWFramework#EventSetupLink)은 이 구분과 유효 구간을 설명한다. 실제 코드는 [ECAL Digi 생산 모듈](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/EventFilter/EcalRawToDigi/plugins/EcalRawToDigi.cc), [기준값 자료형](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/CondFormats/EcalObjects/interface/EcalPedestals.h), [EventSetup의 getData](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/FWCore/Framework/interface/EventSetup.h)에서 확인할 수 있다.

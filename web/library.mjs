@@ -8,7 +8,7 @@ export const library = {title:'Library',route:'library',href:'library.html'};
 export const explorePage = {title:'Explore',route:'explore',href:'explore.html'};
 export const about = {title:'About',route:'about',href:'about.html'};
 const areas = [
-  ['실험물리','atom',['검출기와 트리거','사건 재구성','중이온 물리','가속기와 빔']],
+  ['실험물리','atom',['검출기와 트리거','사건 재구성','CMS 분석 기초','CMSSW 기초','중이온 물리','가속기와 빔']],
   ['이론물리','wave',['양자장론','QCD']],
   ['수학','math',['수학']], ['프로그래밍','code',['프로그래밍']]
 ];
@@ -35,7 +35,7 @@ export function bookshelf(page, root) {
   }).join('');
   return `<aside class="shelf"><button class="tree-switch" aria-controls="tree" aria-expanded="false">${icon('rows')} 주제 목차 ${icon('down')}</button>
     <nav id="tree" aria-label="주제 목차">${title}${tree}
-    ${series.length?`<div class="shelf-extra"><a class="shelf-title" href="${root}series.html">${icon('papers')}독서 노트</a>${series.map(g=>link(g)).join('')}</div>`:''}
+    ${series.length?`<div class="shelf-extra"><a class="shelf-title" href="${root}series.html">${icon('papers')}시리즈</a>${series.map(g=>link(g)).join('')}</div>`:''}
     <div class="shelf-extra">${link({href:'topics.html'},'전체 주제')}${link({href:'references.html'},'참고 문헌')}</div></nav></aside>`;
 }
 

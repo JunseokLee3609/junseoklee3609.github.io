@@ -1,0 +1,69 @@
+---
+topic: CMS 분석 기초
+series: CMS Analysis Basics
+chapter: "02"
+order: 20.2
+english: One CMS event in AOD, MiniAOD and NanoAOD
+summary: 한 사건의 뮤온과 전자를 따라가며 트랙 참조와 운동량 열의 차이를 보고, NanoAOD에서 연결된 제트를 안전하게 찾는다.
+scenes: [basics-formats]
+---
+
+# 같은 사건이 AOD, MiniAOD, NanoAOD에서 어떻게 달라질까?
+
+NanoAOD에서 뮤온의 횡운동량 $p_\mathrm{T}$를 읽었다. 그 뮤온의 트랙도 꺼낼 수 있을까? 계산한 값을 저장하는 것과 계산에 쓴 객체를 보존하는 것은 다르다.
+
+왼쪽은 뮤온 두 개와 전자 한 개가 있는 가상 사건이다. 각 파일에서 복원한 그림이 아니라 같은 후보를 알아보기 위한 개략도다. 형식 버튼을 눌러 오른쪽의 트랙과 운동량이 어떻게 달라지는지 비교한다. 컬렉션과 열 이름은 CMS의 예이고 수치는 모두 연습용이다.
+
+<!-- lab: basics-formats -->
+
+기본값인 **뮤온 0번**의 $p_\mathrm{T}$는 42 GeV다. AOD와 MiniAOD에서는 객체의 `pt()`를 호출하고, NanoAOD에서는 `Muon_pt[0]`을 읽는다. 하한을 25에서 42 GeV로 올려도 통과하지만 43 GeV에서는 탈락한다. 달라진 것은 분석 조건이지 저장된 운동량이 아니다.
+
+## 객체와 참조가 열로 바뀐다
+
+**AOD**(Analysis Object Data)는 재구성 결과 중 분석에 쓸 객체와 관련 정보를 담는다. 예를 들어 `muons` 컬렉션의 원소는 `reco::Muon`이다. 그림에서는 `innerTrack()`이 `generalTracks`의 트랙을 가리킨다. 전자는 `gedGsfElectrons`의 `reco::GsfElectron`에서 `gsfTrack()`을 따라간다. 트랙 참조가 있어도 원래 검출기 히트가 모두 남았다는 뜻은 아니다.
+
+**MiniAOD**는 후보를 선별하고 정보를 줄여 분석용 객체로 저장한다. `slimmedMuons`와 `slimmedElectrons`의 원소는 각각 `pat::Muon`과 `pat::Electron`이다. 그림처럼 관련 트랙을 객체에 담아 둘 수도 있다. 별도로 `packedPFCandidates` 같은 압축된 입자흐름 후보 모음도 있다. 어느 세부 정보가 남는지는 후보와 제작 설정에 달려 있다.
+
+**NanoAOD**를 만들 때는 CMSSW가 MiniAOD에서 후보를 골라 필요한 값을 [FlatTable](https://github.com/cms-sw/cmssw/blob/CMSSW_10_6_18/DataFormats/NanoAOD/interface/FlatTable.h)이라는 표로 만든다. ROOT 파일의 `Events` 트리에서 한 항목은 한 사건이고, 브랜치(branch)는 `Muon_pt` 같은 데이터 열이다. 이 사건에서는 `nMuon = 2`, `Muon_pt = [42, 16]`, `Muon_charge = [-1, 1]`이다. 같은 위치의 값끼리 한 뮤온을 기술한다. 트랙에서 계산한 `Muon_dxy` 같은 값이 있어도 `reco::Track` 객체 자체가 남는 것은 아니다.
+
+이 예에서만 세 형식의 후보 순서와 운동량을 고정했다. 실제로는 선별, 보정, 저장 정밀도가 달라질 수 있다. 충돌 자료의 사건을 대조할 때는 파일의 행 번호 대신 `run`, `luminosityBlock`, `event`를 확인한다. 사건이 같아도 두 컬렉션의 0번이 같은 입자라는 보장은 없다.
+
+## 제트가 없는 경우와 후보가 없는 경우
+
+‘제트 연결’은 하한으로 후보를 거르기 전에 저장된 연결을 보여 준다. `Muon_jetIdx`는 뮤온 번호가 아니라 **같은 사건의 제트 배열에서 찾을 번호**다. 이 예의 `Jet_pt`는 `[74, 53]` GeV다.
+
+- 뮤온 0번은 `Muon_jetIdx[0] = 1`이므로 `Jet_pt[1]`은 53 GeV다. 뮤온 1번은 값이 `-1`이다. 연결된 제트가 없다는 표시다. 파이썬에서 그대로 `Jet_pt[-1]`을 읽으면 엉뚱하게도 53 GeV가 나온다.
+- 전자 0번은 `Electron_pt[0] = 28` GeV이고 `Electron_jetIdx[0] = 0`이므로 제트는 74 GeV다. 전자 1번으로 바꾸면 `nElectron = 1`이라 후보부터 없다. 이때는 `Electron_jetIdx[1]`을 읽지 않는다.
+
+## 실제 파일에서 확인하기
+
+AOD와 MiniAOD에서는 [CMS 사건 데이터 모델](https://cms-opendata-guide.web.cern.ch/cmssw/cmsswdatamodel/)에 따라 컬렉션을 찾는다. CMSSW 환경에서 `edmDumpEventContent file.root`로 저장된 자료형과 모듈 이름을 확인한다. AOD 뮤온이라면 분석 모듈의 생성자에서 `consumes<reco::MuonCollection>`에 `edm::InputTag("muons")`를 넘겨 토큰을 받는다. MiniAOD라면 자료형과 이름을 함께 `pat::MuonCollection`, `slimmedMuons`로 바꾼다.
+
+사건마다 `getByToken`으로 컬렉션을 읽고 핸들의 `isValid()`를 확인한다. 트랙 참조는 `isNonnull()`이고 `isAvailable()`일 때만 따라간다. 참조가 비어 있지 않아도 가리키는 대상이 파일에 없을 수 있기 때문이다.
+
+NanoAOD는 `uproot`와 `awkward`를 설치한 뒤 로컬 파일 이름을 아래에 넣어 읽을 수 있다. `prefix`를 `"Electron"`으로 바꾸면 전자를 읽는다. 먼저 후보 번호 `i`를, 그다음 제트 번호 `j`를 검사한다.
+
+```python
+import uproot
+
+prefix, i = "Muon", 0
+pt, link = prefix + "_pt", prefix + "_jetIdx"
+with uproot.open("nano.root") as f:
+    events = f["Events"].arrays([pt, link, "Jet_pt"],
+                                entry_stop=10, library="ak")
+
+for event in events:
+    if not 0 <= i < len(event[pt]):
+        print("후보 없음")
+        continue
+    j = int(event[link][i])
+    jets = event["Jet_pt"]
+    jet_pt = jets[j] if 0 <= j < len(jets) else None
+    print(float(event[pt][i]), jet_pt)
+```
+
+출력은 후보와 제트의 $p_\mathrm{T}$ 순서다. `None`은 제트 운동량을 읽지 않았다는 뜻이지 0 GeV가 아니다. 실제 파일의 결과는 연습용 사건과 다르다.
+
+## 원문과 제작 설정
+
+[WorkBook 데이터 형식](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookDataFormats)과 [Run 2 MiniAOD](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMiniAOD2017)에서 객체와 저장 범위를, [WorkBook NanoAOD](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookNanoAOD)에서 파일 구조를 확인할 수 있다. CMSSW 10_6_18의 [뮤온 표](https://github.com/cms-sw/cmssw/blob/CMSSW_10_6_18/PhysicsTools/NanoAOD/python/muons_cff.py)와 [전자 표](https://github.com/cms-sw/cmssw/blob/CMSSW_10_6_18/PhysicsTools/NanoAOD/python/electrons_cff.py)에서 `jetIdx`를 찾으면 연결이 없을 때 어떤 값을 쓰는지 볼 수 있다.

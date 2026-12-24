@@ -1,0 +1,57 @@
+---
+topic: CMS 분석 기초
+series: CMS Analysis Basics
+chapter: "03"
+english: Event data model and provenance
+summary: 같은 이름의 트랙 모음 두 개를 InputTag로 구별하고, 사건의 처리 순서와 각 모듈이 실제로 읽은 입력을 비교한다.
+order: 20.3
+scenes: [basics-provenance]
+---
+
+# ROOT 파일의 객체는 누가 만들었을까?
+
+한 사건의 트랙을 두 번 재구성해 두 결과를 모두 저장했다. 두 트랙 모음의 이름이 모두 `tracks:fit`이라면 어느 쪽을 읽게 될까?
+
+CMS의 **사건 데이터 모형**(Event Data Model, EDM)에서 모듈이 사건에 넣은 트랙 모음 전체가 하나의 산출물(EDProduct)이다. 어떤 모듈이 어떤 설정과 입력으로 산출물을 만들었는지 알려 주는 기록을 **provenance**라 한다. 여기서 출처를 추적하는 단위는 개별 트랙이 아니라 모음이다.
+
+## 두 모음 중 하나 고르기
+
+다음은 가상의 사건이다. `RECO`에서 히트로 트랙을 만들고 `BEAM`에서 빔 위치를 구한 뒤 `REFIT`에서 트랙을 다시 적합한다. 위쪽 선은 처리 순서, 아래쪽 화살표는 입력에서 산출물로 가는 방향이다. 곡선은 트랙을 나타내는 그림이며 실제 적합 결과가 아니다.
+
+<!-- lab: basics-provenance -->
+
+1. 기본값 `fit` · `자동` · `트랙만`에서 **태그 조회**를 누른다. `tracks:fit`은 `tracks:fit:REFIT`을 고른다. **부모 추적**에서 직접 부모는 `tracks:fit:RECO` 하나다. `hits::RECO`는 그 트랙을 거친 간접 입력이다.
+2. `트랙 + 빔 위치`로 바꾼다. 처리 순서와 선택한 트랙의 이름은 그대로지만 `spot::BEAM`도 읽었으므로 직접 부모가 두 개다.
+3. 프로세스를 `RECO`로 지정한다. 이번에는 `tracks:fit:RECO`가 선택되고 `hits::RECO`가 직접 부모다. `BEAM`을 지정하면 트랙이 없고, 다른 프로세스에서 대신 가져오지도 않는다.
+
+## 태그에서 생략할 수 있는 것
+
+`InputTag`의 순서는 **모듈 라벨:인스턴스 라벨:프로세스 이름**이다. `tracks:fit:RECO`에서 `tracks`는 설정에서 모듈에 붙인 이름이고 `fit`은 그 모듈의 출력에 붙인 이름이다. C++ 자료형은 태그 바깥에서 따로 지정한다. 실습에서는 `reco::TrackCollection`으로 고정했다.
+
+CMSSW의 Python 설정에서 `cms.InputTag("tracks", "fit", "RECO")`는 `RECO`만 지정한다. `cms.InputTag("tracks", "fit")`처럼 프로세스를 생략하면 형식과 두 라벨이 일치하는 산출물 중 처리 이력상 가장 최근 것을 찾는다. 반면 `빈 이름`과 `RECO`를 고르면 `tracks::RECO`가 된다. 빈 인스턴스 라벨은 `fit`과 다른 값이므로 이 예에서는 조회에 실패한다.
+
+## 처리 이력과 직접 부모
+
+**처리 이력**(ProcessHistory)은 사건이 거친 프로세스의 설정을 순서대로 기록한다. **부모 관계**(parentage)는 해당 사건에서 산출물을 만든 모듈이 실제로 읽은 입력 산출물과의 관계다. `BEAM`이 `REFIT` 바로 앞에 있다는 사실만으로 빔 위치를 읽었다고 결론 내릴 수 없다.
+
+CMSSW의 생산 모듈(`EDProducer`)은 생성자에서 `consumes<reco::TrackCollection>(tag)`로 입력을 선언하고 토큰을 받는다. `produces<reco::TrackCollection>("fit")`은 출력의 형식과 인스턴스 라벨을 정한다. 사건마다 `produce`에서 `event.getHandle(token)`으로 입력을 읽고 `event.put`으로 결과를 넣는다. 입력을 선언만 하고 읽지 않았다면 그 선언만으로는 부모가 되지 않는다.
+
+조회한 핸들의 `isValid()`가 참인데 모음이 비어 있다면 트랙이 0개인 결과다. 핸들이 유효하지 않다면 모음 자체를 얻지 못한 것이다.
+
+## 내 파일에서 확인하기
+
+해당 자료를 읽을 수 있는 CMSSW 환경에서 로컬 EDM ROOT 파일 이름을 `input.root` 자리에 넣는다. 일반 ROOT 히스토그램 파일은 이 실습의 대상이 아니다.
+
+```bash
+edmFileUtil input.root
+edmDumpEventContent input.root | less
+edmProvDump input.root | less
+```
+
+`edmFileUtil`로 사건 수를 확인한다. `edmDumpEventContent`에서 관심 있는 모음 한 줄을 골라 자료형과 세 라벨을 적는다. 인스턴스가 비어 있으면 빈칸도 그대로 둔다. `edmProvDump`에서 그 프로세스와 모듈 라벨을 찾아 생산 모듈의 종류와 설정을 대조한다.
+
+특정 사건에서 실제로 읽은 입력을 찾으려면 그 사건의 [ProductProvenance](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/DataFormats/Provenance/interface/ProductProvenance.h)에서 `parentage().parents()`로 부모 브랜치 식별자(`BranchID`) 목록을 읽는다. 출력 단계에서 부모 모음이나 상세 기록을 버렸다면 파일 하나만으로 전체 과정을 복원할 수는 없다.
+
+## 원문과 구현
+
+[CMS WorkBook의 EDM 파일 조사 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookEdmInfoOnDataFile)은 파일 내용을 확인하는 명령을 다룬다. CMSSW의 [InputTag](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/FWCore/Utilities/interface/InputTag.h)와 [Event](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/FWCore/Framework/interface/Event.h)에서 입력을 지정하고 읽는 인터페이스를 볼 수 있다. [ProcessHistory](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/DataFormats/Provenance/interface/ProcessHistory.h)와 [Parentage](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/DataFormats/Provenance/interface/Parentage.h)를 비교하면 각각 어떤 목록을 저장하는지 알 수 있다.

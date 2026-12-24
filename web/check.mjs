@@ -4,6 +4,8 @@ import './check-scope.mjs';
 import './check-track.mjs';
 import './check-pme.mjs';
 import './check-gjm.mjs';
+import './check-basics.mjs';
+import './check-cmssw.mjs';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { posts, topics, series } from './catalog.mjs';
@@ -71,8 +73,9 @@ const projectedPages=new Set([...detectorPages.map(({id})=>id),'pme-pf-block','p
 assert.equal(projectedPages.size,24);
 for(const {id,figure} of figures){
   const triple=projectedPages.has(id);
-  const event=/^(track|pme|gjm)-/.test(id)&&(!triple||['track-dca','track-prompt','track-kinfit'].includes(id));
+  const event=/^(track|pme|gjm|basics|cmssw)-/.test(id)&&(!triple||['track-dca','track-prompt','track-kinfit'].includes(id));
   const planes=triple?['xy','rz','calc']:event?['calc']:[];
+  if(id==='cmssw-refit')planes.unshift('sensor');
   if(event)planes.unshift('event');
   assert.deepEqual([...figure.matchAll(/data-plane="(\w+)"/g)].map(m=>m[1]),planes,id);
   assert.equal(figure.match(/<canvas/g)?.length,planes.length||1,id);
@@ -119,7 +122,20 @@ for (const p of posts) {
   if (p.scenes) assert(body.includes('<canvas') && !body.includes(simulator+'#'), p.href);
 }
 assert.equal(new Set(sceneEntries.map(s=>s.href)).size,sceneEntries.length,'Duplicate scene ID');
-assert.equal(sceneEntries.filter(s=>!s.english.match(/^(track|pme|gjm|scope)-/)).length,27);
+assert.equal(sceneEntries.filter(s=>s.topic!=='본문 실습').length,27);
+for(const [title,prefix,chapters] of [
+  ['CMS Analysis Basics','basics',['silicon','formats','provenance','trigmatch','genmatch']],
+  ['CMSSW Fundamentals','cmssw',['setup','conditions','iov','globaltag','refit']]
+]){
+  const group=series.find(item=>item.title===title);
+  const list=read('_site/'+group.href);
+  assert.deepEqual(group.items.map(p=>p.scenes[0]),chapters.map(key=>prefix+'-'+key));
+  for(const page of group.items){
+    const [scene]=page.scenes;
+    assert.equal(routes[scene]?.href,page.href);
+    assert(list.includes('href="../'+page.href+'#'+scene+'"'),scene);
+  }
+}
 assert(read('_site/notes/cms-detector.html').includes('<strong>픽셀(Pixel)</strong>은'));
 for(const key of ['detector','lut','quality','hlt']){
   const href=key==='detector'?'notes/cms-detector.html':'notes/cms-trigger-muon.html';

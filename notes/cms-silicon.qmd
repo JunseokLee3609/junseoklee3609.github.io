@@ -1,0 +1,56 @@
+---
+topic: CMS 분석 기초
+series: CMS Analysis Basics
+chapter: "01"
+order: 20.1
+english: Simulation and digitization in a silicon strip sensor
+summary: 같은 에너지를 잃어도 전하가 두 스트립에 나뉘면 양쪽 신호가 모두 문턱 아래로 내려갈 수 있다. 남은 채널로 위치를 다시 구한다.
+scenes: [basics-silicon]
+---
+
+# 실리콘 센서를 지나도 왜 히트가 없을까?
+
+실리콘 센서에 가느다란 전극인 스트립이 나란히 있다. 하전 입자가 스트립 중심을 지날 때는 히트가 생기지만 경계 근처에서는 같은 에너지를 남겨도 히트가 사라질 수 있다. 전하가 두 스트립으로 나뉘면 **각 채널의 신호**가 모두 저장 문턱에 못 미칠 수 있기 때문이다.
+
+모의실험이 기록한 통과 위치와 에너지 손실을 **SimHit**, 판독 신호로부터 다시 추정한 위치를 **RecHit**라고 한다. 아래에서 ‘RecHit’를 고르고 잡음을 끈 채 문턱을 61 ADC로 올린다. 통과 위치를 40 μm에서 0 μm로 옮기면 무엇이 달라질까?
+
+<!-- lab: basics-silicon -->
+
+파란 선은 입자의 경로다. 센서 아래 숫자는 스트립 중심의 위치(μm), 막대 높이는 채널별 신호다. 주황색 점선이 문턱이다. ×가 붙은 채널은 비교를 위해 버리기 전 신호를 옅게 표시했다. 마지막 단계에서 아래쪽 파란 눈금은 통과 위치, 초록색 원은 재구성 위치다.
+
+## 두 채널이 한 위치를 정하는 법
+
+이 모형에서는 실리콘에서 36 keV를 잃으면 전자·정공 쌍이 10,000개 생긴다고 가정한다. 한 쌍당 평균 3.6 eV다. 전자 100개에 해당하는 전하를 아날로그·디지털 변환기(ADC)의 한 눈금으로 잡으면 전체 신호는 100 ADC다.
+
+스트립 중심 간격은 100 μm다. 두 중심 사이에서 오른쪽으로 간 거리의 비율만큼 오른쪽 스트립에 전하를 배분한다. 기본 위치 40 μm에서는 중심이 0 μm와 100 μm인 스트립에 각각 60, 40 ADC가 걸린다.
+
+에너지 손실로부터 판독 장치가 내놓을 디지털 신호를 모사하는 과정이 **디지타이제이션**이다. 이 모형에서는 문턱 미만의 값을 버리고(zero suppression), 남은 채널 번호와 ADC 값을 **Digi**로 저장한다.
+
+연속한 채널의 Digi를 한 **클러스터**로 묶는다. 기본 문턱 40 ADC에서는 문턱과 같은 값도 남아 두 채널이 한 클러스터가 된다. ADC 값을 가중치로 쓰면 전하 중심은 다음과 같다.
+
+$$
+x_{\rm rec}=\frac{0\times60+100\times40}{60+40}\,\mu\mathrm{m}=40\,\mu\mathrm{m}.
+$$
+
+문턱만 **41 ADC**로 올리면 60 ADC 하나만 남아 재구성 위치가 0 μm로 옮겨 간다. **61 ADC**에서는 둘 다 사라진다. 이때는 위치가 0인 히트와 달리 **히트 자체가 없다**. 입자가 0 μm를 지나면 한 채널에 100 ADC가 모여 같은 문턱을 넘는다.
+
+## 잡음이 히트를 하나 더 만들 때
+
+통과 위치를 40 μm로 되돌리고 ‘고정 잡음’을 고른다. 왼쪽부터 늘 같은 값 $(+5,-2,-3,+3,-1)$ ADC를 더하고 음수는 0으로 둔다. 문턱이 41 ADC라면 57, 43 ADC가 남아 위치는 43 μm다.
+
+문턱을 **5 ADC**로 낮추면 맨 왼쪽의 잡음도 살아남는다. 그 옆 채널은 비어 있으므로 이 신호를 기존 클러스터에 더하지 않는다. SimHit는 하나인데 RecHit는 −200 μm와 43 μm에 하나씩 생긴다. 이 중 −200 μm의 히트는 입자가 아니라 잡음이 만들었다.
+
+## CMSSW에서는 무엇을 확인할까?
+
+[CMS WorkBook의 시뮬레이션과 디지타이제이션](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookSimDigi)은 입자 수송과 전자 장치의 응답 모사를 구분한다. CMSSW에서 [PSimHit](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/SimDataFormats/TrackingHit/interface/PSimHit.h)의 `entryPoint()`와 `exitPoint()`는 센서의 국소 좌표이고 `energyLoss()`의 단위는 GeV다. [스트립 디지타이저](https://github.com/cms-sw/cmssw/tree/CMSSW_14_0_14/SimTracker/SiStripDigitizer)는 전하 수집과 판독 응답을 모사한다. 억제 후의 [SiStripDigi](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/DataFormats/SiStripDigi/interface/SiStripDigi.h)에서는 `strip()`과 `adc()`를 읽는다.
+
+실제 [CMS 스트립 재구성](https://arxiv.org/abs/1405.6569)에서는 채널 잡음을 기준으로 클러스터의 씨앗과 이웃 채널, 클러스터 전체에 서로 다른 조건을 적용한다. 위치 추정에는 자기장 속 전하의 이동도 고려한다. 위의 선형 분배와 단일 문턱은 이 차이를 생략한 연습용 규칙이다.
+
+CMSSW 환경에서 `input.root`를 확인할 모의 사건 EDM 파일명으로 바꿔 실행한다.
+
+```bash
+edmDumpEventContent input.root |
+  grep -E 'PSimHit|SiStripDigi|SiStripCluster|SiStripRecHit'
+```
+
+출력에서 자료형과 생산 모듈 이름을 짝지어 본다. `PSimHit` 중에는 다른 검출기도 있으므로 인스턴스 이름에서 `TrackerHits`를 찾는다. 이 명령은 파일에 저장된 컬렉션을 보여 줄 뿐이다. Digi 컬렉션이 저장되지 않은 파일과 특정 사건에서 Digi가 하나도 없는 경우는 구별해야 한다.

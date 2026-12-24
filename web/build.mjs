@@ -33,6 +33,7 @@ function postList(items, root, inSeries = false, heading = 'h2') {
       <${heading}>${esc(p.title)}</${heading}><p>${esc(p.summary)}</p>
       ${inSeries && p.formula ? `<span class="formula">${math(p.formula)}</span>` : ''}
     </a>
+    ${p.series && p.scenes?.length===1 ? `<a class="lab-shortcut" href="${root}${esc(p.href)}#${esc(p.scenes[0])}" aria-label="${esc(p.title)} 실습 열기">실습 열기 ${icon('next')}</a>` : ''}
   </li>`).join('')}</ol>`;
 }
 function archive(page, root) {
