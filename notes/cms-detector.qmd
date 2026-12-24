@@ -1,7 +1,7 @@
 ---
 topic: 검출기와 트리거
-subtopic: 검출기 구조
-english: The CMS Detector
+subtopic: 입자별 검출기 반응
+english: Particle Response in CMS
 summary: 뮤온과 파이온이 트래커에서 똑같이 휘어도 열량계와 뮤온 검출기에 서로 다른 흔적을 남기는 이유를 살펴본다.
 order: 0
 scenes: [scope-detector]

@@ -111,7 +111,7 @@ function documentFor(page) {
 <script defer src="${root}search-data.js"></script>
 <script defer src="${root}reader.js"></script>
 <link rel="stylesheet" href="${root}labs.css">
-${page===explorePage||page.scenes?.length?`<script defer src="${root}labs.js"></script>`:''}
+${page===explorePage||page.hardware||page.scenes?.length?`<script defer src="${root}labs.js"></script>`:''}
 </head>
 <body id="top">
 <a class="skip" href="#main">본문으로 이동</a>

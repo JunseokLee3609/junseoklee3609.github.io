@@ -89,7 +89,7 @@ export function labBundle() {
     inlineSets.set('${prefix}',{labs:${model},draw:${draw}${event?',event:'+event:''}});`);
   const scripts=[
     readFileSync('pbpb/shared.js','utf8'),...sharedMotion.map(web),...sources,map,
-    web('motion/cms-event'),web('motion/trigger'),'const inlineSets=new Map()',...sets,web('labs')
+    web('motion/cms-event'),web('motion/trigger'),'const inlineSets=new Map()',...sets,web('motion/hardware'),web('labs')
   ];
   return '(()=>{\n"use strict";\nconst preferences={language:"ko"},tr=s=>s;\n'+
     scripts.join('\n;\n')+'\n})();';
@@ -180,7 +180,35 @@ function lab(ids, title, {beam=false,focus}={}) {
   </figure>`;
 }
 
+function hardwareGuide(html) {
+  const parts=models.get('scope-detector').parts;
+  const entries=[];
+  const body=html.replace(/<!-- hardware: (\w+) -->/g,(_,key)=>{
+    const [name,code,author,subject,principle]=parts[key];
+    const number=entries.length+1;
+    entries.push(`<a href="#section-${number}">${name}</a>`);
+    return `<figure class="hardware" data-hardware="${key}" aria-label="${name}">
+      <div class="hardware-views">
+        <div><div class="lab-bar"><strong>${name} · CMS 종단면</strong></div>
+          <canvas data-section role="img" aria-label="CMS에서 ${name}의 위치"></canvas>
+        </div>
+        <div><a href="https://cds.cern.ch/images/CMS-PHO-${code}">
+          <img src="../figures/cms/CMS-PHO-${code}.jpg" loading="lazy" alt="${esc(subject)}">
+          ${esc(subject)} ↗ <span>© CERN${author?' · '+esc(author):''}</span>
+        </a></div>
+      </div>
+      <div class="lab-bar"><strong>${name} · 작동 원리</strong>
+        <button type="button" data-play aria-label="${name} 작동 원리 재생">재생</button>
+      </div>
+      <canvas data-mechanism role="img" aria-label="${esc(principle)}"></canvas>
+      <input type="range" min="0" max="1000" value="0" data-timeline aria-label="${name} 작동 원리 재생 위치">
+    </figure>`;
+  });
+  return body.replace('<!-- hardware-index -->',`<nav class="hardware-links" aria-label="장치별 바로가기">${entries.join('')}</nav>`);
+}
+
 export function embedLabs(page,html) {
+  if(page.hardware)return hardwareGuide(html);
   const found = [];
   const result = html.replace(/<!-- (focus|lab): ([^\n]+?) -->/g,(_,kind,ids,offset)=>{
     if(kind==='focus')return focusLab(page,ids);
@@ -204,7 +232,8 @@ export function embedLabs(page,html) {
 export function explore() {
   const branch = `<aside class="branch"><strong>충돌 신호는 어디로 갈까?</strong>
     <p>검출기 신호로 저장할 사건을 고르고 입자를 재구성합니다. 충돌하지 않고 링에 남은 빔의 경로는 ‘10 빔 덤프’ 탭에서 볼 수 있습니다.</p>
-    <a href="notes/cms-detector.html#scope-detector">CMS 단면과 실물 사진 ${icon('next')}</a>
+    <a href="notes/cms-hardware.html">CMS 검출기 · 장치별 구조와 원리 ${icon('next')}</a>
+    <a href="notes/cms-detector.html">입자별 검출기 반응 ${icon('next')}</a>
     <a href="notes/cms-trigger.html">검출기와 트리거 ${icon('next')}</a>
     <a href="notes/cms-trigger-muon.html">L1과 HLT의 뮤온 선택 ${icon('next')}</a>
     <a href="topics.html#reco">사건 재구성 (RECO) ${icon('next')}</a></aside>`;
@@ -243,6 +272,7 @@ export function explore() {
       }).join('')}
     </div>
     <div class="beam-end"><small>교육용 모형 · 장치의 크기와 진행 시간은 실제 비율과 다르다.</small>
+      <a href="notes/cms-hardware.html">CMS 검출기 ${icon('next')}</a>
       <a href="references.html">참고 문헌 ${icon('next')}</a></div>
   </article>`;
 }

@@ -6,6 +6,7 @@ import { esc } from './render.mjs';
 export const topicIndex = { href:'topics.html', title:'Topics', route:'topics' };
 
 const subjects = new Map([
+  ['CMS 검출기', ['hardware', 'CMS · Detector systems']],
   ['검출기와 트리거', ['trigger', 'CMS · Detector, Trigger & DAQ']],
   ['사건 재구성', ['reco', 'CMS · RECO']],
   ['CMS 분석 기초', ['analysis-basics', 'CMS Analysis Basics']],

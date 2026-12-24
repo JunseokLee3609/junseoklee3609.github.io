@@ -1,4 +1,42 @@
 // References and scope of each reduction: cms-detector.qmd and cms-trigger-muon.qmd.
+// A focus determines which part of the flight gets more screen time.
+// Only the particle model determines the end of the trajectory.
+function detectorFlight(state,stage,t){
+  const {focus,stop,ends}=state;
+  const firstScene=focus&&stage===focus.first;
+  // If the particle showers before the selected layer, show that shower instead.
+  if(firstScene)stage=Math.min(stage,stop);
+  let current=Math.min(stage,stop);
+  let progress=stage>stop?1:t;
+  const leadIn=firstScene&&stage>0;
+  const followThrough=focus&&stage===focus.end-1&&stage<stop;
+  if(leadIn||followThrough){
+    const enter=leadIn ? .22 : 0;
+    const leave=followThrough ? .54 : 1;
+    if(t<enter){
+      const distance=ends[stage-1]*t/enter;
+      current=ends.findIndex(end=>distance<=end);
+      const start=ends[current-1]??0;
+      progress=(distance-start)/(ends[current]-start);
+    }else if(t>leave){
+      const tail=(t-leave)/(1-leave);
+      const next=stage+1;
+      const exit=stop===3 ? 1 : .58;
+      const distance=ends[stage]+(ends[stop]-ends[stage])*Math.min(1,tail/exit);
+      current=next;
+      while(current<stop&&distance>ends[current])current++;
+      const start=ends[current-1];
+      progress=(distance-start)/Math.max(1e-9,ends[current]-start);
+      if(current===stop&&stop<3)progress=tail>=exit?tail:progress*.58;
+    }else progress=(t-enter)/(leave-enter);
+  }
+  const absorbed=current===stop&&stop<3;
+  const u=absorbed?Math.min(1,progress/.58):progress;
+  const start=ends[current-1]??0;
+  const distance=u>=1?ends[current]:start+(ends[current]-start)*u;
+  return {current,progress,absorbed,u,distance};
+}
+
 const scopeLabs = (()=>{
   const slider=(key,name,min,max,value,step=1,unit='')=>({key,name,min,max,step,value,unit});
   const choice=(key,name,options,value=0)=>({key,name,options,value});
@@ -21,7 +59,7 @@ const scopeLabs = (()=>{
     name:'CMS 안에서 입자가 남긴 흔적',projections:true,parts,
     labels:['트래커','ECAL','HCAL','뮤온 계통'],
     controls:[choice('species','입자',['μ⁺','μ⁻','광자','π⁺']),slider('eta','방향 η',-2.4,2.4,.4,.1),slider('pt','pₜ',5,50,12,1,'GeV')],
-    calculate({species,eta,pt}){
+    calculate({species,eta,pt},focus=null){
       const q=[1,-1,0,1][species],stop=[3,3,1,2][species],phi=.83;
       // In the overlap a ray can cross both barrel and endcap stations.
       const stations=cmsGeometry.mb.length+cmsGeometry.me.length;
@@ -42,7 +80,7 @@ const scopeLabs = (()=>{
         [stop===1?'ECAL에서 종료':'HCAL · '+h,stop===1?'이 광자의 샤워는 ECAL 안에 갇힌다고 가정했다.':stop===2?'이 파이온은 HCAL에서 강한 상호작용으로 샤워를 만든다.':'뮤온은 대체로 이온화로 적은 에너지를 잃고 계속 나아간다.'],
         [stop===3?'뮤온 스테이션 교점 '+chambers.length+'개':'뮤온 계통까지 도달하지 않음',stop===3?'η를 바꾸면 배럴과 엔드캡 중 어느 쪽을 지나는지 바뀐다. 점은 이상적인 면과의 교점이다.':'실제 검출기에서는 샤워 누출이나 파이온의 비행 중 붕괴도 가능하다.']
       ];
-      return {...track,stop,ends,theta,radius,captions};
+      return {...track,stop,ends,theta,radius,captions,focus};
     }
   };
   // CMSSW_14_0_14, PtAssignmentEngineAux2017.cc: lower edges in 1/60 degree units.

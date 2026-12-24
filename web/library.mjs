@@ -8,7 +8,7 @@ export const library = {title:'Library',route:'library',href:'library.html'};
 export const explorePage = {title:'Explore',route:'explore',href:'explore.html'};
 export const about = {title:'About',route:'about',href:'about.html'};
 const areas = [
-  ['실험물리','atom',['검출기와 트리거','사건 재구성','CMS 분석 기초','CMSSW 기초','중이온 물리','가속기와 빔']],
+  ['실험물리','atom',['CMS 검출기','검출기와 트리거','사건 재구성','CMS 분석 기초','CMSSW 기초','중이온 물리','가속기와 빔']],
   ['이론물리','wave',['양자장론','QCD']],
   ['수학','math',['수학']], ['프로그래밍','code',['프로그래밍']]
 ];
@@ -51,7 +51,7 @@ export function welcome() {
     <div class="eyeline">LHC Explorer <span>/</span> PbPb</div>
     <h1>충돌에서 입자까지</h1>
     <p>납 이온이 가속기를 지나 충돌하고, 검출기에 남은 신호가 입자로 재구성되는 과정을 따라갑니다.</p>
-    <div class="cover-actions"><a class="action" href="explore.html">탐색 시작 ${icon('next')}</a><a href="notes/cms-detector.html">CMS부터 보기</a></div>
+    <div class="cover-actions"><a class="action" href="explore.html">탐색 시작 ${icon('next')}</a><a href="notes/cms-hardware.html">CMS부터 보기</a></div>
   </div></section>
   <div class="directory"><section><div class="list-head"><h2><a href="topics.html">주제별 노트</a></h2>
     <button class="density" aria-label="간단히 보기" title="간단히 보기" aria-pressed="false">${icon('rows')}${icon('grid')}</button></div>${index}</section>

@@ -187,7 +187,8 @@ function mount(figure) {
       describe(index);
     }
     if(experiment){
-      const progress=stageProgress(state.phase);
+      const continuing=experiment.parts&&index<Math.min(state.stop,first+count()-1);
+      const progress=continuing?frac(state.phase):stageProgress(state.phase);
       for(const pane of panes){
         if(pane.dataset.plane==='event'){
           const {w,c}=labPlate(pane);
@@ -268,7 +269,8 @@ function mount(figure) {
   }
   if(experiment){
     id=parts.join('-');
-    flow={labels:experiment.labels,period:3.6*experiment.labels.length};
+    const stepSeconds=experiment.parts&&focus?5.6:3.6;
+    flow={labels:experiment.labels,period:stepSeconds*experiment.labels.length};
     const values=Object.fromEntries(experiment.controls.map(c=>[c.key,c.value]));
     const selected=focus?.inputs;
     if(selected)Object.assign(values,selected);
@@ -339,3 +341,4 @@ function revealSummary(){
 window.addEventListener('hashchange',revealSummary);
 revealSummary();
 document.querySelectorAll('.experiment').forEach(mount);
+document.querySelectorAll('[data-hardware]').forEach(mountHardware);

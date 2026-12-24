@@ -115,30 +115,31 @@ function drawScope(canvas,id,s,stage,t,plane='calc'){
   const c=drawing(canvas,w,h)?.context;
   if(!c)return;
 
-  // A photon or pion stops at the front of its calorimeter. Use the rest of
-  // that stage to grow the measured cluster rather than extending its track.
-  const current=Math.min(stage,s.stop);
-  const start=s.ends[current-1]??0,finish=s.ends[current];
-  const absorbed=current<3&&current===s.stop;
-  const progress=stage>s.stop?1:t;
-  const u=absorbed?Math.min(1,progress/.58):progress;
-  const distance=mix(start,finish,u);
+  const {current,progress,absorbed,u,distance}=detectorFlight(s,stage,t);
   const tip=pointOnTrack(s.path,distance);
   const hits=s.hits.filter(p=>p.s<=distance);
   const chambers=s.stop===3?s.chambers.filter(p=>p.s<=distance):[];
   if(plane==='calc')return scopeReadout(c,w,s,tip,hits,chambers);
 
   const {component,camera}=canvas.closest('figure').dataset;
-  const selected=component??['strip','ecal','hcal',Math.abs(s.eta)>1.2?'csc':'dt'][current];
+  const tracker=tip.r<.2&&Math.abs(tip.z)<.53?'pixel':'strip';
+  const chamber=chambers.at(-1)??s.chambers[0];
+  const muon=chamber?.station==='ME'?'csc':'dt';
+  const selected=component??[tracker,'ecal','hcal',muon][current];
   const follow=camera==='follow';
   const {white,amber,cyan,muted,surface,rail,measurement}=ink;
   const full=xy?Math.min((w-18)/15.5,(h-40)/15.5):Math.min((w-12)/26.4,(h-41)/15.1);
   const span=Math.min(3.4,.48+.86*tip.r);
-  const scale=follow?Math.min(w-18,h-40)/span:full;
+  // Pull back as the muon exits the coil, keeping its earlier hits in view.
+  const exit=current===3?ease((progress-.12)/.8):0;
+  const zoom=follow?mix(Math.min(w-18,h-40)/span,full,exit):full;
+  const scale=follow?Math.min(zoom,(w-18)/Math.max(.01,2*exit*Math.abs(xy?tip.x:tip.z)),
+    (h-48)/Math.max(.01,2*exit*Math.abs(xy?tip.y:tip.r))):full;
   const origin=[w/2,h/2];
   if(follow){
-    origin[0]-=(xy?tip.x:tip.z)*scale;
-    origin[1]+=(xy?tip.y:tip.r)*scale;
+    const trackingScale=scale*(1-exit);
+    origin[0]-=(xy?tip.x:tip.z)*trackingScale;
+    origin[1]+=(xy?tip.y:tip.r)*trackingScale;
   }
   const point=(x,y)=>[origin[0]+x*scale,origin[1]-y*scale];
   const project=xy?p=>point(p.x,p.y):p=>point(p.z,p.r);
@@ -152,7 +153,7 @@ function drawScope(canvas,id,s,stage,t,plane='calc'){
     if(base.height!==canvas.height)base.height=canvas.height;
     const bg=base.getContext('2d');
     bg.resetTransform();bg.clearRect(0,0,base.width,base.height);bg.setTransform(c.getTransform());
-    view={origin,scale,selected,stamp,base};
+    view={origin,scale,selected,stamp,base,context:!!s.focus};
     const axes=motionKit(bg);
     axes.seg([7,origin[1]],[w-7,origin[1]],rail,.85);
     axes.seg([origin[0],18],[origin[0],h-18],rail,.85);

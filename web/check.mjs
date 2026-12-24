@@ -99,6 +99,15 @@ for(const {id,figure} of figures){
     assert.equal(figure.split(control).length,2,id+': '+control);
   }
 }
+const hardware=read('_site/notes/cms-hardware.html');
+assert.equal(posts.find(p=>p.href==='notes/cms-detector.html').topic,'검출기와 트리거');
+assert.equal(posts.find(p=>p.href==='notes/cms-hardware.html').topic,'CMS 검출기');
+assert(explore.includes('href="notes/cms-hardware.html"')&&explore.includes('href="notes/cms-detector.html"'));
+assert(home.includes('href="notes/cms-hardware.html">CMS부터 보기'));
+const devices=[...hardware.matchAll(/data-hardware="(\w+)"/g)].map(m=>m[1]);
+assert.deepEqual(devices,['pixel','strip','ecal','hcal','hf','coil','iron','dt','csc','rpc','gem']);
+assert.equal(hardware.match(/data-mechanism/g).length,devices.length);
+assert.equal(hardware.match(/<img src="..\/figures\/cms\/CMS-PHO-/g).length,devices.length);
 const beamPath = ['source','linac','foil','leir','ps','strip','sps','lhc','ip-cms','dump-cms'];
 const shelf = html=>html.match(/<aside class="shelf">[\s\S]*?<\/aside>/)?.[0];
 assert(shelf(explore)?.includes('aria-label="주제 목차"'));

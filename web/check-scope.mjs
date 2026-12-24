@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
 const source=['cms-geometry','scope-model'].map(name=>readFileSync('web/'+name+'.js','utf8')).join('\n');
-const {detector,lut,quality,hlt}=runInNewContext(source+';scopeLabs;');
+const {detector,lut,quality,hlt,detectorFlight}=runInNewContext(source+';({...scopeLabs,detectorFlight});');
 const simulate=(lab,changes={})=>{
   const defaults=Object.fromEntries(lab.controls.map(c=>[c.key,c.value]));
   return lab.calculate({...defaults,...changes});
@@ -11,6 +11,21 @@ const simulate=(lab,changes={})=>{
 
 for(const [,code] of Object.values(detector.parts)){
   assert(existsSync('_site/figures/cms/CMS-PHO-'+code+'.jpg'),code);
+}
+// A single-layer lesson still shows the whole flight, even after switching species.
+for(const species of [0,1,2,3]){
+  for(let first=0;first<4;first++){
+    const state=detector.calculate({species,eta:.4,pt:12},{first,end:first+1});
+    const end=state.ends[state.stop];
+    let last=0;
+    for(let frame=0;frame<=100;frame++){
+      const {distance}=detectorFlight(state,first,frame/100);
+      assert(distance>=last-1e-8&&distance<=end+1e-8,'flight cannot reverse or overshoot');
+      last=distance;
+    }
+    assert.equal(last,end);
+    if(species<2)assert.equal(state.chambers.filter(hit=>hit.s<=last).length,4);
+  }
 }
 const overlap=simulate(detector,{eta:1.2});
 assert.equal(overlap.chambers.map(c=>c.station).join(' '),'MB ME ME ME ME');
