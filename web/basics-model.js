@@ -13,7 +13,10 @@ const basicsLabs = (()=>{
       slider('threshold','문턱',5,105,40,1,'ADC'),
       choice('noise','잡음',['잡음 끔','고정 잡음'])
     ],
-    calculate({x,threshold,noise}){
+    calculate({x,threshold,noise},focus){
+      // The charge-sharing exercise stops before zero suppression.
+      const sharing=focus?.first===1&&focus.end===2&&focus.inputs&&!('threshold' in focus.inputs);
+      const passage=focus?.first===0&&focus.end===1;
       const simHit={x,energyKeV:36},pitch=100;
       const pairs=simHit.energyKeV*1000/3.6;
       const channels=[5,-2,-3,3,-1].map((offset,strip)=>{
@@ -43,7 +46,10 @@ const basicsLabs = (()=>{
         [`클러스터 ${clusters.length}개`,clusters.length>1?'비어 있는 스트립을 사이에 두고 신호가 두 묶음으로 갈라졌다.':clusters.length?'연속한 스트립의 Digi를 묶는다. 하나만 남아도 클러스터가 된다.':'남은 Digi가 없어 클러스터를 만들 수 없다.'],
         [recHits.length?`RecHit · ${positions} μm`:'RecHit 없음',recHits.length?'클러스터마다 남은 ADC 값으로 스트립 중심의 가중평균을 구한다.':'SimHit는 있지만 위치를 추정할 신호가 남지 않았다.']
       ];
-      return {simHit,pitch,pairs,threshold,channels,digis,totalADC,clusters,recHits,positions,captions};
+      const split=channels.filter(ch=>ch.share).map(ch=>ch.signal).join(' + ')+' ADC';
+      if(passage)captions[0]=['SimHit · '+x+' μm',simHit.energyKeV+' keV ÷ 3.6 eV = '+pairs.toLocaleString('en-US')+'쌍'];
+      if(sharing)captions[1]=[split,'Σ = '+pairs/100+' ADC'];
+      return {simHit,pitch,pairs,threshold,channels,digis,totalADC,clusters,recHits,positions,captions,passage,sharing,split};
     }
   };
 

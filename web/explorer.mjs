@@ -5,7 +5,16 @@ import { esc } from './render.mjs';
 import { posts as articles } from './catalog.mjs';
 
 // Use the exported lesson's own states and calculations for the inline exercise.
-const lessons = runInNewContext(readFileSync('pbpb/lead-after.js', 'utf8') + '\nrecoLab;', {lang: ko => ko});
+const {recoLab:lessons,leadPF} = runInNewContext(
+  readFileSync('pbpb/lead-after.js', 'utf8') + '\n({recoLab,leadPF});', {lang: ko => ko});
+const cmsLessons = runInNewContext(
+  readFileSync('pbpb/lead-cms.js', 'utf8') + '\ncmsLab.lessons;', {lang: ko => ko});
+// A comparison option changes the event, not the position in the animation.
+const models = new Map([
+  ...Object.entries(lessons).map(([key,lesson])=>['reco-cms-'+key,lesson]),
+  ...Object.entries(cmsLessons).map(([key,lesson])=>[key+'-cms',lesson.flow]),
+  ['reco-cms',{labels:leadPF.layers.map(([label])=>label)}]
+]);
 export const simulator = 'pbpb/index.html';
 export const stages = [
   ['source','이온원'], ['linac','Linac3'], ['foil','첫 박막'], ['leir','LEIR'], ['ps','PS'],
@@ -29,7 +38,11 @@ const modelSource = prefix=>readFileSync(`web/${prefix}-model.js`,'utf8');
 const inlineScenes = labSets.flatMap(({prefix,model,keywords})=>{
   const labs=runInNewContext(modelSource(prefix)+';'+model+';');
   return Object.entries(labs).filter(([key])=>declared.has(prefix+'-'+key))
-    .map(([key,lab])=>[prefix+'-'+key,lab.name,lab.labels,keywords,lab.projections]);
+    .map(([key,lab])=>{
+      const id=prefix+'-'+key;
+      models.set(id,lab);
+      return [id,lab.name,lab.labels,keywords,lab.projections];
+    });
 });
 const projected = new Set(inlineScenes.filter(scene=>scene[4]).map(([id])=>id));
 export const scenes = [...stages,...comparisons,...inlineScenes];
@@ -90,7 +103,41 @@ const detectorNotes = `<details class="cms-notes"><summary>CMS Phase-1 · 설계
   <p>점은 히트, 색 막대는 상대적인 열량계 신호입니다. 점선은 중성 입자의 추정 경로나 매칭 가설입니다. 히트 크기, 샤워 폭, 후보 사이 간격과 재생 시간은 설명용입니다. 제트와 MET 화살표는 횡운동량으로, 위치나 실제 궤적이 아닙니다. 실제 사건이나 Geant4 시뮬레이션 결과가 아닙니다.</p>
 </details>`;
 
-function lab(ids, title, anchors=true) {
+// Author-facing ranges are inclusive and start at 1. Keep the original model's
+// indices in the player, even for a one-stage slice of a longer animation.
+function focusLab(page,source){
+  const [range,title,fields,...extra]=source.split('|').map(s=>s.trim());
+  const [,id,start,end=start]=range.match(/^([a-z0-9-]+) ([1-9]\d*)(?:-([1-9]\d*))?$/)??[];
+  const model=models.get(id);
+  const invalid=()=>{throw Error(page.file+': 개념별 실습 설정 오류: '+source);};
+  if(!model||!page.scenes?.includes(id)||!title||extra.length||
+     Number(start)>Number(end)||Number(end)>model.labels.length)invalid();
+  const focus={first:Number(start)-1,end:Number(end)};
+  if(fields!==undefined&&model.options){
+    const match=fields.match(/^variant=(\d+)$/);
+    if(!match||Number(match[1])>=model.options.length)invalid();
+    focus.variant=Number(match[1]);
+  }else if(fields!==undefined){
+    if(!model.controls)invalid();
+    focus.inputs={};
+    for(const entry of fields==='-'?[]:fields.split(',')){
+      const [,key,initial]=entry.trim().match(/^(\w+)(?:=(-?\d+(?:\.\d+)?))?$/)??[];
+      const control=model.controls.find(c=>c.key===key);
+      if(!control||Object.hasOwn(focus.inputs,key))invalid();
+      const value=initial===undefined?control.value:Number(initial);
+      if(control.options){
+        if(!Number.isInteger(value)||value<0||value>=control.options.length)invalid();
+      }else{
+        const ticks=(value-control.min)/control.step;
+        if(!Number.isFinite(ticks)||value<control.min||value>control.max||Math.abs(ticks-Math.round(ticks))>1e-6)invalid();
+      }
+      focus.inputs[key]=value;
+    }
+  }
+  return lab(id,title,{focus});
+}
+
+function lab(ids, title, {beam=false,focus}={}) {
   const keys = ids.split(' ');
   const inline=labSets.find(set=>ids.startsWith(set.prefix+'-'));
   const detector=/^(response|tracks|vertex|reco|analysis)-cms(?:-|$)/.test(ids);
@@ -108,8 +155,8 @@ function lab(ids, title, anchors=true) {
     `<div class="lab-panel" data-panel="${key}"><span>${name}</span>
       <canvas data-plane="${key}"${detector&&key!=='calc'?' class="cms-section"':''} width="440" height="288" role="img" aria-label="${name} · ${esc(title)}"></canvas>
     </div>`).join('');
-  return `<figure class="experiment" data-scenes="${ids}" aria-label="${esc(title)}"${inline?' data-interactive':''}${panels?' data-views="'+views.length+'"':''}>
-    ${anchors && keys.map(k=>`<div class="lab-anchor" id="${k}"></div>`).join('') || ''}
+  return `<figure class="experiment"${focus?' data-focus="'+esc(JSON.stringify(focus))+'"':''} data-scenes="${ids}" aria-label="${esc(title)}"${inline?' data-interactive':''}${panels?' data-views="'+views.length+'"':''}>
+    ${!beam && !focus && keys.map(k=>`<div class="lab-anchor" id="${k}"></div>`).join('') || ''}
     <div class="lab-bar"><strong>${esc(title)}</strong><button type="button" data-play>재생</button></div>
     <input type="range" data-timeline min="0" max="1000" value="0" aria-label="재생 위치" hidden>
     ${ids==='scope-detector'?'<div class="scope-camera" role="group" aria-label="검출기 보기"><button type="button" data-camera="overview" aria-pressed="true">전체</button><button type="button" data-camera="follow" aria-pressed="false">입자 따라가기</button></div>':''}
@@ -123,23 +170,32 @@ function lab(ids, title, anchors=true) {
       <button type="button" aria-label="단계별 자동 확대" aria-pressed="true" data-factor="0">자동</button>
     </div></div>`:''}
     ${panels?`<div class="lab-views">${panels}</div>`:
-      `<canvas${anchors?'':' id="ionView"'} width="440" height="288" role="img" aria-label="${esc(title)}"></canvas>`}
+      `<canvas${beam?' id="ionView"':''} width="440" height="288" role="img" aria-label="${esc(title)}"></canvas>`}
     ${detector?`<div class="cms-key"><span>트래커</span><span>ECAL</span><span>HCAL</span><span>코일</span><span>철 요크</span><span>뮤온</span></div>`:''}
     <div class="lab-controls"></div>
     ${panels?'':'<div class="lab-steps"></div>'}
     <figcaption aria-live="polite"><strong></strong><span></span></figcaption>
-    ${detector?detectorNotes:''}
+    ${detector&&!focus?detectorNotes:''}
     <noscript>실습을 조작하려면 자바스크립트를 켜 주세요.</noscript>
   </figure>`;
 }
 
 export function embedLabs(page,html) {
   const found = [];
-  const result = html.replace(/<!-- lab: ([a-z0-9 -]+) -->/g,(_,ids)=>{
+  const result = html.replace(/<!-- (focus|lab): ([^\n]+?) -->/g,(_,kind,ids,offset)=>{
+    if(kind==='focus')return focusLab(page,ids);
     const keys = ids.split(' ');
     found.push(...keys);
     const title = keys.length>2 ? '입자 식별' : keys.map(key=>scenes.find(([id])=>id===key)?.[1]).join(' / ');
-    return lab(ids,'실습 · '+title);
+    const summary=html.includes('<!-- focus: '+ids+' ');
+    if(!summary)return lab(ids,'실습 · '+title);
+    const name='종합 실습 · '+title;
+    const player=lab(ids,name);
+    // Avoid stacking two full players when no prose separates them.
+    if(/<!-- (?:focus|lab): [^\n]+ -->\s*$/.test(html.slice(0,offset))){
+      return '<details class="lab-summary"><summary>'+esc(name)+'</summary>'+player+'</details>';
+    }
+    return player;
   });
   if (found.sort().join() !== [...page.scenes||[]].sort().join()) throw Error('본문 실습을 확인하세요: '+page.file);
   return result;
@@ -162,7 +218,7 @@ export function explore() {
     </nav>
     <div id="beam-panel" role="tabpanel" aria-labelledby="source" tabindex="0">
       <div class="beam-pair">
-        ${lab(keys,'01 · 이온원',false)}
+        ${lab(keys,'01 · 이온원',{beam:true})}
         <figure class="beam-map">
           <div class="lab-bar"><strong id="location">CERN · LHC</strong>
             <button type="button" id="overview" aria-pressed="false">LHC 전체 지도</button>

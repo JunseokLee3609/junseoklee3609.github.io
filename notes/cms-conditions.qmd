@@ -14,11 +14,11 @@ scenes: [cmssw-conditions]
 
 검출기의 정렬과 교정 정보는 **조건 데이터베이스(Conditions DB)**에 여러 버전으로 저장된다. 같은 기간을 다시 처리할 때도 나중에 얻은 정렬 결과를 적용할 수 있기 때문이다. 따라서 필요한 정보의 종류, 적용할 버전, 적용 시점을 차례로 결정해야 한다.
 
-<!-- lab: cmssw-conditions -->
-
 ## 첫 번째 표: 어떤 Tag를 쓸까?
 
 **Record**는 EventSetup에서 서로 관련된 데이터를 유효 기간과 함께 관리하는 단위다. 분석 모듈은 레코드와 자료형을 지정하고, 같은 종류의 데이터를 구분해야 하면 추가로 데이터 라벨을 쓴다. 가령 트래커 정렬의 레코드는 `TrackerAlignmentRcd`, 자료형은 `Alignments`다.
+
+<!-- focus: cmssw-conditions 1 | Record와 데이터 라벨 | record -->
 
 데이터베이스에서 조건을 공급하는 경우, **Global Tag**는 여러 레코드에 적용할 버전을 한데 묶는다. 실습에 쓰는 가상의 `GT_B`에서 두 행만 꺼내면 다음과 같다. `""`는 빈 라벨이다.
 
@@ -29,6 +29,8 @@ scenes: [cmssw-conditions]
 
 여기서 **Tag**는 시간에 따라 어느 조건 객체를 사용할지 기록한 목록에 붙은 이름이다. `Align_B` 자체가 센서의 이동량은 아니다. [사건 산출물을 고르는 InputTag](cms-provenance.qmd)와도 역할이 다르다.
 
+<!-- focus: cmssw-conditions 2 | 레코드별 Tag 조회 | record -->
+
 ## 두 번째 표: 어느 객체가 유효할까?
 
 **트래커 정렬**을 고르고 **Payload**를 누른다. `Align_B`에서 `since`는 해당 항목을 적용하기 시작하는 Run이다. `A0`과 `A1`은 실습에서 실제 객체의 식별자를 짧게 쓴 것이다.
@@ -38,7 +40,11 @@ scenes: [cmssw-conditions]
 | 100 | `A0` | 0 μm |
 | 200 | `A1` | 100 μm |
 
+<!-- focus: cmssw-conditions 3 | since로 고르는 정렬 유효 구간 | run=199 -->
+
 Run 199에서는 `A0`이 유효하다. Run 200부터는 `A1`을 읽는다. 이렇게 선택한 **Payload**가 실제 조건을 담은 객체다. 표의 마지막 열은 그 객체에서 한 값만 꺼낸 것이다. 실제 `Alignments`에는 여러 검출기 요소의 위치와 회전 정보가 들어 있다.
+
+<!-- focus: cmssw-conditions 4 | Payload에 담긴 센서와 채널 값 -->
 
 이번에는 Run 200을 유지하고 **ECAL 기준선**을 누른다. 첫 번째 표에서 `Ped_1`을 고르고, 그 안에서 Run 160부터 유효한 `P1`을 찾는다. 이 채널의 기준값은 204 ADC다. 같은 사건을 처리하면서도 두 레코드에서 선택한 항목의 시작점은 다르다.
 
@@ -58,5 +64,7 @@ conddb list "$tag"
 ```
 
 같은 `list`라도 이번에는 시작점, 등록 시각, Payload 식별자와 객체 형식이 나온다. `Insertion Time`은 데이터베이스에 넣은 시각이다. 과거 Run의 정렬을 뒤늦게 고칠 수 있으므로 적용 시작점 `Since`와 구별해야 한다. 출력에는 개수 제한이 있으니 오래된 행이 안 보이면 `conddb list --help`에서 조회 범위를 확인한다.
+
+<!-- lab: cmssw-conditions -->
 
 [CMS Conditions 소프트웨어 가이드](https://twiki.cern.ch/twiki/bin/view/CMSPublic/SWGuideCondDB)와 [conddb의 list 구현](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/CondCore/Utilities/scripts/conddb)에서 두 조회를 확인할 수 있다. [정렬 레코드](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/CondFormats/AlignmentRecord/interface/TrackerAlignmentRcd.h)와 [정렬 자료형](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/CondFormats/Alignment/interface/Alignments.h)은 별도 클래스로 정의된다.

@@ -12,16 +12,22 @@ scenes: [cmssw-setup]
 
 전자기 열량계(ECAL)의 한 채널에서 252라는 숫자를 읽었다. 입자가 남긴 신호도 252일까? 전자 회로는 입자가 지나가지 않아도 일정한 값 근처를 읽는다. 이 기준값을 **페데스털(pedestal)**이라고 한다. 기준값이 204라면 신호는 같은 단위로 48이다.
 
+<!-- focus: cmssw-setup 3 | 페데스털 빼기 | event -->
+
 CMS의 소프트웨어인 CMSSW에서는 두 수를 서로 다른 곳에서 읽는다. **Event**에는 그 사건에서 측정하거나 재구성한 결과가 들어 있다. **EventSetup**은 그 사건을 처리할 때 유효한 검출기 조건과 기하 구조, 자기장 등의 정보를 제공한다. 기준값 204가 언제까지 유효한지 판단하는 일도 이 구분에서 시작한다.
 
-<!-- lab: cmssw-setup -->
+<!-- focus: cmssw-setup 1 | Event의 사건별 측정값 | event -->
 
 ## 사건 번호를 바꾸고, 그다음 Run을 바꿔 보자
 
 그림 왼쪽의 세 막대는 같은 채널에서 서로 다른 사건의 한 시각에 읽은 값이다. 신호를 숫자로 바꾸는 장치인 ADC의 눈금으로 표시했다. 오른쪽은 Run 번호에 따라 사용할 기준값을 찾는 표다. Run은 CMS가 데이터를 수집한 한 운전 구간을 가리킨다.
 
+<!-- focus: cmssw-setup 2 | EventSetup의 Run별 기준선 | run -->
+
 1. **결과**를 누른다. Run 200의 사건 1은 $252-204=48$이다. 사건 2를 누르면 $263-204=59$가 된다. 바뀐 것은 왼쪽 신호다.
 2. 사건 1을 다시 고르고 Run을 159로 옮긴다. 이번에는 $252-200=52$다. Run 160으로 한 칸 옮기면 기준값이 204로 바뀌면서 결과가 48로 내려간다.
+
+<!-- focus: cmssw-setup 4 | 사건과 Run에 따른 채널 신호 -->
 
 두 번째 비교에서는 조건의 효과만 보려고 같은 세 신호를 서로 다른 Run에 넣었다. 실제로는 Run 번호가 다르면 사건 번호가 같아도 다른 사건이다. CMS에서는 보통 **Run, 루미노시티 블록, 사건 번호** 세 값으로 사건을 식별한다.
 
@@ -60,5 +66,7 @@ void analyze(edm::Event const& event,
 ## EventSetup을 매번 부르면 데이터베이스도 매번 읽을까?
 
 여러 사건에 같은 조건이 유효하면 프레임워크는 이미 준비한 데이터를 재사용할 수 있다. `ESSource`는 외부에서 조건과 그 유효 구간을 제공할 수 있고, `ESProducer`는 다른 조건들을 입력으로 받아 새 객체를 만들 수 있다. 예를 들어 정렬 상수와 이상적인 검출기 구조로 센서 위치를 계산한 뒤, 트랙 재구성 모듈은 그 기하 구조를 요청한다.
+
+<!-- lab: cmssw-setup -->
 
 [CMS WorkBook §2.3](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookCMSSWFramework)과 [§4.1.1의 EventSetup](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMoreOnCMSSWFramework#EventSetupLink)은 이 구분과 유효 구간을 설명한다. 실제 코드는 [ECAL Digi 생산 모듈](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/EventFilter/EcalRawToDigi/plugins/EcalRawToDigi.cc), [기준값 자료형](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/CondFormats/EcalObjects/interface/EcalPedestals.h), [EventSetup의 getData](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/FWCore/Framework/interface/EventSetup.h)에서 확인할 수 있다.

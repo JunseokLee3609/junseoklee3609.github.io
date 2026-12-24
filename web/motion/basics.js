@@ -10,6 +10,7 @@ const drawBasics = (()=>{
     const right=(v,y,col)=>text(v,w-edge,y,col,'right',true);
     left(`x = ${s.simHit.x} μm`,13,C);
     if(stage===0)right(`${s.simHit.energyKeV} keV`,13,W);
+    else if(s.sharing)right('Δx = '+s.pitch+' μm',13,W);
     else right(`문턱 ${s.threshold} ADC`,13,A);
 
     // The sensor, channel amplitudes and reconstructed position share one x scale.
@@ -18,7 +19,8 @@ const drawBasics = (()=>{
     for(let row=0;row<4;row++){
       for(let x=edge+6+row%2*6;x<w-edge-2;x+=12)dot([x,47+row*12],R,1.2);
     }
-    const collected=ease((pass-.23)/.77);
+    const driftTime=s.sharing?read:pass;
+    const collected=s.passage?0:ease((driftTime-.23)/.77);
     for(const ch of s.channels){
       const x=X(ch.center);
       bar(x-.34*cell,92,.68*cell,6,L);
@@ -29,10 +31,14 @@ const drawBasics = (()=>{
     vector([beam,24],[beam,105],C,Math.min(1,pass/.44),1.8,5);
     for(let i=0;i<6;i++){
       const y=46+7.7*i,birth=.44*(y-24)/81;
-      if(pass<birth)continue;
-      const u=ease((pass-birth)/.55),spread=(i-2.5)/10;
+      if(driftTime<birth)continue;
+      const u=ease((driftTime-birth)/.55),spread=(i-2.5)/10;
       dot([beam,y],C,1.8);
       ring([beam+spread*48*u,mix(y,40,u)],1.7,I,1.1);
+      if(s.passage){
+        dot([beam-spread*48*u,mix(y,91,u)],C,2);
+        continue;
+      }
       for(const ch of s.channels){
         if(!ch.share)continue;
         const end=X(ch.center)+spread*cell;
@@ -42,8 +48,22 @@ const drawBasics = (()=>{
       }
     }
 
+    if(s.passage){
+      const energy=s.simHit.energyKeV, pairs=s.pairs;
+      const fraction=clamp((pass-.1)/.4,0,1);
+      left('ΔE',149,W);
+      right(energy+' keV',149,C);
+      bar(edge,164,span,6,R);
+      bar(edge,164,span*fraction,6,C);
+      left('전자·정공',197,W);
+      right(Math.round(pairs*fraction).toLocaleString('en-US')+'쌍',197,I);
+      bar(edge,212,span,6,R);
+      bar(edge,212,span*fraction,6,I);
+      text('3.6 eV / pair',w/2,256,W,'center',true);
+      return;
+    }
     const base=202,Y=adc=>base-.65*adc;
-    const sweep=ease((read-.22)/.78),cut=edge+span*sweep;
+    const sweep=s.sharing?0:ease((read-.22)/.78),cut=edge+span*sweep;
     const width=Math.min(.54*cell,58);
     seg([edge,base],[w-edge,base],L);
     for(const ch of s.channels){
@@ -54,6 +74,10 @@ const drawBasics = (()=>{
       if(value>0)bar(x-width/2,Y(value),width,base-Y(value),col,.8);
       if(tested&&!kept)cross([x,215],M,3.4);
       else text(Math.round(value),x,215,kept&&tested?G:W,'center',true);
+    }
+    if(s.sharing){
+      text(s.split,w/2,256,W,'center',true);
+      return;
     }
     if(sweep>0){
       const y=Y(s.threshold);
@@ -563,8 +587,12 @@ function drawBasicsEvent(c,w,id,s,stage,t){
     ring(p,9,fg,1.4,[3,2]);
     if(flight*trace.path.at(-1).s>=hit.s){
       const color=stage===0?blue:stage===3?green:orange;
-      if(stage&&!s.digis.length)cross(p,orange,5);
+      if(stage&&!s.sharing&&!s.digis.length)cross(p,orange,5);
       else mark(p,color,3+2*ease(t));
+    }
+    if(s.sharing){
+      result(s.split,purple);
+      return;
     }
     const rec=s.recHits.length?s.positions+' μm':'없음';
     result(['SimHit · '+s.simHit.x+' μm','Digi · '+s.digis.length+'개 / '+s.totalADC+' ADC',

@@ -18,11 +18,13 @@ CMS의 **사건 데이터 모형**(Event Data Model, EDM)에서 모듈이 사건
 
 다음은 가상의 사건이다. `RECO`에서 히트로 트랙을 만들고 `BEAM`에서 빔 위치를 구한 뒤 `REFIT`에서 트랙을 다시 적합한다. 위쪽 선은 처리 순서, 아래쪽 화살표는 입력에서 산출물로 가는 방향이다. 곡선은 트랙을 나타내는 그림이며 실제 적합 결과가 아니다.
 
-<!-- lab: basics-provenance -->
+<!-- focus: basics-provenance 1-2 | 처리 순서와 트랙 생성 | beam -->
 
 1. 기본값 `fit` · `자동` · `트랙만`에서 **태그 조회**를 누른다. `tracks:fit`은 `tracks:fit:REFIT`을 고른다. **부모 추적**에서 직접 부모는 `tracks:fit:RECO` 하나다. `hits::RECO`는 그 트랙을 거친 간접 입력이다.
 2. `트랙 + 빔 위치`로 바꾼다. 처리 순서와 선택한 트랙의 이름은 그대로지만 `spot::BEAM`도 읽었으므로 직접 부모가 두 개다.
 3. 프로세스를 `RECO`로 지정한다. 이번에는 `tracks:fit:RECO`가 선택되고 `hits::RECO`가 직접 부모다. `BEAM`을 지정하면 트랙이 없고, 다른 프로세스에서 대신 가져오지도 않는다.
+
+<!-- focus: basics-provenance 3-4 | 프로세스별 트랙 조회와 부모 추적 | process,beam -->
 
 ## 태그에서 생략할 수 있는 것
 
@@ -30,9 +32,13 @@ CMS의 **사건 데이터 모형**(Event Data Model, EDM)에서 모듈이 사건
 
 CMSSW의 Python 설정에서 `cms.InputTag("tracks", "fit", "RECO")`는 `RECO`만 지정한다. `cms.InputTag("tracks", "fit")`처럼 프로세스를 생략하면 형식과 두 라벨이 일치하는 산출물 중 처리 이력상 가장 최근 것을 찾는다. 반면 `빈 이름`과 `RECO`를 고르면 `tracks::RECO`가 된다. 빈 인스턴스 라벨은 `fit`과 다른 값이므로 이 예에서는 조회에 실패한다.
 
+<!-- focus: basics-provenance 3 | 빈 인스턴스와 프로세스 생략의 차이 | instance,process=1 -->
+
 ## 처리 이력과 직접 부모
 
 **처리 이력**(ProcessHistory)은 사건이 거친 프로세스의 설정을 순서대로 기록한다. **부모 관계**(parentage)는 해당 사건에서 산출물을 만든 모듈이 실제로 읽은 입력 산출물과의 관계다. `BEAM`이 `REFIT` 바로 앞에 있다는 사실만으로 빔 위치를 읽었다고 결론 내릴 수 없다.
+
+<!-- focus: basics-provenance 4 | REFIT이 실제로 읽은 입력 | beam=1 -->
 
 CMSSW의 생산 모듈(`EDProducer`)은 생성자에서 `consumes<reco::TrackCollection>(tag)`로 입력을 선언하고 토큰을 받는다. `produces<reco::TrackCollection>("fit")`은 출력의 형식과 인스턴스 라벨을 정한다. 사건마다 `produce`에서 `event.getHandle(token)`으로 입력을 읽고 `event.put`으로 결과를 넣는다. 입력을 선언만 하고 읽지 않았다면 그 선언만으로는 부모가 되지 않는다.
 
@@ -51,6 +57,8 @@ edmProvDump input.root | less
 `edmFileUtil`로 사건 수를 확인한다. `edmDumpEventContent`에서 관심 있는 모음 한 줄을 골라 자료형과 세 라벨을 적는다. 인스턴스가 비어 있으면 빈칸도 그대로 둔다. `edmProvDump`에서 그 프로세스와 모듈 라벨을 찾아 생산 모듈의 종류와 설정을 대조한다.
 
 특정 사건에서 실제로 읽은 입력을 찾으려면 그 사건의 [ProductProvenance](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/DataFormats/Provenance/interface/ProductProvenance.h)에서 `parentage().parents()`로 부모 브랜치 식별자(`BranchID`) 목록을 읽는다. 출력 단계에서 부모 모음이나 상세 기록을 버렸다면 파일 하나만으로 전체 과정을 복원할 수는 없다.
+
+<!-- lab: basics-provenance -->
 
 ## 원문과 구현
 

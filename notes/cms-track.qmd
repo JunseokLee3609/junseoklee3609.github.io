@@ -24,9 +24,11 @@ CMS의 `reco::Track`은 히트 하나를 고르는 대신, **여러 측정값에
 
 ‘한 층 누락’을 선택하고 **층 통과 → 곡률 → 기준점 상태**를 차례로 눌러 보자. 보라색은 픽셀, 녹색은 스트립 히트다. 자기장이 화면 밖을 향할 때 양전하는 시계 방향으로 휜다. 전하만 바꿔도 히트가 찍히는 쪽이 달라진다.
 
-<!-- lab: track-record -->
+<!-- focus: track-record 1 | 픽셀과 스트립의 히트 누락 | sign,gap=1,eta -->
 
 이 실습은 CMS Phase‑1 검출층의 반지름과 길이를 단순화했다. 주어진 나선과 층의 교점을 그리므로 한 점을 지워도 나선이 달라지지 않는다. 실제 적합이라면 측정 오차와 물질 효과 때문에 그 점을 뺀 뒤 운동량 추정값과 오차가 달라질 수 있다. 기울기 $\eta$를 크게 하면 원통 옆면을 다 지나기 전에 끝판에 닿는다.
+
+<!-- focus: track-record 2 | 전하와 휘는 방향 | sign,gap=1,pt -->
 
 ## 트랙과 입자 후보는 무엇이 다른가
 
@@ -34,9 +36,13 @@ CMS의 `reco::Track`은 히트 하나를 고르는 대신, **여러 측정값에
 
 $|\vec p|$를 알아도 $E=\sqrt{|\vec p|^2+m^2}$의 $m$은 아직 모른다. `reco::PFCandidate`처럼 입자 가설과 에너지를 정한 후보와 구별해야 한다. 뮤온과 파이온 가설의 차이는 [두 트랙의 불변질량](cms-mass.qmd)에서 직접 비교한다.
 
+<!-- focus: track-record 3 | 기준점의 운동량 성분 | pt,eta -->
+
 ## 저장 형식에 따라 남는 정보
 
 RECO에서는 `reco::TrackExtra`를 통해 안쪽·바깥쪽 상태와 개별 히트에 연결되는 경우가 있다. AOD에서는 세부 정보가 줄고, MiniAOD의 압축된 하전 후보는 트랙 세부 정보의 보존 여부와 정밀도가 달라진다. 운동량을 읽을 수 있다는 사실만으로 모든 히트를 다시 적합할 수 있는 것은 아니다.
+
+<!-- lab: track-record -->
 
 [CMS WorkBook: Track Analysis](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookTrackAnalysis) · [Track의 물리량 정의](https://github.com/cms-sw/cmssw/blob/CMSSW_10_6_18/DataFormats/TrackReco/interface/Track.h) · [Phase‑1 픽셀 검출기](https://arxiv.org/abs/2012.14304)
 

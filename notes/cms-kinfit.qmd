@@ -34,9 +34,9 @@ $$
 
 $\mathbf g$에는 각 트랙이 같은 꼭짓점을 통과한다는 조건이 들어간다. 질량 제약을 추가한다면 $c=1$에서 $(p_{\mu^+}+p_{\mu^-})^2=M_{J/\psi}^2$도 포함한다. 실측 히트를 옮기는 것이 아니라, 가능한 트랙 상태 가운데 측정과 가장 잘 맞는 상태를 찾는다.
 
-<!-- lab: track-kinfit -->
-
 **측정** 단계에서 파란색과 주황색은 두 트랙, 빈 원은 측정한 절편, 막대는 각 절편의 $1\sigma$ 불확도다. **공통점**을 누르면 두 화살표의 시작점이 한곳으로 이동한다. **질량 제약**을 켜고 끄면서 종단면의 초록색 점과 계산도의 질량을 함께 보자. 보라색 세로선은 알려진 $J/\psi$ 질량이다.
+
+<!-- focus: track-kinfit 1 | 적합 전 두 트랙의 절편과 오차 | gap,sigma,mass -->
 
 ## 계산도를 손으로 검산하기
 
@@ -52,6 +52,8 @@ $$
 
 기본값에서 $z_v=-11.5\pm16.6\,\mu\mathrm m$다. 오차가 작은 두 번째 측정 쪽으로 치우친다. 첫 트랙의 오차를 $20\,\mu\mathrm m$로 줄이면 두 측정의 중간인 0이 된다.
 
+<!-- focus: track-kinfit 2 | 측정 정밀도와 공통 꼭짓점 | gap,sigma,rho -->
+
 2. **질량까지 요구한다.** 공통점 적합 직후 질량과 분산을 $m_v,V_{mm}$, 위치와 질량의 공분산을 $V_{zm}$이라 두자. 질량을 $M$으로 고정하면
 
 $$
@@ -64,13 +66,19 @@ $$
 
 $\rho=0$으로 바꿔 보자. 질량을 고정해도 꼭짓점은 움직이지 않는다. 상관을 되살리면 같은 질량 조건이 위치도 바꾼다. 기본값에서는 추가 $\Delta\chi^2$가 약 5.35다. 이는 제약을 만족시키기 위해 측정값에서 얼마나 더 멀어져야 했는지를 나타낸다.
 
+<!-- focus: track-kinfit 3 | 질량 제약에 따른 꼭짓점 이동 | constraint,mass,rho -->
+
 화살표 길이는 두 뮤온의 운동량 크기가 같고 열림각이 $60^\circ$라고 가정해 $p=\sqrt{m^2/4-m_\mu^2}/\sin30^\circ$로 구했다. 실제 분석은 질량을 트랙 측정과 독립인 관측값으로 한 번 더 넣지 않는다. 트랙을 자기장 속에서 전파하고 비선형 제약을 반복해서 풀며 전체 공분산을 사용한다.
 
 ## 결과를 해석할 때
 
 이 모형의 독립 조건은 $y$와 $z$ 일치 두 개이며, 질량을 더하면 세 개다. 실제 자유도는 적합하는 매개변수와 독립 제약의 수에 따라 달라진다. 수렴 여부, 물리적으로 가능한 해인지, 꼭짓점 오차와 $\chi^2$ 확률을 확인한다. 적합 확률은 후보가 진짜 신호일 확률이 아니다.
 
+<!-- focus: track-kinfit 4 | 적합의 카이제곱과 자유도 | constraint,gap,sigma,mass -->
+
 질량을 고정한 뒤 그 질량 피크로 같은 신호의 존재를 증명할 수는 없다. $J/\psi$ 질량 분포가 필요하면 제약 전 값을 보존한다. 반면 검증된 $J/\psi$ 후보로 부모의 질량을 더 정밀하게 재구성할 때는 이 제약이 유용할 수 있다.
+
+<!-- lab: track-kinfit -->
 
 [CMS B⁺ 재구성 사례](https://arxiv.org/abs/1101.0131) · [CMSSW 공통 꼭짓점 적합](https://github.com/cms-sw/cmssw/blob/master/RecoVertex/KinematicFit/interface/KinematicParticleVertexFitter.h) · [CMSSW 추가 제약이 있는 적합](https://github.com/cms-sw/cmssw/blob/master/RecoVertex/KinematicFit/interface/KinematicConstrainedVertexFitter.h)
 

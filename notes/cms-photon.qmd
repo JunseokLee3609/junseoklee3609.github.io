@@ -15,9 +15,11 @@ scenes: [reco-cms-photon]
 
 광자는 전하가 없지만 검출기 물질에서 원자핵과 상호작용해 전자·양전자 쌍으로 변환될 수 있다. 자기장에서 반대 방향으로 휘는 두 트랙을 거꾸로 따라가면 [충돌 꼭짓점](cms-vertex.qmd)에서 떨어진 변환점에 이른다. 충돌점에서 바로 나온 [전자](cms-electron.qmd)의 트랙과 구별하는 단서다.
 
+<!-- focus: reco-cms-photon 1-2 | 광자의 쌍변환과 두 트랙의 출발점 | variant=1 -->
+
 **쌍변환**을 선택하고 ‘변환’에서 두 트랙의 출발점을 확인하자. ‘셀’에서는 같은 에너지가 이웃한 결정에 어떻게 나뉘었는지 볼 수 있다.
 
-<!-- lab: reco-cms-photon -->
+<!-- focus: reco-cms-photon 3 | ECAL 셀별 에너지 분포 | variant=1 -->
 
 ## 총에너지가 같아도 모양은 다르다
 
@@ -27,7 +29,13 @@ $$
 \sigma^2=\frac{\sum_i E_i (\Delta i)^2}{\sum_i E_i}.
 $$
 
+<!-- focus: reco-cms-photon 4 | 셀 에너지로 구한 샤워 폭 | variant=1 -->
+
 이 예제에서 중앙 셀의 에너지는 24 GeV에서 14 GeV로 줄고 폭은 약 0.45에서 0.86으로 커진다. 합계는 여전히 30 GeV다. 변환 쌍의 운동량까지 더하면 같은 광자를 두 번 세게 된다. 이 폭은 변환의 효과를 보여 주는 예시로, 실제 광자 판별 기준은 아니다.
+
+<!-- focus: reco-cms-photon 5-6 | 변환 쌍의 판별과 광자 에너지 계산 | variant=1 -->
+
+<!-- lab: reco-cms-photon -->
 
 [CMS 전자와 광자 재구성 성능](https://arxiv.org/abs/2012.06888)
 

@@ -59,10 +59,26 @@ const book = read('_site/library.html');
 const explore = read('_site/explore.html');
 const tracking = read('_site/notes/cms-tracking.html');
 for (const p of posts) assert(book.includes('href="'+p.href+'"'),p.href);
-const embedded = html=>[...html.matchAll(/data-scenes="([^"]+)"/g)].flatMap(m=>m[1].split(' '));
-const figures=posts.flatMap(p=>[...read('_site/'+p.href).matchAll(/data-scenes="([^"]+)"[^>]*>([\s\S]*?)<\/figure>/g)])
-  .map(([,id,figure])=>({id,figure}));
-const detectorPages=figures.filter(({figure})=>figure.includes('class="cms-lens"'));
+const embedded = html=>[...html.matchAll(/class="experiment" data-scenes="([^"]+)"/g)].flatMap(m=>m[1].split(' '));
+const figures=posts.flatMap(p=>{
+  const html=read('_site/'+p.href);
+  assert(!/<!--\s*(focus|lab):|id="ionView"/.test(html),p.href);
+  const groups=[...html.matchAll(/<figure class="experiment" (data-focus="[^"]+" )?data-scenes="([^"]+)"[^>]*>([\s\S]*?)<\/figure>/g)];
+  const focusIds=[];
+  const summaries=new Set();
+  for(const [,focus,id,figure] of groups){
+    if(focus){
+      assert(!summaries.has(id)&&!figure.includes('class="lab-anchor"'),p.href+': '+id);
+      focusIds.push(id);
+    }else for(const key of id.split(' ')){
+      assert.equal(html.split('id="'+key+'"').length,2,key);
+      summaries.add(key);
+    }
+  }
+  assert.deepEqual(focusIds,[...p.body.matchAll(/<!-- focus: ([\w-]+) /g)].map(m=>m[1]),p.href);
+  return groups.map(([,focus,id,figure])=>({focus,id,figure}));
+});
+const detectorPages=figures.filter(({focus,figure})=>!focus&&figure.includes('class="cms-lens"'));
 assert.equal(detectorPages.length,13,'Inline CMS detector views');
 for(const {id,figure} of detectorPages){
   assert.match(id,/^(response|tracks|vertex|reco|analysis)-cms(?:-|$)/);
@@ -185,4 +201,5 @@ for (const file of files) {
     checked++;
   }
 }
+console.log(`개념별 실습 ${figures.filter(f=>f.focus).length}개 · 전체 실습 ${figures.filter(f=>!f.focus).length}개`);
 console.log(`검사 통과: 페이지 ${files.length}개 · 내부 링크와 파일 참조 ${checked}개 · 수식 ${equations}개 · 검색 대상 ${entries.length}개`);

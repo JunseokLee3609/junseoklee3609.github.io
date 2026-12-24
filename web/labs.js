@@ -52,6 +52,9 @@ function mount(figure) {
   const canvas=select('canvas'), play=select('[data-play]'), controls=select('.lab-controls');
   const steps=select('.lab-steps'), modes=select('.lab-mode'), caption=select('figcaption');
   const keys=figure.dataset.scenes.split(' ');
+  const focus=figure.dataset.focus?JSON.parse(figure.dataset.focus):null;
+  const first=focus?.first??0;
+  const pfLayers=focus&&keys[0]==='reco-cms';
   const timeline=select('[data-timeline]');
   const [prefix,...parts]=keys[0].split('-');
   const collection=inlineSets.get(prefix),experiment=collection?.labs[parts.join('-')];
@@ -93,15 +96,29 @@ function mount(figure) {
       update();
     };
   }
+  // Time is local to this player. Only the drawings and captions use the
+  // absolute stage, so earlier steps can still supply their completed state.
+  function count(){
+    return focus?focus.end-first:flow.labels.length;
+  }
+  function secondsPerStep(){
+    return flow.period/flow.labels.length;
+  }
   function pauseAt(i){
     playing=false;
-    time=(i+.92)*flow.period/flow.labels.length;
+    const index=clamp(i-first,0,count()-1);
+    time=(index+.92)*secondsPerStep();
     sync();
+  }
+  function stageButtons(){
+    const labels=flow.labels.slice(first,first+count());
+    buttons(steps,labels,0,i=>{pauseAt(first+i);draw();});
   }
   function update(){
     const event=cmsLab.model(leadDiagrams.setting('ip',28),id==='digi'?value:60,id==='analysis'?value:45,accept,inputs);
     flow=lesson?{...lesson,...lesson.run(!!variant)}:cmsLab.lessons[id]?.flow;
     if(id==='trigger')flow=leadDiagrams.flows.CMS;
+    if(pfLayers)flow={labels:leadPF.layers.map(l=>l[0]),period:4*leadPF.layers.length};
     const percent=id==='strip'?value/28*100:value;
     state={...leadDiagrams.setting(id,percent),event,inputs,match:event.match,protection:!!variant,
       lesson:lesson?flow:null,sample:leadPF.samples[species],layer};
@@ -116,7 +133,7 @@ function mount(figure) {
     const e=state.event;
     let title,detail;
     if(experiment)[title,detail]=state.captions[i];
-    else if(flow){
+    else if(flow&&!pfLayers){
       detail=flow.notes[i]; title=flow.labels[i];
       if(lesson){
         title=flow.math[i]+' → '+flow.results[i];
@@ -151,12 +168,13 @@ function mount(figure) {
   }
   function draw(){
     // In Linac3, phase is the RF angle, not a lesson's animation clock.
-    if(flow)state.phase=(time/flow.period%1)*flow.labels.length;
+    if(flow)state.phase=first+(time/secondsPerStep())%count();
     const index=flow?Math.floor(state.phase):0;
+    if(pfLayers)state.layer=layer=index;
     if(timeline){
       if(timeline.hidden!==!flow)timeline.hidden=!flow;
       if(flow){
-        const position=Math.round(1000*state.phase/flow.labels.length);
+        const position=Math.round(1000*(state.phase-first)/count());
         timeline.value=position;
         timeline.style.setProperty('--elapsed',position/10+'%');
         const description=flow.labels[index]+' '+Math.round(stageProgress(state.phase)*100)+'%';
@@ -165,7 +183,7 @@ function mount(figure) {
     }
     if(index!==step){
       step=index;
-      if(flow)mark(steps.children,index);
+      if(flow)mark(steps.children,index-first);
       describe(index);
     }
     if(experiment){
@@ -178,7 +196,8 @@ function mount(figure) {
       }
     }else{
       if(detector)detector.draw(id,state,time,inclination.hidden?0:eta.valueAsNumber);
-      leadDiagrams.draw(id,time,state,5,panes.at(-1));
+      const localTime=pfLayers?time%secondsPerStep():time;
+      leadDiagrams.draw(id,localTime,state,5,panes.at(-1));
     }
     beam?.draw(time,state,playing&&visible);
   }
@@ -196,7 +215,7 @@ function mount(figure) {
   }
   function activate(key){
     id=key.split('-')[0]; lesson=recoLab[key.split('-')[2]];
-    inputs=[true,true,true]; accept=true; variant=0;
+    inputs=[true,true,true]; accept=true; variant=focus?.variant??0;
     if(beam)beam.select(keys.indexOf(key));
     else mark(modes.children,keys.indexOf(key));
     controls.replaceChildren(); steps.replaceChildren();
@@ -204,20 +223,20 @@ function mount(figure) {
     if(settings[id])range(...settings[id]);
     if(id==='l1')check('L1 Accept',v=>accept=v);
     if(id==='trigger') ['HF−','HF+','ZDC ≥ 1 n'].forEach((label,i)=>check(label,v=>inputs[i]=v));
-    if(id==='dump'||lesson)buttons(controls,lesson?.options??['운전 종료','보호 인터록'],0,i=>{
+    if(id==='dump'||lesson)buttons(controls,lesson?.options??['운전 종료','보호 인터록'],variant,i=>{
       variant=i;
       if(lesson)pauseAt(step);
       update();
     });
     if(id==='reco'&&!lesson){
       buttons(controls,leadPF.samples.map(s=>s.name),species,i=>{species=i;update();});
-      buttons(steps,leadPF.layers.map(l=>l[0]),layer,i=>{layer=i;time=3.68;update();});
+      if(!pfLayers)buttons(steps,leadPF.layers.map(l=>l[0]),layer,i=>{layer=i;time=3.68;update();});
     }
     time=leadDiagrams.sceneTime(id,0,true)||1.6;
     update();
     if(flow){
-      time=flow.period*.8/flow.labels.length;
-      buttons(steps,flow.labels,0,i=>{pauseAt(i);draw();});
+      time=focus&&playing?0:secondsPerStep()*.8;
+      stageButtons();
       step=-1; draw();
     }
     sync();
@@ -250,28 +269,30 @@ function mount(figure) {
   if(experiment){
     id=parts.join('-');
     flow={labels:experiment.labels,period:3.6*experiment.labels.length};
-    const values={};
+    const values=Object.fromEntries(experiment.controls.map(c=>[c.key,c.value]));
+    const selected=focus?.inputs;
+    if(selected)Object.assign(values,selected);
     function calculate(key,n){
       values[key]=n;
       // Show the first stage affected by the change without rewinding a later result.
       const firstStage=experiment.firstStage?.[key] ?? 0;
       pauseAt(Math.max(step,firstStage));
-      state=experiment.calculate(values);
+      state=experiment.calculate(values,focus);
       step=-1;
       draw();
     }
     for(const c of experiment.controls){
-      values[c.key]=c.value;
+      if(selected&&!Object.hasOwn(selected,c.key))continue;
       if(c.options){
         const group=document.createElement('div');
         group.setAttribute('role','group');
         group.setAttribute('aria-label',c.name);
-        buttons(group,c.options,c.value,i=>calculate(c.key,i));
+        buttons(group,c.options,values[c.key],i=>calculate(c.key,i));
         modes.append(group);
       }else{
         const row=document.createElement('label'),input=document.createElement('input'),output=document.createElement('output');
         row.className='range';
-        Object.assign(input,{type:'range',min:c.min,max:c.max,step:c.step,value:c.value});
+        Object.assign(input,{type:'range',min:c.min,max:c.max,step:c.step,value:values[c.key]});
         input.setAttribute('aria-label',c.name);
         const show=()=>{
           output.value=input.value+(c.unit?' '+c.unit:'');
@@ -283,20 +304,20 @@ function mount(figure) {
         controls.append(row);
       }
     }
-    buttons(steps,flow.labels,0,i=>{pauseAt(i);draw();});
-    state=experiment.calculate(values);
-    if(experiment.parts)mountParts(figure,experiment.parts,draw);
-    time=playing?0:flow.period*.8/flow.labels.length;
+    stageButtons();
+    state=experiment.calculate(values,focus);
+    if(experiment.parts)mountParts(figure,experiment.parts,draw,!focus||focus.end===3&&first===0);
+    time=playing?0:secondsPerStep()*.8;
     draw(); sync();
   }else activate(keys.find(k=>location.hash==='#'+k)??keys[0]);
   if(timeline)timeline.oninput=()=>{
     if(!flow)return;
     playing=false;
-    time=flow.period*Math.min(.999999,timeline.valueAsNumber/1000);
+    time=secondsPerStep()*count()*Math.min(.999999,timeline.valueAsNumber/1000);
     sync();draw();
   };
   play.onclick=()=>{
-    if(experiment&&!playing&&state.phase-step>=stageDuration)time=step*flow.period/flow.labels.length;
+    if((experiment||focus)&&!playing&&state.phase-step>=stageDuration)time=(step-first)*secondsPerStep();
     playing=!playing;sync();draw();
   };
   const surface=beam?figure.parentElement:(grid||canvas);
@@ -307,4 +328,14 @@ function mount(figure) {
   reduced.addEventListener('change',()=>{playing=!reduced.matches;sync();});
 }
 new MutationObserver(refreshInk).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+function revealSummary(){
+  const anchor=document.getElementById(location.hash.slice(1));
+  const summary=anchor?.closest('details.lab-summary');
+  if(summary&&!summary.open){
+    summary.open=true;
+    anchor.scrollIntoView();
+  }
+}
+window.addEventListener('hashchange',revealSummary);
+revealSummary();
 document.querySelectorAll('.experiment').forEach(mount);

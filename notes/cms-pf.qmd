@@ -15,7 +15,7 @@ scenes: [reco-cms]
 
 하전 입자 하나가 트래커에 히트를 남기고 열량계에서 에너지를 잃는다. 두 검출기는 서로 다른 방식으로 **같은 입자**를 보고 있다. Particle Flow(PF)는 궤적과 열량계 에너지 군집, 뮤온 검출기의 신호를 연결하고 각 신호를 어느 입자에 배정할지 판단한다.
 
-<!-- lab: reco-cms -->
+<!-- focus: reco-cms 1-2 | 히트와 셀에서 궤적과 군집까지 -->
 
 ## 10.8 GeV의 의미
 
@@ -31,9 +31,15 @@ $$
 
 [하전 강입자](cms-charged.qmd#reco-cms-charged)는 트랙과 열량계 신호가 측정 오차 안에서 일치하는지 비교한다. [중성 강입자](cms-neutral.qmd#reco-cms-neutral)는 다른 입자에 배정하고 남은 신호가 단서다.
 
+<!-- focus: reco-cms 3 | 트랙과 열량계 군집의 연결 -->
+
 [뮤온](cms-muon.qmd#reco-cms-muon)은 열량계에 에너지를 조금만 남기고 바깥 챔버까지 도달할 수 있다. [전자](cms-electron.qmd#reco-cms-electron)는 물질을 지나며 광자를 방출하기도 하고, [광자](cms-photon.qmd#reco-cms-photon)는 전자·양전자 쌍으로 변환되기도 한다. 이 때문에 트랙과 가장 가까운 에너지 군집만 연결해서는 충분하지 않다.
 
+<!-- focus: reco-cms 4 | 검출기 신호로 입자 후보 구별하기 -->
+
 각 실습은 서로 다른 가상 사건이다. PF로 얻은 입자 목록은 [제트](cms-jet.qmd)를 만들거나 [빠진 횡운동량](cms-met.qmd)을 구할 때 입력으로 쓴다.
+
+<!-- lab: reco-cms -->
 
 [CMS Particle Flow 논문](https://arxiv.org/abs/1706.04965)
 

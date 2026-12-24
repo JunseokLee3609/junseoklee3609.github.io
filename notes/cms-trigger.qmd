@@ -27,9 +27,11 @@ scenes: [response-cms, digi-cms, l1-cms, daq-cms, trigger-cms]
 
 **L1**은 빠르게 이용할 수 있는 제한된 정보를 바탕으로 사건 판독을 승인한다. 실습에서는 승인 여부를 직접 지정한다. 승인하지 않으면 버퍼의 해당 데이터를 읽어 사건을 만드는 단계로 넘어가지 않는다.
 
+<!-- lab: l1-cms -->
+
 **DAQ**는 승인된 사건의 여러 검출기 조각을 모은다. 조각들이 같은 충돌에 해당하는지 확인해야 다음 단계에서 서로 다른 검출기의 정보를 함께 쓸 수 있다.
 
-<!-- lab: l1-cms daq-cms -->
+<!-- lab: daq-cms -->
 
 단일 뮤온 실습 · [LUT 주소](cms-trigger-muon.qmd#scope-lut) · [quality 조건](cms-trigger-muon.qmd#scope-quality) · [HLT 경로](cms-trigger-muon.qmd#scope-hlt)
 

@@ -11,6 +11,8 @@ scenes: [reco-cms-charged]
 
 운동량이 20 GeV인 [트랙](cms-tracking.qmd)이 강입자 열량계(HCAL)를 향한다. 같은 방향에서 에너지가 21.2 GeV로 측정됐다면, 차이인 1.2 GeV만큼 다른 입자가 더 있었을까?
 
+<!-- focus: reco-cms-charged 1 | 트랙과 열량계의 두 신호 -->
+
 ## 트랙과 열량계의 차이
 
 이 실습에서는 $c=1$로 두고, 운동량이 질량보다 훨씬 큰 강입자에 대해 $E\simeq p$로 근사한다. 전자기 열량계(ECAL) 신호에 HCAL의 보정된 신호를 더한 뒤, 트랙 운동량과의 차이를 두 측정의 합성 불확도와 비교한다.
@@ -19,15 +21,23 @@ $$
 S=\frac{E_{\rm calo}-p}{\sigma_{E-p}}.
 $$
 
+<!-- focus: reco-cms-charged 2-3 | 열량계 응답 보정과 트랙 연결 -->
+
 **에너지 일치**에서 **초과 신호**로 바꿔 보자. 트랙은 그대로 두고 HCAL 측정값만 바꾼다. ‘비교’에서 $S$를 읽고 ‘후보’에서 입자 수를 확인하자.
 
-<!-- lab: reco-cms-charged -->
+<!-- focus: reco-cms-charged 4 | 에너지 차이와 합성 불확도 비교 -->
 
 ## 언제 두 입자로 나눌까?
 
 합성 불확도를 3 GeV로 놓으면 첫 번째 차이는 $0.4\sigma$다. 두 측정은 서로 잘 맞으므로 정밀도가 높은 쪽에 더 큰 가중치를 주어 하전 강입자 하나의 에너지를 추정한다.
 
+<!-- focus: reco-cms-charged 5 | 측정의 일치 여부에 따른 에너지 배분 -->
+
 두 번째 경우에는 열량계 에너지가 30.8 GeV여서 차이가 $3.6\sigma$다. 모형에서는 $2\sigma$를 넘는 초과분 10.8 GeV를 [중성 강입자](cms-neutral.qmd)에 배정한다. 이 문턱값과 HCAL 보정 계수 1.2는 실습용 가정이다.
+
+<!-- focus: reco-cms-charged 6 | 초과 신호에 따른 입자 후보 수 | variant=1 -->
+
+<!-- lab: reco-cms-charged -->
 
 [CMS의 입자 흐름 재구성 논문](https://arxiv.org/abs/1706.04965)
 

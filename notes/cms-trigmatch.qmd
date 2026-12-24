@@ -12,11 +12,13 @@ scenes: [basics-trigmatch]
 
 단일 뮤온 경로의 `HLT` 비트가 1인 사건에서 오프라인으로 뮤온 두 개를 재구성했다. **경로 비트는 사건 하나에 대한 답**이다. 첫 번째 뮤온인지 두 번째 뮤온인지는 기록하지 않는다.
 
+<!-- focus: basics-trigmatch 1 | 사건 전체의 HLT 경로 비트 | hlt -->
+
 [고수준 트리거(HLT)](cms-trigger-muon.qmd)가 만든 입자 후보를 **트리거 객체**라고 한다. 저장된 객체 중에서 관심 있는 필터를 통과한 뮤온을 고르고, 그 방향을 오프라인 뮤온과 비교한다. 이것이 트리거 객체 매칭이다.
 
 아래는 가상 사건이다. 점은 오프라인 뮤온, 마름모는 트리거 객체다. 종류나 필터 조건이 맞지 않으면 마름모가 ×로 바뀐다. `a 13·101`은 객체 a의 종류가 13이고 필터 비트가 이진수 `101`이라는 뜻이다. 맨 아래에는 남은 객체 중 각 뮤온에 가장 가까운 것까지의 거리와 반경 검사 결과가 나온다.
 
-<!-- lab: basics-trigmatch -->
+<!-- focus: basics-trigmatch 2 | 트리거 객체의 ID와 필터 비트 | filter -->
 
 ## 더 가까운 객체가 있는데 왜 첫 번째 뮤온일까?
 
@@ -38,13 +40,21 @@ $$
 \Delta R=\sqrt{(\Delta\eta)^2+(\Delta\phi)^2}.
 $$
 
+<!-- focus: basics-trigmatch 3 | 방위각 경계를 넘는 ΔR 원 | radius -->
+
 두 뮤온 모두 a까지의 $\Delta\phi$는 $0.08$이다. $\mu_1$은 $\sqrt{0.06^2+0.08^2}=0.10$, $\mu_2$는 $\sqrt{0.15^2+0.08^2}=0.17$이므로 **첫 번째 뮤온만** 매칭된다. 반면 $\mu_2$에서 b까지는 $\sqrt{0.03^2+0.04^2}=0.05$밖에 안 된다. `필터 B`로 바꾸면 `010`을 요구하므로 두 번째 뮤온만 남는다. `ID만`으로 바꾸면 둘 다 남는다.
+
+<!-- focus: basics-trigmatch 4 | 필터에 따라 달라지는 최근접 객체 | filter=1 -->
 
 ## 두 원 안에 같은 객체가 들어오면
 
 `필터 A`로 돌아가 상한을 0.17에서 0.18로 올려 보자. 처음에는 $\mu_2$의 원 둘레에 있던 a가 원 안으로 들어온다. 이제 **같은 a에 두 뮤온이 모두 매칭**된다. 이 검사는 뮤온마다 독립적으로 이뤄지며 일대일 대응을 요구하지 않는다.
 
+<!-- focus: basics-trigmatch 4 | 두 뮤온이 공유하는 트리거 객체 | radius=0.17 -->
+
 반경을 줄여 한 쌍만 남겨도 그 뮤온이 없었다면 사건이 탈락했을지는 알 수 없다. 온라인과 오프라인의 재구성이 다르고, 여러 경로가 필터를 공유하기도 한다. `HLT 0`으로 바꾸면 다른 경로로 기록한 사건에서도 거리 조건은 그대로 만족할 수 있다. 그래도 이 경로를 요구하는 분석에서는 사건 전체를 제외한다.
+
+<!-- focus: basics-trigmatch 4 | 거리 조건 통과와 사건 제외 | hlt=0,radius -->
 
 ## NanoAOD에서 직접 확인하기
 
@@ -86,3 +96,5 @@ for e in events:
 `remainder`는 한 바퀴인 `tau`를 주기로 각도차를 감싼다. 코드는 경로를 통과한 첫 사건에서 요구 비트가 모두 켜진 객체와 반경 안의 뮤온을 찾아 `(뮤온 번호, 객체 번호, 거리)`를 모두 출력한다. 빈 목록도 가능하다. NanoAOD에 필요한 필터가 따로 남지 않았다면 반경을 늘려도 그 정보를 복원할 수 없다.
 
 MiniAOD를 읽는 CMSSW `EDAnalyzer`에서는 `edm::TriggerResults`의 경로 판정과 `slimmedPatTrigger`의 객체를 나눠 읽는다. [트리거 객체](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/DataFormats/PatCandidates/interface/TriggerObjectStandAlone.h)를 복사해 `unpackPathNames`와 `unpackFilterLabels`로 저장된 경로명과 필터 이름을 풀고, 해당 객체에 대해 [reco::deltaR2](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/DataFormats/Math/interface/deltaR.h)를 반경의 제곱과 비교한다.
+
+<!-- lab: basics-trigmatch -->

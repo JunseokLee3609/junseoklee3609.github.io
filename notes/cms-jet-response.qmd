@@ -15,6 +15,8 @@ scenes: [gjm-jet-response]
 
 한 번의 빔 교차에 다른 pp 충돌이 겹치는 현상이 pileup이다. CHS는 PF 후보 중 다른 충돌 꼭짓점에 연결된 하전 입자를 군집화 전에 제외한다. 트랙이 없는 중성 입자까지 같은 방식으로 뺄 수는 없다. PUPPI는 주변 입자의 국소 분포와 꼭짓점 정보 등을 이용해 후보마다 가중치를 붙인다. 실습의 **가중 예**는 추가 중성 성분에만 0.2를 곱한 비교용 모형이지 PUPPI 구현이 아니다.
 
+<!-- focus: gjm-jet-response 1-2 | 겹친 충돌과 입자 선택 | scheme,extra,neutral -->
+
 ## 응답의 중심과 폭
 
 제트 에너지 보정(JEC)은 평균적으로 남는 추가 에너지, 검출기 위치와 운동량에 따른 응답, 데이터와 모의실험의 잔여 차이 등을 다룬다. 균형을 잘 측정하는 광자나 Z 보손과 반대편 제트를 비교할 수 있다. 이번에는 같은 방향의 입자만 두고 평균 오프셋 $O$와 무차원 평균 응답 $r$로 줄인다.
@@ -22,6 +24,8 @@ scenes: [gjm-jet-response]
 $$
 p_T^{\rm cal}=\frac{p_T^{\rm kept}-O}{r}.
 $$
+
+<!-- focus: gjm-jet-response 3 | 평균 오프셋과 제트 응답 보정 | scheme,neutral,scale -->
 
 제트 에너지 분해능(JER)은 고정된 생성 조건에서 측정 응답이 퍼진 정도다. 대응하는 생성 제트를 알고 있는 모의실험에서만, 폭 비율 $s$의 효과를 다음과 같이 보여 준다.
 
@@ -31,13 +35,15 @@ $$
 
 **CHS** 기본값에서는 63 GeV 중 추가 하전 입자 8 GeV를 뺀다. $O=5$ GeV와 $r=0.8$을 쓰면 $(55-5)/0.8=62.5$ GeV다. $s=1.2$이면 60 GeV와의 차이 2.5 GeV가 3 GeV로 커진다.
 
-<!-- lab: gjm-jet-response -->
+<!-- focus: gjm-jet-response 4 | 모의실험의 제트 분해능 보정 | neutral,sf -->
 
 ## 보정이 항상 값을 키우지는 않는다
 
 추가 중성 성분을 5 GeV에서 1 GeV로 줄여도 이 예의 **평균** 오프셋은 그대로다. 이제 보정값은 57.5 GeV로 예시 경계 60 GeV 아래다. 같은 폭 비율을 적용하면 57 GeV로 오히려 더 작아진다. 반대로 추가 하전 성분만 바꾸면 CHS 뒤의 값은 그대로다.
 
 세 선택에 쓴 평균 오프셋은 각각 13, 5, 1 GeV다. 후보 선택으로 제거한 몫을 또 빼지 않도록 다르게 두었다. 실제 보정은 제트 정의와 자료 수집 시기에 맞춰야 하며, 대응 생성 제트가 없으면 위 식을 그대로 쓸 수 없다. 데이터에 생성 제트가 있다고 가정하거나 단일 사건으로 폭을 측정할 수 없다. WorkBook의 옛 보정 예와 8 TeV 논문의 수치는 현재 pp나 PbPb에 적용할 보정표가 아니다.
+
+<!-- lab: gjm-jet-response -->
 
 [WorkBook 제트 에너지 보정](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookJetEnergyCorrections) · [CMS 13 TeV pileup 완화](https://arxiv.org/pdf/2003.00503) · [CMS 8 TeV 에너지 척도와 분해능](https://arxiv.org/pdf/1607.03663) · [CMS Open Data JEC와 JER](https://cms-opendata-guide.web.cern.ch/analysis/systematics/objectsuncertain/jetmetuncertain/)
 

@@ -24,6 +24,8 @@ $$
 
 $\rho$는 단위가 없는 상관계수다. 타원은 $\delta^\mathsf{T}C^{-1}\delta=1$인 경계다. 가우스 분포에서 이 타원 안의 확률은 $1-e^{-1/2}\simeq39.3\%$다. 한 변수에서의 $\pm1\sigma$ 구간이 갖는 약 68%와 다르다.
 
+<!-- focus: track-covariance 1 | 위치와 방향의 오차 타원 | rho,sd,sp -->
+
 ## 다음 층으로 오차 보내기
 
 국소 좌표에서 진행 방향을 $x$로 잡고 횡방향 편차를 $y$라 하자. 작은 각도 변화에서 $\delta y\simeq\delta d+L\,\delta\phi$다. 거리 $L$을 mm, 각도를 mrad로 넣으면 곱은 $\mu\mathrm m$가 된다.
@@ -32,15 +34,19 @@ $$
 \sigma_y^2=\sigma_d^2+L^2\sigma_\phi^2+2L\rho\sigma_d\sigma_\phi.
 $$
 
-<!-- lab: track-covariance -->
+<!-- focus: track-covariance 2 | 전파 거리에 따른 예측 오차 -->
 
 기본값에서 두 오차의 기여는 각각 $20\,\mu\mathrm m$다. $\rho=-0.70$이면 분산은 $400+400-560=240\,\mu\mathrm m^2$다. 예측 오차는 $15.49\,\mu\mathrm m$로 시작점보다 작다. **상관 생략 비교**에서 $\rho$를 $+0.70$으로 바꾸면 같은 두 오차로도 약 $36.88\,\mu\mathrm m$가 된다. 점선은 어느 쪽에서도 $28.28\,\mu\mathrm m$다.
+
+<!-- focus: track-covariance 3 | 상관을 생략하면 달라지는 예측 폭 | rho,L -->
 
 ## 히트 선택에 미치는 영향
 
 예측과 새 히트가 독립이면 잔차의 분산은 예측 분산과 측정 분산의 합이다. 같은 거리만큼 벗어난 히트도 예측이 정밀할수록 더 큰 불일치가 된다. 그래서 [후보를 고르는 점수](cms-tracking.qmd)는 단순한 거리와 다르다.
 
 실제 전파는 자장 속 궤적의 미분 행렬 $F$와 산란 등에서 오는 추가 오차 $Q$를 써서 $C'=FCF^\mathsf{T}+Q$로 표현한다. 이 실습은 상관의 효과만 보려고 곡률 변화와 물질 효과를 생략했다.
+
+<!-- lab: track-covariance -->
 
 [CMS의 트랙 적합과 물질 효과](https://arxiv.org/abs/1405.6569) · [CMS 공분산의 매개변수 순서](https://github.com/cms-sw/cmssw/blob/CMSSW_10_6_18/DataFormats/TrackReco/interface/TrackBase.h)
 

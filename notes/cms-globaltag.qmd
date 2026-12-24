@@ -14,17 +14,23 @@ scenes: [cmssw-globaltag]
 
 **Global Tag(GT)**는 함께 쓸 조건들을 묶어 놓은 이름이다. 어떤 레코드와 라벨에 어떤 Tag를 쓸지 정한다. 그 Tag 안에서 어느 객체를 읽을지는 [사건이 속한 유효 구간](cms-iov.qmd)에 따라 달라진다.
 
-<!-- lab: cmssw-globaltag -->
+<!-- focus: cmssw-globaltag 1 | Global Tag 선택 | gt -->
 
 ## 이름을 바꿔도 값이 그대로인 경우
 
 실습의 `GT_A`와 `GT_B`는 트래커 정렬을 각각 `Align_A`와 `Align_B`에서 가져온다. ECAL 기준선은 양쪽 모두 `Ped_1`을 쓴다. **최종 조건**을 누르고 다음 순서로 비교해 보자.
 
+<!-- focus: cmssw-globaltag 2 | GT별 정렬 Tag와 공통 기준선 Tag | gt -->
+
 1. Run 200에서 `GT_A`와 `GT_B`를 번갈아 누른다. 정렬은 0과 100 μm로 달라지지만 기준선은 204 ADC로 같다.
 2. Run을 199로 바꾼다. 정렬 Tag의 이름은 여전히 다르다. 하지만 두 목록 모두 이 시점에는 같은 객체 `A0`을 가리킨다.
 3. Run 200, `GT_B`로 돌아가 **Align_A 지정**을 누른다. GT 이름은 그대로인데 정렬값만 0 μm로 돌아간다. 한 항목을 따로 지정했기 때문이다.
 
+<!-- focus: cmssw-globaltag 4 | Run별 최종 조건 비교 -->
+
 CMSSW의 조건 공급원에 `toGet`으로 개별 조건을 지정하는 경우가 세 번째에 해당한다. 이때 결과를 재현하려면 GT 이름과 함께 교체한 레코드, 데이터 라벨, Tag, 접속 대상도 남겨야 한다.
+
+<!-- focus: cmssw-globaltag 3 | 트래커 정렬 Tag 개별 지정 | override=1 -->
 
 ## 실제 분석에서는 무엇을 기준으로 고를까?
 
@@ -74,6 +80,8 @@ for entry in process.GlobalTag.toGet:
 ```bash
 edmConfigDump analysis_cfg.py | less
 ```
+
+<!-- lab: cmssw-globaltag -->
 
 `GlobalTag`를 검색해 `globaltag`, `connect`, `toGet`을 대조한다. 여기까지 확인해도 입력 파일의 트랙이 다시 계산되는 것은 아니다. [다음 장](cms-refit.qmd)에서는 같은 히트를 다시 적합하는 경로와 저장값을 읽는 경로를 나눠 본다.
 

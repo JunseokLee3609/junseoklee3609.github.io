@@ -1,5 +1,5 @@
 const scopeViews=new WeakMap();
-function mountParts(figure,parts,redraw){
+function mountParts(figure,parts,redraw,showPhotos=true){
   const panels=figure.querySelector('.lab-views');
   const camera=figure.querySelector('.scope-camera');
   if(camera)for(const button of camera.querySelectorAll('button')){
@@ -9,6 +9,8 @@ function mountParts(figure,parts,redraw){
       redraw();
     };
   }
+  panels.before(figure.querySelector('.lab-controls'));
+  if(!showPhotos)return;
   const box=document.createElement('div');
   box.className='scope-inspector';
   box.innerHTML=`<div role="group" aria-label="검출기 사진과 원리"></div>
@@ -66,7 +68,6 @@ function mountParts(figure,parts,redraw){
     canvas.onclick=inspectPart;
   }
   panels.querySelector('[data-panel=calc]').before(box);
-  panels.before(figure.querySelector('.lab-controls'));
   select('ecal');
 }
 
@@ -127,7 +128,8 @@ function drawScope(canvas,id,s,stage,t,plane='calc'){
   const chambers=s.stop===3?s.chambers.filter(p=>p.s<=distance):[];
   if(plane==='calc')return scopeReadout(c,w,s,tip,hits,chambers);
 
-  const {component:selected,camera}=canvas.closest('figure').dataset;
+  const {component,camera}=canvas.closest('figure').dataset;
+  const selected=component??['strip','ecal','hcal',Math.abs(s.eta)>1.2?'csc':'dt'][current];
   const follow=camera==='follow';
   const {white,amber,cyan,muted,surface,rail,measurement}=ink;
   const full=xy?Math.min((w-18)/15.5,(h-40)/15.5):Math.min((w-12)/26.4,(h-41)/15.1);

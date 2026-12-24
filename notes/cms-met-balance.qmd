@@ -25,21 +25,29 @@ $$
 
 모두 GeV 단위다. 질량을 무시하면 $E_T\simeq p_T$라서 마지막 식은 화살표 **길이의 합**이다. 이 글에서는 MET를 빠진 벡터의 크기로 부른다.
 
+<!-- focus: gjm-met-balance 1 | 횡에너지의 스칼라 합 | missed,scale -->
+
 ## 같은 장부로 세 가설 비교하기
 
 표시를 간단히 하려고 입자를 겹치지 않는 네 묶음으로 그린다. 제트 A $(50,0)$, 반동 제트 B $(-20,20)$, 뮤온 $(-16,-8)$, 비군집 입자 U $(-2,4)$다. 묶음 안 입자들은 각각 나란하다고 놓는다. 기본값에서 보이는 합은 $(12,16)$, 빠진 벡터는 $(-12,-16)$ GeV다. MET는 20 GeV지만 $\Sigma E_T$는 약 100.6 GeV다.
 
 아래 벡터도와 다음 두 실습은 가로축이 $p_x$, 세로축이 $p_y$이고 격자 한 칸은 10 GeV다.
 
-<!-- lab: gjm-met-balance -->
+<!-- focus: gjm-met-balance 2 | 보이는 횡운동량의 벡터합 | missed,scale -->
 
 ## 같은 불균형, 다른 원인
 
 **뮤온 누락**을 고르면 뮤온 벡터가 합에서 빠져 MET가 $\sqrt{28^2+24^2}=36.88$ GeV가 된다. 실제 비가시 입자를 추가하지 않고도 예시 30 GeV 경계를 넘었다. 이번에는 뮤온을 되돌리고 A의 응답을 0.8로 바꾸자. 빠진 벡터는 $(-2,-16)$ GeV로 바뀐다. 제트를 작게 쟀는데도 MET가 오히려 줄었다.
 
+<!-- focus: gjm-met-balance 3 | 뮤온 누락과 빠진 벡터 | missed=1,scale -->
+
 **비가시 0**은 측정 누락과 다르다. 생성 가설을 바꾸므로 운동량 보존을 위해 B의 반동도 $(-32,4)$ GeV로 바꾼다. 완전한 응답에서 MET는 0이다. 이제 A의 응답을 0.6으로 내리면 $(20,0)$ GeV가 남는다. 처음과 크기는 같지만 이 사건에는 보이지 않는 입자가 없다.
 
+<!-- focus: gjm-met-balance 4 | 생성 불균형과 제트 응답 | truth,scale -->
+
 실제 PF 입자들이 한 묶음 안에서 평행하지 않으면 제트 벡터의 크기를 더해 원래 $\Sigma E_T$를 복원할 수 없다. RECO·AOD의 `reco::PFMET` 예와 달리 MiniAOD의 `pat::MET`은 이미 보정을 반영할 수 있다. 저장된 합에서 빠진 후보의 정체나 원래의 모든 입력을 역산할 수 있는 것은 아니다.
+
+<!-- lab: gjm-met-balance -->
 
 [WorkBook 7.7](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMetAnalysis) · [MET 형식](https://raw.githubusercontent.com/cms-sw/cmssw/CMSSW_10_6_18/DataFormats/METReco/interface/MET.h) · [PFMET 형식](https://raw.githubusercontent.com/cms-sw/cmssw/CMSSW_10_6_18/DataFormats/METReco/interface/PFMET.h) · [MiniAOD 2017](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMiniAOD2017)
 

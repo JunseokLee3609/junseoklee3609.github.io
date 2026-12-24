@@ -21,6 +21,8 @@ $$
 
 여기서는 $c=1$이다. $B=3.8$ T, $p_{\mathrm T}=1.4$ GeV, $|q|=1$이면 $R\simeq1.23$ m다. 반지름은 운동량이 클수록 **커진다**. 반지름의 역수인 곡률의 크기가 $|q|/p_{\mathrm T}$에 비례한다.
 
+<!-- focus: track-parameters 1 | 횡운동량과 곡률 반지름 | sign,pt,eta,angle -->
+
 ## 다섯 값의 좌표계
 
 `reco::Track`의 표준 공분산에서 쓰는 순서는 다음과 같다.
@@ -36,13 +38,18 @@ $$
 
 ## 같은 나선을 세 가지 배율로 보기
 
-<!-- lab: track-parameters -->
-
 1. **횡단면:** $p_{\mathrm T}$를 고정하고 $\eta$를 바꿔 보자. $q/p$가 변해도 횡방향 곡률은 같다. 보이는 원호 길이는 트래커에서 빠져나가는 위치에 따라 달라진다.
 2. **종단면:** $\eta$를 $+1$과 $-1$로 바꾼다. 같은 반지름에 도달할 때 $z$ 변화량의 부호가 반대다. 세로축은 횡방향 경로 길이가 아니라 빔 축으로부터의 반지름이므로 선이 완전히 곧을 필요는 없다.
+
+<!-- focus: track-parameters 2 | 종단면의 기울기와 종운동량 | eta,pt -->
+
 3. **최근접점 확대:** $\phi=0$으로 두면 접선은 $+x$를 향한다. $d_{xy}$가 양수이면 최근접점은 $+y$ 쪽이다. $d_z$만 바꾸면 이 횡단면의 점은 움직이지 않는다.
 
+<!-- focus: track-parameters 3 | 최근접점과 접선 방향 | angle=0,d,z,eta -->
+
 실습은 빔 축에 가장 가까운 점을 $( -d_{xy}\sin\phi, d_{xy}\cos\phi,d_z )$로 놓는다. 미터 단위 검출기와 밀리미터 단위 변위를 구분하기 위해 마지막 단계의 계산도에서는 최근접점과 국소 접선을 확대한다. 두 단면은 같은 궤적을 계속 보여 준다. 각도 입력은 도, 계산은 라디안이다.
+
+<!-- lab: track-parameters -->
 
 [CMS WorkBook: 트랙 매개변수](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookTrackAnalysis) · [CMS TrackBase의 좌표와 공분산 정의](https://github.com/cms-sw/cmssw/blob/CMSSW_10_6_18/DataFormats/TrackReco/interface/TrackBase.h)
 

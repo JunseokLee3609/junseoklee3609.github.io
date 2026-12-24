@@ -11,6 +11,8 @@ scenes: [gjm-jet-mass]
 
 트랙과 열량계 신호를 연결해 얻은 하전 강입자 A와, ECAL에서 찾은 광자 B가 있다. 두 후보의 질량을 모두 0으로 근사하면 둘을 묶은 `reco::PFJet`의 질량도 0일까?
 
+<!-- focus: gjm-jet-mass 1 | 두 PF 후보의 거리와 제트 반경 | radius,angle,offset -->
+
 ## 더하는 것은 네 성분이다
 
 [anti-kt 실습](cms-jet-antikt.qmd)의 A와 B만 떼어 A를 $x$축에 놓자. 두 후보를 한 제트로 묶을지는 두 후보 사이의 거리와 빔 거리로 먼저 결정한다. 같은 제트에 들어온 경우에만 다음과 같이 에너지와 운동량을 각각 더한다. $c=1$로 놓는다.
@@ -23,6 +25,8 @@ m_J^2&=E_J^2-|\vec p_J|^2.
 \end{aligned}
 $$
 
+<!-- focus: gjm-jet-mass 2 | 횡운동량의 벡터합 | angle,soft -->
+
 질량을 무시한 입력은 $E=p_T\cosh\eta$, $p_z=p_T\sinh\eta$다. 이때 두 입자의 제트 질량을 각도만으로도 검산할 수 있다.
 
 $$
@@ -31,17 +35,21 @@ $$
 
 처음에 두 후보는 $\eta=0$이고 방위각 차이는 0.18 rad다. $E_J=50+15=65$ GeV인데 $p_{T,J}=64.81$ GeV다. 두 번째 식에 대입하면 $m_J=\sqrt{1500(1-\cos 0.18)}=4.92$ GeV다. 반올림한 $p_T$로 두 큰 제곱의 차를 구하는 것보다 정확하다. **질량** 단계의 직각삼각형에서는 에너지가 빗변이고, 운동량의 크기와 질량이 나머지 두 변이다.
 
-<!-- lab: gjm-jet-mass -->
+<!-- focus: gjm-jet-mass 3 | 두 후보의 각도와 제트 질량 | angle,offset -->
 
 ## 에너지 분율과 입자 수는 다르다
 
 `reco::PFJet`에는 제트 사중운동량 외에도 구성 후보와 연결되는 정보, 하전·중성 강입자와 전자기 성분 등의 에너지와 입자 수 정보가 있다. 기본값에서 하전 후보는 개수로 절반이지만 에너지로는 $50/65=76.9\%$다. **B η**를 0.30으로 올리면 횡평면 벡터 두 개가 그대로여도 B의 에너지와 종방향 운동량이 변한다. 질량과 에너지 분율도 함께 달라진다.
+
+<!-- focus: gjm-jet-mass 4 | 하전 강입자와 광자의 에너지 분율 | radius,offset,soft -->
 
 이제 $R=0.20$으로 줄이면 두 입자는 갈라진다. 실습은 A가 포함된 제트를 따라가므로 하전 분율은 100%, 질량은 0으로 돌아간다. 이는 하전 강입자의 실제 질량이 사라졌다는 뜻이 아니라 입력을 그렇게 근사한 결과다. 분율 하나로 원래 파톤이 쿼크인지 글루온인지도 결정할 수 없다.
 
 ## 저장된 제트와 다시 만든 제트
 
 RECO보다 축약된 AOD에도 PF 제트가 남을 수 있다. 2017년 MiniAOD 문서의 `pat::Jet` 예에는 이미 에너지 보정이 반영되어 있고, 입자 정보는 압축된 PF 후보 등으로 제공된다. 선택되기 전 모든 저에너지 제트나 원래의 검출기 신호까지 보존하는 형식은 아니다. 어떤 후보와 보정 단계를 썼는지 확인하지 않으면 구성 후보로 합산한 값과 저장된 제트의 값이 달라질 수 있다.
+
+<!-- lab: gjm-jet-mass -->
 
 [WorkBook 제트 분석](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookJetAnalysis) · [CMS Open Data의 PF 제트와 에너지 분율](https://cms-opendata-guide.web.cern.ch/analysis/selection/objects/jets/) · [MiniAOD 2017](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMiniAOD2017)
 

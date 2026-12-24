@@ -22,6 +22,8 @@ $$
 
 궤적이 매끄럽고 구간 내부에서 최소라면 $(\mathbf r(s_*)-\mathbf v)\cdot\mathbf r'(s_*)=0$이다. 즉, 기준점에서 내린 수선이 궤적의 접선과 직각을 이룬다. 거리 자체는 음수가 아니다. 부호가 붙었다면 방향을 정하는 규칙이 추가된 것이다.
 
+<!-- focus: track-dca 1 | 트랙을 따라 변하는 PV까지의 거리 -->
+
 ## 왜 횡단면과 3차원에서 다른 점을 고를까?
 
 [충돌 매개변수](cms-impact.qmd)의 국소 직선 근사를 쓰자. PV를 원점으로 옮기고, 횡운동량을 $+x$ 방향으로 놓는다. 횡방향 최근접점은 $(0,d_{xy},d_z)$이다. 이 점에서 횡방향으로 $u$만큼 진행한 점은
@@ -32,6 +34,8 @@ $$
 
 이다. 횡거리의 제곱 $u^2+d_{xy}^2$은 $u=0$에서 최소다. 공간 거리에는 $z$ 방향 항이 더 있다.
 
+<!-- focus: track-dca 2 | 횡단면의 최근접점 | d,z -->
+
 $$
 \begin{aligned}
 D^2(u)&=u^2+d_{xy}^2+(d_z+u\sinh\eta)^2,\\
@@ -40,11 +44,13 @@ D_{\mathrm{3D}}&=\sqrt{d_{xy}^2+\frac{d_z^2}{\cosh^2\eta}}.
 \end{aligned}
 $$
 
-<!-- lab: track-dca -->
+<!-- focus: track-dca 3 | 3차원 거리의 최솟값 -->
 
 **횡방향 최소**에서 주황색 점을 찾자. $d_{xy}=60\,\mu\mathrm m$, $d_z=100\,\mu\mathrm m$이므로 이 점은 PV에서 약 $116.6\,\mu\mathrm m$ 떨어져 있다. **3차원 최소**로 넘어가면 $\eta=0.7$에서 초록색 점이 $u=-48.2\,\mu\mathrm m$로 이동한다. 횡거리는 오히려 늘지만 $z$ 차이가 더 많이 줄어 공간 거리는 $99.7\,\mu\mathrm m$가 된다.
 
 $\eta$를 0으로 놓으면 두 점은 겹친다. 이때도 $d_z$가 0이 아니면 3차원 DCA와 횡방향 DCA는 다르다. 반대로 $d_{xy}$의 부호만 바꾸면 궤적은 반대편에 놓이지만 두 거리의 크기는 변하지 않는다.
+
+<!-- focus: track-dca 4 | 횡방향과 3차원 DCA 비교 -->
 
 ## 분석에서 DCA라는 이름을 만나면
 
@@ -53,6 +59,8 @@ $\eta$를 0으로 놓으면 두 점은 겹친다. 이때도 $d_z$가 0이 아니
 - **재구성한 중성 후보–PV:** 붕괴점에서 후보의 운동량 방향으로 그은 **직선**과 PV 사이의 거리다. 예를 들어 $D^0$의 횡비행 벡터와 횡운동량 사이 각이 $\alpha$이면 $D_{\mathrm T}=|\mathbf L_{\mathrm T}|\,|\sin\alpha|$다. 비행 길이 자체나 딸 트랙 각각의 DCA와 다른 물리량이다.
 
 CMS의 $d_{xy}$와 $d_z$는 기준점과 트랙 상태를 지정해야 한다. 3차원 IP 유의도는 이 거리를 그 방향의 불확도로 나눈 값이다. 오차가 필요할 때는 트랙과 PV의 [공분산](cms-covariance.qmd), 둘 사이의 상관, 물체를 PV 적합에 포함했는지까지 확인해야 한다.
+
+<!-- lab: track-dca -->
 
 [CMS TrackBase의 정의](https://github.com/cms-sw/cmssw/blob/CMSSW_10_6_18/DataFormats/TrackReco/interface/TrackBase.h) · [CMS 트랙과 꼭짓점 성능](https://arxiv.org/abs/1405.6569) · [CMS 비즉발 D⁰ 측정](https://cms-results.web.cern.ch/cms-results/public-results/publications/HIN-16-016/index.html)
 
