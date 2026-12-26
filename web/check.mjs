@@ -139,8 +139,14 @@ assert.deepEqual(embedded(explore),beamPath);
 assert.equal((explore.match(/class="experiment"/g)||[]).length,1,'Explore: one active simulation');
 assert.equal((explore.match(/id="ionMap"/g)||[]).length,1,'Explore: one accelerator map');
 assert.equal((beamMenu.match(/role="tab"/g)||[]).length,beamPath.length);
-assert.deepEqual([...explore.matchAll(/data-step="([^"]+)"/g)].map(m=>m[1]),beamPath);
-assert.equal((explore.match(/<section class="beam-copy"[^>]*hidden/g)||[]).length,beamPath.length-1);
+const beamSections = explore.match(/<section class="beam-copy"[^>]*>/g) ?? [];
+for (const attribute of ['data-step', 'data-beam-extra']) {
+  const stageKey = new RegExp(`${attribute}="([^"]+)"`);
+  const sections = beamSections.filter(tag => stageKey.test(tag));
+  assert.deepEqual(sections.map(tag => tag.match(stageKey)[1]), beamPath, attribute);
+  assert.deepEqual(sections.filter(tag => !/\bhidden\b/.test(tag)).map(tag => tag.match(stageKey)[1]),
+    [beamPath[0]], `${attribute}: only the first beam stage starts visible`);
+}
 for (const p of posts) {
   const body = read('_site/'+p.href);
   assert.deepEqual(embedded(body).sort(),[...p.scenes||[]].sort());
