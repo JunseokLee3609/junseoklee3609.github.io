@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node web/build.mjs",
-    "preview": "npm run build && python3 -m http.server 4310 -b 127.0.0.1 -d _site",
+    "preview": "node web/build.mjs --preview",
     "test": "npm run build && node web/check.mjs"
   },
   "engines": { "node": ">=22.12.0" },

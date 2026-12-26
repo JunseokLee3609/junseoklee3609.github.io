@@ -33,6 +33,27 @@ function readout(id,s,value){
     default:return String(value);
   }
 }
+// Use the selected model state, not the nominal settings in the stage introduction.
+function beamCalculation(id, s) {
+  switch (id) {
+    case 'source':
+      return `결합 전자 수 = 82 − ${s.q} = ${82-s.q}개`;
+    case 'linac':
+      return `최대 이득의 ${(100*s.gain).toFixed(1)}% = cos(${s.phase.toFixed(1)}°) × 100%`;
+    case 'foil':
+      return `같은 자기장에서 반경 비 = ${s.initial}/${s.q} ≈ ${(100*s.initial/s.q).toFixed(1)}%`;
+    case 'strip':
+      return `양성자 대비 핵자당 에너지 이득 = ${s.q}/208 ≈ ${(100*s.q/208).toFixed(1)}%`;
+    case 'sps':
+      return `이동 후 이웃한 간격: ${s.delay.toFixed(1)} ns와 ${(100-s.delay).toFixed(1)} ns`;
+    case 'lhc':
+      return `납 이온 하나의 목표 에너지 ≈ 208 × 핵자당 에너지 ≈ ${(208*s.perNucleon).toFixed(1)} TeV`;
+    case 'ip':
+      return s.b >= 2 ? '두 원판이 겹치지 않는다.' : `중심 사이 거리 = ${s.b.toFixed(2)} R · 핵자 쌍 에너지 = 2 × 2.68 TeV`;
+    default:
+      return '';
+  }
+}
 function beamResult(id,s) {
   switch(id){
     case 'source':return ['납 이온 · 전하 +'+s.q, s.q===29?'Linac3에 보낼 전하 상태다.':'전하를 바꾸면 같은 자석에서 휘는 정도가 달라진다. 기준은 +29다.'];
@@ -157,7 +178,13 @@ function mount(figure) {
       const s=state.sample;
       title=s.name+' · '+(layer===3?s.estimate:leadPF.layers[layer][0]);
       detail=layer<2?s.signals:s.link;
-    }else [title,detail]=beamResult(id,state);
+    }else {
+      [title,detail]=beamResult(id,state);
+      if(beam){
+        const calculation=beamCalculation(id,state);
+        if(calculation)detail=calculation+'. '+detail;
+      }
+    }
     caption.firstElementChild.textContent=title;
     caption.lastElementChild.textContent=detail;
     for(const pane of panes){
@@ -341,4 +368,6 @@ function revealSummary(){
 window.addEventListener('hashchange',revealSummary);
 revealSummary();
 document.querySelectorAll('.experiment').forEach(mount);
-document.querySelectorAll('[data-hardware]').forEach(mountHardware);
+if (document.querySelector('[data-cms-map]')) {
+  mountCMSHardware({ drawing, motionKit, ink, mix, clamp, cmsGeometry, cmsSection });
+}

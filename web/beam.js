@@ -5,6 +5,57 @@ function beamController(keys, activate, redraw) {
   const title=panel.querySelector('.experiment strong');
   const notes=Array.from(panel.querySelectorAll('[data-step]'));
   const journey=[...ions,leadDump];
+  const extras=Array.from(panel.querySelectorAll('[data-beam-extra]'));
+  const photos=new Map(Array.from(panel.querySelectorAll('[data-beam-photo]'),
+    node=>[node.dataset.beamPhoto,node]));
+  const preview=panel.querySelector('.beam-map-preview');
+  const beamCharts=panel.querySelectorAll('[data-beam-chart]');
+  const picker=panel.querySelector('.beam-photo-picker');
+  const site=picker.querySelector('[data-map-site]');
+  const selectedPhoto=picker.querySelector('[data-map-site-photo]');
+  for(const [key,figure] of photos){
+    site.add(new Option(figure.querySelector('img').alt,key));
+  }
+  function choosePhoto(key){
+    const photo=photos.get(key);
+    site.value=photo ? key : '';
+    selectedPhoto.replaceChildren();
+    if(!photo)return;
+    const view=photo.cloneNode(true);
+    view.removeAttribute('data-beam-photo');
+    view.hidden=false;
+    selectedPhoto.append(view);
+  }
+  site.onchange=()=>choosePhoto(site.value);
+  picker.hidden=false;
+  const experimentPhotos={1:'ATLAS',2:'ALICE',5:'CMS',8:'LHCb'};
+  const sitePhotos={
+    key(i,p,point){
+      if(point?.id)return experimentPhotos[point.id] ?? 'p'+point.id;
+      if(point?.name==='TI2'||point?.name==='TI8')return point.name.toLowerCase();
+      const id=journey[i].id;
+      if(id==='foil')return 'linac';
+      return id==='ip'?ports[p][0]:id;
+    }
+  };
+  function showStagePhoto(i){
+    if(i<0)return;
+    const selected=sitePhotos.key(i,port);
+    for(const [key,figure] of photos)figure.hidden=key!==selected;
+    for(const chart of beamCharts)chart.hidden=!chart.dataset.beamChart.split(' ').includes(journey[i].id);
+  }
+  function showMapPhoto(key,e){
+    const photo=photos.get(key);
+    preview.hidden=!photo;
+    if(!photo)return;
+    if(preview.dataset.key!==key){
+      preview.dataset.key=key;
+      const img=photo.querySelector('img');
+      preview.replaceChildren(img.cloneNode(),document.createTextNode(img.alt+' · © CERN'));
+    }
+    const box=canvas.getBoundingClientRect();
+    preview.classList.toggle('at-bottom',e.clientY<box.top+box.height/2);
+  }
   let stage=-1, overview=false, diagramState, mapPoint=null, frozen;
 
   // The standalone map registers a destination for each painted label and orbit.
@@ -12,10 +63,10 @@ function beamController(keys, activate, redraw) {
   const hits=[];
   const inspect={
     begin(){hits.length=0;}, finish(){},
-    region(c,path,label,body,action){
+    region(c,path,label,body,action,photo){
       const shape=new Path2D();
       shape.addPath(path,c.getTransform());
-      hits.push({shape,label,action});
+      hits.push({shape,label,action,photo});
     },
     circle(c,x,y,r,...target){
       const path=new Path2D(); path.arc(x,y,r,0,tau);
@@ -39,11 +90,19 @@ function beamController(keys, activate, redraw) {
   canvas.onpointermove=e=>{
     const item=hit(e);
     canvas.style.cursor=item?'pointer':'';
-    canvas.title=item?.label||'';
+    showMapPhoto(item?.photo,e);
+    canvas.title=item&&!photos.has(item.photo)?item.label:'';
   };
-  canvas.onclick=e=>hit(e)?.action(e);
+  canvas.onpointerleave=()=>showMapPhoto(null);
+  canvas.onclick=e=>{
+    const item=hit(e);
+    // The wiki has a CMS collision lesson only. Other IPs are photo stops.
+    if(!['ATLAS','ALICE','LHCb'].includes(item?.photo))item?.action(e);
+    choosePhoto(item?.photo);
+    showMapPhoto(e.pointerType==='touch' ? null : item?.photo,e);
+  };
   const stepNumber=i=>String(i+1).padStart(2,'0');
-  const experimentStep=()=>8, detail=false, sitePhotos={key:()=>null};
+  const experimentStep=()=>8, detail=false;
   function go(i){navigate(i);}
 
   /* PbPb map */
@@ -60,10 +119,14 @@ function beamController(keys, activate, redraw) {
   }
   function select(i){
     stage=i;
+    choosePhoto(null);
+    showStagePhoto(i);
+    showMapPhoto(null);
     tabs.forEach((tab,j)=>{
       tab.setAttribute('aria-selected',String(i===j));
       tab.tabIndex=i===j?0:-1;
       notes[j].hidden=i!==j;
+      extras[j].hidden=i!==j;
     });
     panel.setAttribute('aria-labelledby',keys[i]);
     title.textContent=notes[i].dataset.title;
@@ -87,6 +150,8 @@ function beamController(keys, activate, redraw) {
   window.addEventListener('hashchange',restore);
   window.addEventListener('popstate',restore);
   tabs.forEach((tab,i)=>{
+    tab.onpointerenter=tab.onfocus=()=>showStagePhoto(i);
+    tab.onpointerleave=tab.onblur=()=>showStagePhoto(stage);
     tab.onclick=e=>{
       if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
       e.preventDefault();

@@ -14,6 +14,8 @@ export function groupHref(type, label) {
 
 function loadPost(file) {
   const p = readPage(file);
+  if (file === 'notes/fourier.qmd') p.english ??= 'Fourier series of a square wave';
+  if (file === 'notes/python-copy.qmd') p.english ??= 'Aliasing, shallow copies and deep copies in Python';
   if (p.draft || (p.sample && site.show_samples === false)) return;
   p.topic = String(p.topic || '기타').trim().normalize();
   p.series = String(p.series || '').trim().normalize();

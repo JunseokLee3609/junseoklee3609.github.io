@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { icon } from './art.mjs';
 import { esc } from './render.mjs';
+import { beamPrinciple } from './beam-physics.mjs';
+import { hardwareGuide } from './hardware.mjs';
 import { posts as articles } from './catalog.mjs';
 
 // Use the exported lesson's own states and calculations for the inline exercise.
@@ -45,6 +47,7 @@ const inlineScenes = labSets.flatMap(({prefix,model,keywords})=>{
     });
 });
 const projected = new Set(inlineScenes.filter(scene=>scene[4]).map(([id])=>id));
+export const detectorParts = models.get('scope-detector').parts;
 export const scenes = [...stages,...comparisons,...inlineScenes];
 export const sceneEntries = scenes.map(([id,name,options,keywords])=>({
   title:name, english:id, topic:keywords?'본문 실습':options?'RECO 비교 실습':'LHC Explorer', href:simulator+'#'+id,
@@ -63,7 +66,7 @@ export function routeMap(posts) {
 
 const beam = [...stages.slice(0,9),stages.at(-1)];
 const beamNotes = runInNewContext(['lead-data','lead-after'].map(file=>
-  readFileSync('pbpb/'+file+'.js','utf8')).join('\n')+';[...ions,leadDump]',{preferences:{language:'ko'}});
+  readFileSync('pbpb/'+file+'.js','utf8')).join('\n')+';[...ions.map(ion=>({...ion,source:sources[ion.ref]})),leadDump]',{preferences:{language:'ko'}});
 
 // The simulator ships its own copy at build time; the source order is shared.
 export const sharedMotion=['motion/core','cms-geometry','motion/cms-section','cms-display'];
@@ -89,7 +92,7 @@ export function labBundle() {
     inlineSets.set('${prefix}',{labs:${model},draw:${draw}${event?',event:'+event:''}});`);
   const scripts=[
     readFileSync('pbpb/shared.js','utf8'),...sharedMotion.map(web),...sources,map,
-    web('motion/cms-event'),web('motion/trigger'),'const inlineSets=new Map()',...sets,web('motion/hardware'),web('labs')
+    web('motion/cms-event'),web('motion/trigger'),'const inlineSets=new Map()',...sets,web('labs')
   ];
   return '(()=>{\n"use strict";\nconst preferences={language:"ko"},tr=s=>s;\n'+
     scripts.join('\n;\n')+'\n})();';
@@ -180,35 +183,8 @@ function lab(ids, title, {beam=false,focus}={}) {
   </figure>`;
 }
 
-function hardwareGuide(html) {
-  const parts=models.get('scope-detector').parts;
-  const entries=[];
-  const body=html.replace(/<!-- hardware: (\w+) -->/g,(_,key)=>{
-    const [name,code,author,subject,principle]=parts[key];
-    const number=entries.length+1;
-    entries.push(`<a href="#section-${number}">${name}</a>`);
-    return `<figure class="hardware" data-hardware="${key}" aria-label="${name}">
-      <div class="hardware-views">
-        <div><div class="lab-bar"><strong>${name} · CMS 종단면</strong></div>
-          <canvas data-section role="img" aria-label="CMS에서 ${name}의 위치"></canvas>
-        </div>
-        <div><a href="https://cds.cern.ch/images/CMS-PHO-${code}">
-          <img src="../figures/cms/CMS-PHO-${code}.jpg" loading="lazy" alt="${esc(subject)}">
-          ${esc(subject)} ↗ <span>© CERN${author?' · '+esc(author):''}</span>
-        </a></div>
-      </div>
-      <div class="lab-bar"><strong>${name} · 작동 원리</strong>
-        <button type="button" data-play aria-label="${name} 작동 원리 재생">재생</button>
-      </div>
-      <canvas data-mechanism role="img" aria-label="${esc(principle)}"></canvas>
-      <input type="range" min="0" max="1000" value="0" data-timeline aria-label="${name} 작동 원리 재생 위치">
-    </figure>`;
-  });
-  return body.replace('<!-- hardware-index -->',`<nav class="hardware-links" aria-label="장치별 바로가기">${entries.join('')}</nav>`);
-}
-
 export function embedLabs(page,html) {
-  if(page.hardware)return hardwareGuide(html);
+  if(page.hardware)return hardwareGuide(html,models.get('scope-detector').parts);
   const found = [];
   const result = html.replace(/<!-- (focus|lab): ([^\n]+?) -->/g,(_,kind,ids,offset)=>{
     if(kind==='focus')return focusLab(page,ids);
@@ -229,6 +205,58 @@ export function embedLabs(page,html) {
   return result;
 }
 
+// Reuse the educational previews in the standalone export and its original credits.
+function beamPhotos() {
+  const page = readFileSync('pbpb/index.html', 'utf8');
+  const credits = readFileSync('pbpb/detectors/SOURCES.md', 'utf8');
+  const photos = new Map();
+  for (const [, key, src] of page.matchAll(/<img hidden data-photo="([^"]+)"[^>]*src="([^"]+)"/g)) {
+    photos.set(key, src.startsWith('detectors/') ? 'pbpb/' + src : src);
+  }
+  const captions = {
+    source:'Linac3 · ECR 납 이온원', linac:'Linac3 · 선형 가속기와 이온원',
+    leir:'LEIR · 저에너지 이온 링', ps:'PS · 양성자 싱크로트론',
+    strip:'두 번째 박막 구간 · PS–SPS 이송선', sps:'SPS · 슈퍼 양성자 싱크로트론',
+    ti2:'TI2 · 이송선 정렬 작업', ti8:'TI8 · LHC 주입 구간',
+    lhc:'LHC · 터널과 초전도 자석', p3:'P3 · 콜리메이터 예시',
+    p4:'P4 · 고주파 가속 모듈', p7:'P7 · 콜리메이터 예시', dump:'P6 · 빔 덤프 해체 검사'
+  };
+  const figures = [];
+  for (const row of credits.split('\n')) {
+    if (!row.startsWith('| ')) continue;
+    const name = row.split('|')[1].trim();
+    const key = name.split(' ')[0];
+    if (!photos.has(key)) continue;
+    const url = [...row.matchAll(/\]\((https:[^)]+)\)/g)].at(-1)[1];
+    const caption = captions[key] ?? name;
+    const credit = key === 'lhc' ? ' · Maximilien Brice' : key === 'p3' ? ' · Claudia Marcelloni' : '';
+    figures.push(`<figure data-beam-photo="${key}"${key==='source'?'':' hidden'}>
+      <a href="${esc(url)}"><img width="540" height="360" src="${photos.get(key)}" alt="${esc(caption)}"></a>
+      <figcaption>${esc(caption)} <a href="${esc(url)}">© CERN${credit} ↗</a></figcaption>
+    </figure>`);
+  }
+  const paper = 'https://arxiv.org/html/2508.19653v1';
+  const charts = [
+    ['foil strip', 'CERN_ion_injector_chain', '박막 두 곳과 납 이온의 전하 변화',
+      '짙은 파란색 경로에서 Linac3 뒤의 29+ → 54+, PS와 SPS 사이의 54+ → 82+를 찾는다. 대안으로 표시한 위치는 이 실습 경로에 포함하지 않는다.'],
+    ['ps sps', 'LIU_Pb_baseline_production_scheme', '가속기별 납 이온 번치 배열',
+      'PS에서는 하나의 입자 묶음이 둘로 나뉜다. SPS에서는 이미 만든 두 열을 엇갈리게 넣어 시간 간격을 좁힌다.']
+  ];
+  for (const [index, [stages, file, title, cue]] of charts.entries()) {
+    const image = `${paper}/images/${file}.png`;
+    figures.push(`<figure data-beam-chart="${stages}" hidden>
+      <a href="${image}" target="_blank" rel="noreferrer" aria-label="${title} · 원본 확대">
+        <img loading="lazy" decoding="async" src="${image}" alt="${title}" referrerpolicy="no-referrer">
+      </a>
+      <figcaption>${cue}
+        <a href="${paper}#S2.F${index + 1}">arXiv:2508.19653 · Fig. ${index + 1} ↗</a>
+        ${index === 0 ? '<a href="https://cds.cern.ch/record/2713678">Linac3 탄소 박막 조사 · CERN-ACC-NOTE-2020-0016 ↗</a>' : ''}
+      </figcaption>
+    </figure>`);
+  }
+  return `<div class="beam-photos">${figures.join('')}</div>`;
+}
+
 export function explore() {
   const branch = `<aside class="branch"><strong>충돌 신호는 어디로 갈까?</strong>
     <p>검출기 신호로 저장할 사건을 고르고 입자를 재구성합니다. 충돌하지 않고 링에 남은 빔의 경로는 ‘10 빔 덤프’ 탭에서 볼 수 있습니다.</p>
@@ -246,6 +274,17 @@ export function explore() {
       ${beam.map(([key,name],i)=>`<a href="#${key}" id="${key}" role="tab" aria-controls="beam-panel" aria-selected="${i===0}" tabindex="${i===0?0:-1}"><span>${number(i)}</span>${name}</a>`).join('')}
     </nav>
     <div id="beam-panel" role="tabpanel" aria-labelledby="source" tabindex="0">
+      <div class="beam-overview">
+        ${beamPhotos()}
+      ${beam.map(([key],i)=>{
+        const note=beamNotes[i];
+        if(note.id!==key.split('-')[0]) throw Error('빔 경로 순서 오류: '+key);
+        return `<section class="beam-copy" data-step="${key}" data-title="${number(i)} · ${nameAt(i)}" ${i?'hidden':''}>
+          <h2>${esc(note.title)}</h2>
+          ${beamPrinciple(note)}
+        </section>`;
+      }).join('')}
+      </div>
       <div class="beam-pair">
         ${lab(keys,'01 · 이온원',{beam:true})}
         <figure class="beam-map">
@@ -254,19 +293,27 @@ export function explore() {
             <button type="button" data-zoom="-1" aria-label="지도 축소">−</button>
             <button type="button" data-zoom="1" aria-label="지도 확대">+</button>
           </div>
-          <canvas id="ionMap" width="490" height="456" role="img" aria-label="가속기 지도" aria-describedby="mapNote"></canvas>
+          <div class="beam-map-frame">
+            <canvas id="ionMap" width="490" height="456" role="img" aria-label="가속기 지도" aria-describedby="mapNote"></canvas>
+            <div class="beam-map-preview" hidden></div>
+          </div>
+          <div class="beam-photo-picker" hidden>
+            <label>지점별 사진 <select data-map-site><option value="">지점 선택</option></select></label>
+            <div data-map-site-photo aria-live="polite"></div>
+          </div>
           <figcaption id="mapNote"></figcaption>
         </figure>
       </div>
       ${beam.map(([key],i)=>{
         const note=beamNotes[i];
-        if(note.id!==key.split('-')[0]) throw Error('빔 경로 순서 오류: '+key);
-        return `<section class="beam-copy" data-step="${key}" data-title="${number(i)} · ${nameAt(i)}" ${i?'hidden':''}>
-          <h2>${esc(note.title)}</h2>
-          <div class="beam-data">${esc(note.beam)} · ${esc(note.number)}</div>
-          <p>${esc(note.intro)}</p>
-          ${note.notes.map(n=>`<p>${esc(n)}</p>`).join('')}
-          ${note.key?`<p><strong>${esc(note.key)}</strong></p>`:''}
+        return `<section class="beam-copy" data-beam-extra="${key}" ${i?'hidden':''}>
+          <details class="learn-more">
+            <summary>장치 구성과 운전 조건</summary>
+            <div class="beam-data">${esc(note.beam)} · ${esc(note.number)}</div>
+            <p>${esc(note.intro)}</p>
+            ${note.notes.map(n=>`<p>${esc(n)}</p>`).join('')}
+            ${note.key?`<p><strong>${esc(note.key)}</strong></p>`:''}
+          </details>
           ${note.id==='ip'?branch:''}
         </section>`;
       }).join('')}

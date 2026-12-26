@@ -2,6 +2,7 @@ import { icon } from './art.mjs';
 import { posts, topics } from './catalog.mjs';
 import { groupTopics } from './library.mjs';
 import { esc } from './render.mjs';
+import { lessonFor } from './principles.mjs';
 
 export const topicIndex = { href:'topics.html', title:'Topics', route:'topics' };
 
@@ -22,7 +23,7 @@ const subjects = new Map([
 function subject({title, href, items, sections}) {
   const [id, english] = subjects.get(title) ?? ['topic-'+href.split('/')[1].split('.')[0], ''];
   if (sections) return {id,title,english,href,links:sections};
-  const links = id==='accelerators' ? [['Explore',[{title:'이온원에서 빔 덤프까지',href:'explore.html'}]]] : [];
+  const links = id==='accelerators' ? [['Explore',[{title:'이온원에서 빔 덤프까지',english:'Lead-ion injector chain, collisions and beam dump',href:'explore.html'}]]] : [];
   const notes = items.filter(p=>!p.sample);
   const examples = items.filter(p=>p.sample);
   if (examples.length) links.unshift(['예시 글',examples]);
@@ -49,13 +50,20 @@ export function topicShelf() {
     </div>`).join('')}</nav></aside>`;
 }
 
+function topicLink(page) {
+  const term = lessonFor(page)?.title || page.english;
+  const practice = page.scenes?.length ? '<span class="practice">실습 포함</span>' : '';
+  const concept = term ? `<small lang="en">${esc(term)}</small>` : '';
+  return `<a href="${esc(page.href)}">${esc(page.title)}${practice}${concept}</a>`;
+}
+
 function renderSubject({id,title,english,href,links}, symbol) {
   const heading = symbol ? 'h2' : 'h3';
   const name = href ? `<a href="${href}">${esc(title)}${icon('next')}</a>` : esc(title);
   return `<div class="subject" id="${id}">
     <${heading}>${symbol?icon(symbol):''}${name}${english?`<small lang="en">${esc(english)}</small>`:''}</${heading}>
     <dl>${links.map(([label,items])=>`<div><dt>${esc(label)}</dt>
-      <dd>${items.map(p=>`<a href="${p.href}">${esc(p.title)}${p.scenes?.length?'<span class="practice">실습 포함</span>':''}</a>`).join('')}</dd></div>`).join('')}</dl>
+      <dd>${items.map(topicLink).join('')}</dd></div>`).join('')}</dl>
   </div>`;
 }
 

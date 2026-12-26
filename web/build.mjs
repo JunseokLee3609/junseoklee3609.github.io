@@ -1,3 +1,5 @@
+import { hardwareBundle } from './hardware.mjs';
+import { lessonFor, lessonPlate, lessonKeywords } from './principles.mjs';
 import { mkdirSync, cpSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path/posix';
 import { readPage, render, esc, math } from './render.mjs';
@@ -6,7 +8,7 @@ import { site, posts, topics, series } from './catalog.mjs';
 
 import { library, explorePage, about, bookshelf, welcome, libraryIndex, introduction } from './library.mjs';
 import { topicIndex, topicShelf, topicDirectory, topicEntries } from './topics.mjs';
-import { routeMap, explore, embedLabs, labBundle, sharedMotion, trackingExercise, sceneEntries, withLibraryLinks, libraryScript } from './explorer.mjs';
+import { routeMap, explore, embedLabs, labBundle, sharedMotion, trackingExercise, sceneEntries, withLibraryLinks, libraryScript, detectorParts } from './explorer.mjs';
 
 const map = routeMap(posts);
 const refs = readPage('references.qmd');
@@ -71,6 +73,18 @@ function relatedNotes(page, html, root) {
 
 function article(page, root) {
   const { html, headers } = render(page);
+  const plate = lessonPlate(page, detectorParts);
+  // Preserve the author's opening question before introducing the interactive model.
+  const opening = plate ? /^\s*<p>.*?<\/p>/s.exec(html)?.[0] ?? '' : '';
+  const overview = page.file === 'notes/cms-detector.qmd' ? `
+    <figure class="cms-overview-photo">
+      <a href="cms-hardware.html"><img src="../pbpb/detectors/cms.webp" width="540" height="360"
+        alt="CMS 배럴과 열린 원판형 엔드캡. 가운데 구멍을 따라 빔이 지나간다."></a>
+      <figcaption>빔 축을 따라 본 CMS. 입자는 충돌점에서 바깥쪽 검출층으로 진행한다.
+        <a href="cms-hardware.html">장치별 단면도와 사진</a> ·
+        <a href="https://cds.cern.ch/images/CERN-PHOTO-202108-102-7">© CERN ↗</a></figcaption>
+    </figure>` : '';
+  const content = html.slice(opening.length).replace('<!-- tracking-exercise -->', trackingExercise);
   const group = series.find(g => g.title === page.series);
   const idx = group?.items.indexOf(page);
   const topic = topics.find(t => t.title === page.topic);
@@ -98,7 +112,10 @@ function article(page, root) {
         ${page.english ? `<p lang="en">${esc(page.english)}</p>` : ''}
         ${page.date || page.sample ? `<div class="meta">${date(page)}${sample(page)}</div>` : ''}
       </header>
-      <div class="prose">${embedLabs(page,html.replace('<!-- tracking-exercise -->',trackingExercise))}</div>
+      ${opening ? `<div class="prose">${opening}</div>` : ''}
+      ${overview}
+      ${plate}
+      <div class="prose">${embedLabs(page,content)}</div>
       ${relatedNotes(page, html, root)}
       <nav class="turn" aria-label="글 이동">${group
         ? turn(group.items[idx-1],'prev') + turn(group.items[idx+1],'next')
@@ -134,6 +151,9 @@ function documentFor(page) {
 <script defer src="${root}search-data.js"></script>
 <script defer src="${root}reader.js"></script>
 <link rel="stylesheet" href="${root}labs.css">
+${page === explorePage || lessonFor(page) ? `<link rel="stylesheet" href="${root}principles.css">` : ''}
+${lessonFor(page) ? `<script defer src="${root}principles.js"></script>` : ''}
+${page.hardware?`<script defer src="${root}hardware.js"></script>`:''}
 ${page===explorePage||page.hardware||page.scenes?.length?`<script defer src="${root}labs.js"></script>`:''}
 </head>
 <body id="top">
@@ -165,29 +185,53 @@ function write(path, content) {
   writeFileSync('_site/' + path, content);
 }
 
-const documents = pages.map(p=>[p.href,documentFor(p)]);
-rmSync('_site', { recursive: true, force: true });
-for (const [href,html] of documents) write(href,html);
-const entries = [...posts,refs].map(({title, english, topic, series, href, body, summary}) =>
-  ({title, english, topic, series, href, summary, body: body.replace(/<!--.*?-->|\]\([^)]*\)/g,' ').replace(/[#*$]/g, '').replace(/\s+/g, ' ')}));
-entries.unshift(...topicEntries);
-entries.push(...sceneEntries.map(e=>({...e,topic:map[e.english]?'본문 실습':'Explore',
-  href:(map[e.english]?.href ?? 'explore.html')+'#'+e.english})));
-write('labs.js',labBundle());
-write('search-data.js', `window.notes = ${JSON.stringify(entries)};`);
-for (const file of ['web/labs.css','web/reader.js', 'web/mark.svg', 'web/library.css', 'web/style.css', 'web/blog.css', 'tokens.css']) {
-  cpSync(file, '_site/' + file.replace('web/', ''));
+function searchData() {
+  const entries = [...posts,refs].map(page => {
+    const {title, english, topic, series, href, body, summary} = page;
+    const text = body.replace(/<!--.*?-->|\]\([^)]*\)/g,' ').replace(/[#*$]/g, '').replace(/\s+/g, ' ');
+    return {title, english, topic, series, href, summary, body: text + ' ' + lessonKeywords(page)};
+  });
+  entries.unshift(...topicEntries);
+  entries.push(...sceneEntries.map(e=>({...e,topic:map[e.english]?'본문 실습':'Explore',
+    href:(map[e.english]?.href ?? 'explore.html')+'#'+e.english})));
+  return `window.notes = ${JSON.stringify(entries)};`;
 }
-cpSync('pbpb', '_site/pbpb', {recursive:true});
-// Keep the standalone export self-contained, using the exact same geometry as inline labs.
-for(const name of sharedMotion){
-  cpSync('web/'+name+'.js','_site/pbpb/motion/'+name.split('/').at(-1)+'.js');
+
+const assets = ['web/labs.css','web/principles.css','web/principles.js','web/reader.js', 'web/mark.svg', 'web/library.css', 'web/style.css', 'web/blog.css', 'tokens.css'];
+const files = new Map(assets.map(file => [file.replace('web/', ''), file]));
+for (const name of sharedMotion) {
+  files.set('pbpb/motion/' + name.split('/').at(-1) + '.js', 'web/' + name + '.js');
 }
-write('pbpb/index.html',withLibraryLinks());
-write('pbpb/library-links.js', libraryScript(map));
-cpSync('web/motion', '_site/motion', {recursive:true});
-for (const file of ['katex.min.css', 'fonts']) cpSync('node_modules/katex/dist/' + file, '_site/katex/' + file, {recursive:true});
-cpSync('node_modules/katex/LICENSE', '_site/katex/LICENSE');
-if (existsSync('figures')) cpSync('figures', '_site/figures', {recursive:true});
-write('.nojekyll','');
-console.log(`글 ${posts.length}편 · 주제 ${topicEntries.length}개 · 시리즈 ${series.length}개 · 실습 ${sceneEntries.length}개 · 총 ${pages.length+1}페이지`);
+files.set('katex/katex.min.css', 'node_modules/katex/dist/katex.min.css');
+files.set('katex/LICENSE', 'node_modules/katex/LICENSE');
+const directories = new Map([
+  ['pbpb', 'pbpb'],
+  ['motion', 'web/motion'],
+  ['katex/fonts', 'node_modules/katex/dist/fonts']
+]);
+if (existsSync('figures')) directories.set('figures', 'figures');
+
+const generated = new Map([
+  ['labs.js', labBundle],
+  ['hardware.js', hardwareBundle],
+  ['search-data.js', searchData],
+  ['pbpb/index.html', withLibraryLinks],
+  ['pbpb/library-links.js', () => libraryScript(map)]
+]);
+
+if (process.argv[2] === '--preview') {
+  const { servePreview } = await import('./preview.mjs');
+  const routes = new Map(generated);
+  for (const page of pages) routes.set(page.href, () => documentFor(page));
+  servePreview(routes, files, directories, Number(process.argv[3] ?? 4310));
+} else {
+  const documents = pages.map(p => [p.href, documentFor(p)]);
+  rmSync('_site', { recursive:true, force:true });
+  for (const [href, html] of documents) write(href, html);
+  // Overrides for standalone labs must follow the base directory copies.
+  for (const [dest, source] of directories) cpSync(source, '_site/' + dest, {recursive:true});
+  for (const [dest, source] of files) cpSync(source, '_site/' + dest);
+  for (const [dest, renderFile] of generated) write(dest, renderFile());
+  write('.nojekyll', '');
+  console.log(`글 ${posts.length}편 · 주제 ${topicEntries.length}개 · 시리즈 ${series.length}개 · 실습 ${sceneEntries.length}개 · 총 ${pages.length+1}페이지`);
+}

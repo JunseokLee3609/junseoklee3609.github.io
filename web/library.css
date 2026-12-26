@@ -172,8 +172,9 @@
 .subject dl,.subject dd { margin:0 }
 .subject dl > div { display:grid; grid-template-columns:82px minmax(0,1fr); align-items:baseline; gap:10px }
 .subject dt { font-size:.81rem; color:var(--color-muted) }
-.subject dd { display:flex; flex-wrap:wrap; gap:0 17px; color:var(--color-alt); font-size:.94rem }
-.subject dd a { padding-block:4px; min-width:0 }
+.subject dd { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,232px),1fr)); gap:6px 18px; color:var(--color-alt); font-size:.94rem }
+.subject dd a { display:block; padding-block:5px; min-width:0; line-height:1.4 }
+.subject dd a small { display:block; margin:3px 0 0; font-size:.8rem; line-height:1.35; word-break:normal; text-wrap:pretty }
 .subject dd a:hover,.subject dd a:focus-visible { text-decoration:underline; text-underline-offset:4px }
 @media(max-width:1220px) {
   :root { --rail:215px; --gap:24px }
