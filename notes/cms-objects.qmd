@@ -1,0 +1,155 @@
+---
+topic: CMS WorkBook
+order: 22.55
+english: Selecting objects without counting the same particle twice
+summary: 전자·광자·뮤온·제트의 원래 인덱스를 보존하고 겹침을 제거한다. 선택을 바꿀 때 사건 수와 결손 횡운동량이 어떻게 달라지는지 확인한다.
+---
+
+# 뮤온 옆의 제트를 빼면 결손 횡운동량도 바뀔까?
+
+한 사건에 고립된 뮤온 한 개와 제트 두 개가 있다. 첫 번째 제트의 주성분은 바로 그 뮤온이다. 이 사건을 ‘뮤온 하나와 별도의 제트 두 개’가 있는 사건으로 세면 하나의 입자를 두 역할에 썼다. 그렇다고 파일에 저장된 결손 횡운동량에서도 같은 운동량을 한 번 더 빼야 하는 것은 아니다.
+
+## 무엇을 골랐는지 먼저 기록하기
+
+[입자 흐름 재구성](cms-pf.qmd)은 여러 검출기의 관측을 연결해서 입자 후보를 만든다. [제트](cms-jet.qmd)는 그 후보들을 다시 묶은 물체다. 분석자가 정하는 **물체 목록 사이의 겹침**은 재구성 단계가 끝난 뒤에도 남을 수 있다. 다음은 [NanoAOD](cms-formats.qmd)에서 선택을 설계할 때 먼저 조사할 열들이다. 연도와 제작 버전에 따라 이름, 비트와 기준이 달라지므로 실제 트리의 설명에서 정의를 확인한다.
+
+- **꼭짓점과 뮤온.** `PV_npvsGood`으로 양질의 1차 꼭짓점 수를, `Muon_pt`와 `Muon_eta`로 운동학을 본다. `Muon_tightId`는 식별 조건이고 `Muon_pfRelIso04_all`은 주변 입자의 상대적인 활동량이다. 전자를 통과한 뮤온이라도 [주변 활동량](cms-muon-isolation.qmd)이 클 수 있다. [충돌 매개변수](cms-impact.qmd)의 기준점은 무엇인지도 확인한다.
+- **전자와 광자.** `Electron_cutBased`와 `Photon_cutBased`의 같은 숫자가 서로 같은 효율을 의미하지 않는다. [전자](cms-electron-id.qmd)는 트랙과 샤워의 일치를 보지만 [광자](cms-photon-id.qmd)는 전자와 혼동하지 않도록 픽셀 시드 등도 살핀다. `Electron_photonIdx`가 있는 버전이라면 음수가 아닌지, `nPhoton`보다 작은지 확인한 뒤 같은 사건의 원본 광자를 찾아본다.
+- **제트와 맛 식별.** `Jet_jetId`로 잡음 등을 거르는 품질 조건과 `Jet_btagDeepFlavB`로 [b 제트를 찾는 조건](cms-btag.qmd)을 나눈다. 품질을 통과한 별도 제트만 센 뒤 그중 b로 식별한 개수를 센다. [강입자로 붕괴한 타우](cms-tau.qmd)를 따로 세면 타우와 겹친 제트의 처리 순서도 정한다.
+
+## 같은 사건에서 두 경계 검사하기
+
+연습용으로 뮤온은 $p_{\mathrm T}\ge25$ GeV, $|\eta|<2.4$, 식별 통과와 상대 격리도 0.15 미만을 요구한다. 제트는 30 GeV 이상이고 품질을 통과했다고 하자. 뮤온과의 거리 $\Delta R=\sqrt{(\Delta\eta)^2+(\Delta\phi)^2}$가 0.4 미만인 제트를 제외한다. 이 기준은 기하학적 겹침을 설명하는 예시이며 구성 입자를 직접 비교하는 방법과는 다르다.
+
+뮤온은 $(\eta,\phi)=(0.1,3.12)$에 있다. 원본 0번 제트의 좌표는 $(0.2,-3.12)$다. 숫자만 빼면 방위각 차이가 6.24 rad라서 멀어 보인다. 하지만 원의 경계를 건너는 짧은 길이는 약 0.043 rad다. 실제 거리는 약 0.109라서 이 제트를 빼야 한다.
+
+```python
+from math import atan2, sin, cos, hypot
+
+def distance(eta, phi, other_eta, other_phi):
+    raw = phi - other_phi
+    dphi = atan2(sin(raw), cos(raw))
+    return hypot(eta - other_eta, dphi)
+
+muon = (0.1, 3.12)
+jets = [(52., 0.2, -3.12), (38., 1.1, 2.32), (29., -1., 0.)]
+scores = [0.92, 0.08, 0.75]
+above = [i for i, jet in enumerate(jets) if jet[0] >= 30.]
+kept = [i for i in above if distance(*muon, *jets[i][1:]) >= 0.4]
+print(above, kept, [scores[i] for i in kept])
+```
+
+파이썬 3에서 `[0, 1] [1] [0.08]`이 나온다. 정리한 목록의 첫 번째 제트는 **원본 1번**이다. `scores[0]`을 읽으면 방금 뺀 제트의 0.92를 가져온다. 정렬과 선택이 끝나도 원본 번호가 필요한 이유다. 한편 `Muon_jetIdx`는 생산 단계에서 정한 연결이어서 이 예의 각거리 기준으로 다시 찾은 제트와 언제나 일치할 필요는 없다.
+
+## 이 선택으로 사건 자체가 사라지는가
+
+제트가 두 개 이상이어야 하는 분석에서는 이 사건이 탈락한다. 반면 반대 전하 뮤온쌍의 질량만 보는 분석에서 제트 개수를 요구하지 않는다면, 같은 제트 정리 규칙을 추가해도 뮤온쌍의 수가 변할 이유가 없다. 겹침을 없앨 때 어느 물체를 우선 남기는지도 분석에 따라 달라진다.
+
+10개 사건 중 뮤온 조건을 통과한 사건이 7개, 그중 정리 전 제트가 둘 이상인 사건이 5개, 정리 후에도 둘 이상인 사건이 3개라면 마지막 단계의 조건부 효율은 $3/5$다. 첫 입력을 기준으로 한 누적 효율은 $3/10$이다. 뮤온과 가까운 제트 수를 세는 대신, 탈락한 **두 사건의 번호**를 남겨 어느 제트가 사라졌는지 확인한다.
+
+## 이미 계산된 운동량은 어떻게 할까
+
+[결손 횡운동량](cms-met.qmd)은 선택된 뮤온과 제트 목록 두 개를 단순히 더해 만든 값이 아니다. 위에서 제외한 52 GeV 제트의 운동량을 저장된 값에 되돌려 더하면 뮤온이 들어 있는 항을 다시 조작하게 된다. **분석에서 세는 제트 목록만 바꿨다면 저장된 값은 그대로 둔다.**
+
+반대로 보정 대상인 제트의 가로 운동량을 새로 보정해 $x$성분만 5 GeV 키웠다면, 다른 조건이 같을 때 결손 운동량의 $x$성분에는 −5 GeV 변화가 필요하다. [제트 보정 전파](cms-met-correction.qmd)에서 이 경우를 확인한다. 원래 파일에 이미 적용된 보정을 다시 적용하지 않도록 어떤 정의의 결손 운동량을 읽었는지 먼저 기록한다.
+
+## 이름이 clean인 제트는 이미 뮤온과 겹치지 않을까?
+
+[물리 분석 도구 모음](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPAT)(Physics Analysis Toolkit, PAT)의 [옛 강습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPATTutorial)은 2016년에 끝났다. 그때의 `cleanPatJets`를 지금의 MiniAOD에서 찾기보다, [객체를 만드는 순서](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPATWorkflow)를 따라 어느 단계에서 개수가 달라질지 짚어 보자.
+
+1. **준비와 생성.** 제트 보정 계수, b 식별값, 트랙과의 연결 등을 준비해 재구성 제트와 함께 `pat::Jet`에 담는다. 모의 자료에서는 생성 입자와의 연결도 준비할 수 있다. 이렇게 만든 `patJets`가 중간 결과라면 파일에는 안 남을 수 있다.
+2. **선택.** `selectedPatJets`의 `src`는 어느 모음을 읽을지, `cut`은 그중 무엇을 남길지 정한다. 원문의 빈 선택식이라면 이름이 `selected`여도 개수가 줄지 않는다. `pt > 30`을 넣으면 정확히 30 GeV인 제트도 빠진다. 앞의 `>= 30`과 다르다.
+3. **겹침 기록.** `cleanPatJets`를 만들면서 다른 모음의 겹치는 후보를 가리키는 `edm::Ptr`를 남길 수 있다. [설정 예제](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookConfigFileIntro)에서 `checkOverlaps.muons.requireNoOverlaps`가 거짓이면 뮤온과 겹친다는 이유만으로는 버리지 않는다. 참으로 바꾸면 해당 겹침을 허용하지 않는다. 원문의 결손 횡운동량 객체 `pat::MET`에는 이 선택기와 겹침 제거기가 없다.
+
+앞의 `jets`와 `muon`, `distance`를 그대로 두고 겹침 정보를 먼저 만들어 보자. 여기서는 뮤온이 하나라서 겹치는 상대의 원본 번호는 항상 0이다.
+
+```python
+selected = [i for i, jet in enumerate(jets) if jet[0] > 30.]
+overlaps = {i: [0] if distance(*muon, *jets[i][1:]) < 0.4 else []
+            for i in selected}
+for require_no_overlaps in (False, True):
+    clean = [i for i in selected if not require_no_overlaps or not overlaps[i]]
+    print(overlaps, clean)
+```
+
+두 번 모두 연결은 `{0: [0], 1: []}`다. 결과는 `[0, 1]`에서 `[1]`로 달라진다. 원문에서는 뮤온부터 시작해 전자를 뮤온과, 광자를 전자와 비교한 뒤 타우와 제트를 처리한다. 먼저 뺀 전자를 뒤에서 광자와 비교할 수는 없다. 반면 [NanoAOD](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookNanoAOD)의 여러 연결은 입자 흐름(Particle Flow, PF) 구성 후보를 공유하는지, 전자와 광자는 전자기 열량계의 클러스터를 공유하는지로 정한다. 한편 [후보 도구](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookParticleCandidateUtils)의 `OverlapChecker`는 두 후보나 그 자식이 **하나의 트랙이나 클러스터를 함께 쓰는지** 본다. 서로 다른 두 트랙의 히트가 일부 겹치는지까지 검사하지는 않는다.
+
+### MiniAOD 제트에서 보정과 식별값 읽기
+
+[옛 객체 형식 설명](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPATDataFormats)은 반지름 0.5, [문서 찾기 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPATDocNavigationExercise)은 0.4인 anti-$k_{\mathrm T}$ 제트를 예로 든다. 따라서 `pat::Jet`이라는 자료형만으로 알고리즘과 보정 단계를 결정할 수 없다. 옛 제작 설정에서 `jetSource`를 바꾸거나 `addJetCollection`으로 다른 제트 모음을 추가하는 일과, 이미 만들어진 제트의 선택 하한을 바꾸는 일도 다르다.
+
+[객체 접근 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPATAccessExercise)의 두 질문을 MiniAOD에 적용해 보자. 사건에서 가장 큰 $p_{\mathrm T}$를 가진 제트의 평균 횡운동량은 얼마인가? 가장 큰 $p_{\mathrm T}$의 전자에서 30 GeV를 넘는 제트까지의 최소 거리는 평균 얼마인가? [뮤온 실습](cms-framework.qmd)과 같은 `mini.root`에서 `slimmedJets`와 `slimmedElectrons`를 확인한 다음 `cmsenv`를 실행한 환경에서 위의 `distance`와 다음 코드를 함께 쓴다.
+
+```python
+from itertools import islice
+from statistics import fmean
+from DataFormats.FWLite import Events, Handle
+
+jh = Handle("std::vector<pat::Jet>")
+eh = Handle("std::vector<pat::Electron>")
+leading_pt, nearest, n_all, n_high = [], [], [], []
+for event in islice(Events(["mini.root"]), 100):
+    event.getByLabel("slimmedJets", jh)
+    event.getByLabel("slimmedElectrons", eh)
+    js, es = jh.product(), eh.product()
+    n_all.append(len(js))
+    n_high.append(sum(j.pt() > 60 for j in js))
+    if not len(js):
+        continue
+    lead = max(js, key=lambda j: j.pt())
+    if not leading_pt:
+        print(lead.currentJECLevel(), list(lead.availableJECLevels()))
+        if "Uncorrected" in lead.availableJECLevels():
+            print(lead.pt(), lead.correctedJet("Uncorrected").pt())
+        print([(str(pair.first), pair.second) for pair in lead.getPairDiscri()])
+    leading_pt.append(lead.pt())
+    if not len(es):
+        continue
+    electron = max(es, key=lambda e: e.pt())
+    distances = [distance(electron.eta(), electron.phi(), j.eta(), j.phi())
+                 for j in js if j.pt() > 30]
+    if distances:
+        nearest.append(min(distances))
+
+for values in (n_all, n_high, leading_pt, nearest):
+    print(len(values), fmean(values) if values else None)
+```
+
+첫 제트에서 제트 에너지 보정(Jet Energy Corrections, JEC)의 현재 단계와 저장된 단계들을 대조한다. `correctedJet("Uncorrected")`는 보정 전 사중운동량을 가진 복사본을 돌려준다. 현재 48 GeV, 보정 전 40 GeV라면 이 제트에 적용된 전체 배율은 $48/40=1.2$다. `getPairDiscri()`의 이름과 값 중 필요한 이름을 골라 `lead.bDiscriminator(이름)`으로 읽을 수 있다. 목록에 없는 점수를 0으로 놓으면 낮은 점수를 받은 제트와 섞인다.
+
+마지막 네 줄에서 **분모**를 대조한다. 첫 두 평균에는 제트가 0개인 사건도 들어간다. 세 번째는 제트가 있는 사건, 네 번째는 전자와 30 GeV를 넘는 제트가 모두 있는 사건만 쓴다. 예를 들어 세 사건의 제트 횡운동량이 각각 `[]`, `[28]`, `[72, 45]` GeV라면 두 개수 평균은 $3/3$과 $1/3$, 선두 제트 평균은 $(28+72)/2=50$ GeV다. 전자가 모두 있어도 최소 거리를 주는 사건은 마지막 하나뿐이다.
+
+### 같은 숫자 6이 가리키는 제트 조건
+
+[NanoAOD 설명](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookNanoAOD)의 Run 2 예에서 `Jet_jetId`와 `Jet_puId`는 둘 다 비트로 여러 조건을 담지만 자리의 뜻이 다르다. `jetId = 6`이면 `bool(6 & 2)`와 `bool(6 & 4)`가 모두 참이다. 엄격한 품질 조건과 렙톤을 거르는 조건까지 포함한 더 엄격한 기준을 모두 만족한다. `puId = 6`이면 느슨한 조건과 중간 조건은 통과하지만 가장 엄격한 조건 `bool(6 & 1)`은 거짓이다. `jetId == 2`만 고르면 오히려 6인 제트를 놓친다.
+
+원문의 중첩 충돌(pileup) 제트 식별은 반지름 0.4의 하전 강입자 제거(Charged Hadron Subtraction, CHS) 제트 중 50 GeV 미만에 적용하는 예다. 2022·2023년 NanoAOD v12는 입자별로 중첩 충돌의 기여를 줄이는 PUPPI(PileUp Per Particle Identification) 제트를 써서 `Jet_puId` 열이 없다. 열이 없는 경우를 `puId=0`으로 채우면 모든 제트가 탈락하는 잘못을 할 수 있다.
+
+## 격리도 하나만 저장하면 반경을 바꿀 수 있을까?
+
+[옛 PAT 설정](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPATConfiguration)은 후보마다 미리 계산한 값 하나를 연결한 `edm::ValueMap`과 주변 기여를 하나씩 담은 `IsoDeposit`을 구분한다. 후자가 있으면 바깥 반경 `deltaR`, 중심에서 제외할 반경 `veto`, 최소 기여 `threshold`를 바꾼 뒤 합계(`sum`), 최댓값(`max`), 개수(`count`)를 다시 구할 수 있다.
+
+40 GeV 뮤온 주변에 다음과 같은 기여가 있다고 하자. 각 쌍은 뮤온으로부터의 거리와 횡운동량(GeV)이다.
+
+```python
+deposits = [(0.005, 8.), (0.08, 1.2), (0.16, 0.03), (0.25, 0.8), (0.35, 4.)]
+for radius in (0.3, 0.4):
+    values = [pt for dr, pt in deposits if 0.01 < dr < radius and pt > 0.05]
+    print(len(values), sum(values), max(values, default=None), sum(values) / 40.)
+```
+
+중심의 8 GeV와 문턱 아래 0.03 GeV는 두 경우 모두 빠진다. 반경을 키우면 합은 2에서 6 GeV, 상대 격리도는 0.05에서 0.15로 바뀐다. 처음의 합 2 GeV만으로는 바깥 고리에 4 GeV가 있는지 알 수 없다. 이는 합산 연습이며 중첩 충돌을 보정한 `Muon_pfRelIso04_all`의 재현이 아니다.
+
+[튜플 제작 연습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPATTupleCreationExercise)의 `relIso`처럼 사용자 값을 따로 붙일 수도 있다. [뮤온 분석기](cms-framework.qmd)의 `for (auto const& mu : *muons)` 안에서 다음을 실행해 보자. 여기서는 위의 가상 기여 대신 파일에 저장된 반경 0.4의 하전 강입자 성분만 쓴다.
+
+```cpp
+if (mu.pt() > 0) {
+  pat::Muon copy(mu);
+  copy.addUserFloat("chargedRelIso04", mu.pfIsolationR04().sumChargedHadronPt / mu.pt());
+  std::cout << " chargedRelIso04=" << copy.userFloat("chargedRelIso04");
+}
+```
+
+`userFloat`는 이름을 붙여 저장한 값이고 `userIsolation`은 제작 설정에서 정한 격리도 항목을 키로 읽는 별도 기능이다. 위의 복사본은 반복문을 벗어나면 사라진다. 다른 작업에서도 읽으려면 생산 모듈(`EDProducer`)이 복사본 모음을 사건에 넣고 출력 모듈이 그 모음을 남겨야 한다. 이미 만든 파일에서 같은 이름을 찾을 때는 먼저 `mu.hasUserFloat("chargedRelIso04")`로 저장 여부를 확인한다.
+
+[WorkBook 전자](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookElectronAnalysis) · [광자](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPhotonAnalysis) · [제트](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookJetAnalysis) · [뮤온](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMuonAnalysis)

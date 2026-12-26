@@ -44,6 +44,28 @@ $K^0_{\mathrm S}\to\pi^+\pi^-$와 $\Lambda\to p\pi^-$는 모두 중성 입자가
 
 <!-- lab: track-secondary -->
 
+## 저장된 V0 후보에서 질량과 붕괴 위치 꺼내기
+
+[WorkBook의 꼭짓점 재구성 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookVertexReco)은 2018년 Charmonium 분석용 자료(AOD)에서 같은 사건을 세 번 재구성한다. `generalV0Candidates`의 설정을 복사해 입력은 `generalTracks`로 두고, 트랙 품질만 `loose`, `tight`, `highPurity`로 바꾼다. 세 경우 모두 첫 히트 위치와 횡방향 비행 각도에 대한 선택을 풀어 놓았다. 처음부터 방향이 잘 맞는 후보만 저장하면 뒤에서 그 조건의 효과를 측정할 수 없다.
+
+각 결과는 단순한 위치가 아니라 딸입자의 운동량과 질량 가설까지 담은 `reco::VertexCompositeCandidate`의 모음이다. 실습에서 첫 모듈의 이름은 `SecondaryVerticesFromLooseTracks`다. 여기에 인스턴스 이름 `Kshort`를 붙여 $\pi^+\pi^-$ 후보를, `Lambda`를 붙여 양성자와 파이온 가설의 후보를 읽는다. 기존 AOD에 들어 있던 `generalV0Candidates:Kshort`와 새로 만든 첫 모음은 서로 다른 선택의 결과일 수 있다. 같은 실습의 MiniAOD에서 $\Lambda$를 바로 읽을 때는 `slimmedLambdaVertices`라는 이름과 빈 인스턴스 이름을 쓰며 자료형도 `reco::VertexCompositePtrCandidate`의 모음으로 달라진다.
+
+후보 `s`의 `s.mass()`를 $K^0_{\mathrm S}$는 0.4–0.6 GeV, $\Lambda$는 1.0–1.2 GeV에 그려 보자. 휘어진 두 트랙의 운동량을 빔 근처에서 읽어 더하면 수 cm 떨어진 **붕괴점에서의 열림각**이 달라져 이 질량을 재현하지 못할 수 있다. 실습의 $K^0_{\mathrm S}$ 봉우리 아래 배경이 약 0.43과 0.57 GeV에서 끊기는 것은 후보를 만들 때 이미 질량 범위를 제한했기 때문이다. 빈 바깥 구간으로 배경을 추정해서는 안 된다.
+
+$\Lambda$ 후보는 `s.eta()` 구간별로 약 1.115 GeV 부근의 봉우리 중심과 폭을 따로 비교해 보자. 중심은 같은데 폭만 넓어지면 질량이 바뀐 것이 아니라 분해능이 달라졌을 수 있다. `s.vx()`, `s.vy()`, `s.vz()`로 붕괴점 $(x,y,z)$를 읽고 가로축에 $|z|$, 세로축에 $\sqrt{x^2+y^2}$를 놓아 보자. 이 반지름은 검출기 축에서 잰 값이다. PV에서 잰 횡거리는 `s.vx()`와 `s.vy()`에서 각각 `pv.x()`와 `pv.y()`를 뺀 뒤 제곱해 더하고 제곱근을 취한다. 특정 반지름에 구조가 보인다면 검출층을 지난 뒤 두 딸입자에 남는 측정 층 수와 물질에서 생긴 배경도 살펴봐야 한다.
+
+## 어느 충돌에서 날아왔을까?
+
+$K^0_{\mathrm S}$ 후보 하나에 대해 유효한 PV를 하나씩 대입해 보자. 이번에는 횡단면이 아니라 세 좌표를 모두 쓴다. `s.px()`, `s.py()`, `s.pz()`로 얻은 운동량을 $\vec p$라 하고, 각 PV에서 붕괴점까지의 벡터를 $\vec L_i$라 하면
+
+$$
+ c_i=\frac{\vec p\cdot\vec L_i}{|\vec p|\,|\vec L_i|},\qquad c_{\rm best}=\max_i c_i.
+$$
+
+분모가 0인 조합은 빼고 비교할 PV가 전혀 없는 후보는 따로 센다. 예를 들어 $\vec p=(3,0,4)$ GeV이고 두 PV에서 잰 변위가 각각 $(3,0,2)$ cm와 $(3,0,4)$ cm라면 횡방향 코사인은 둘 다 1이다. 공간에서는 첫 값이 $17/(5\sqrt{13})\simeq0.943$, 둘째가 1이다. 더 가까운 첫 PV보다 두 번째 PV가 비행 방향을 더 잘 설명한다.
+
+**연습.** 실습의 $c_{\rm best}>0.99$ 조건 전후에 후보당 한 번만 질량을 채우자. 봉우리 구간과 양옆 배경 구간의 총폭을 같게 잡고, 배경이 평평하며 양옆에 신호가 없다고 가정한다. 선택 전 두 개수가 500과 200, 선택 후 280과 40이라면 추정 신호는 300에서 240으로 줄지만 신호 대 배경비는 $300/200=1.5$에서 $240/40=6$으로 오른다. 이 계산을 세 트랙 품질별로 되풀이하면 어느 조건에서 신호를 많이 잃었는지 보인다. PV가 많을수록 우연한 조합도 큰 최댓값을 얻기 쉬우므로 PV 수가 비슷한 사건끼리 비교하자.
+
 [CMS WorkBook: V0 재구성](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookTrackAnalysis) · [CMS의 중성 기묘입자 측정](https://arxiv.org/abs/1102.4282)
 
 [다음: 공통 꼭짓점과 운동학적 적합](cms-kinfit.qmd)

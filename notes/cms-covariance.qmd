@@ -48,6 +48,23 @@ $$
 
 <!-- lab: track-covariance -->
 
+## 저장한 오차와 실제 산포를 비교하려면
+
+[WorkBook의 일차 꼭짓점 분석](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookOfflinePrimaryVertexFinding)은 꼭짓점의 오차를 보기 전에 입력 트랙의 오차부터 살핀다. 모의실험에서 참입자와 올바르게 연결한 트랙을 고르고 두 궤적을 같은 기준면과 좌표계에서 비교하자. 참값의 불확실성을 무시할 수 있다면 재구성값에서 참값을 뺀 잔차를 예측한 표준편차로 나눈 것이 풀(pull)이다.
+
+여기서 [트랙 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookTrackAnalysis)에서 출력한 $q/p_{\mathrm T}$를 `t.covariance(0,0)`의 제곱근으로 바로 나눠도 될까? 0번은 $a=q/p$다. $u=q/p_{\mathrm T}=a/\cos\lambda$의 오차가 필요하면 `t.covariance(i,j)`로 $C_{00},C_{01},C_{11}$을 꺼내 각도 $\lambda$의 오차까지 전파한다.
+
+$$
+\sigma_u^2\simeq \frac{C_{00}}{\cos^2\lambda}
+ +2\frac{u\tan\lambda}{\cos\lambda}C_{01}
+ +(u\tan\lambda)^2 C_{11},\qquad
+ P_u=\frac{u_{\rm reco}-u_{\rm true}}{\sigma_u}.
+$$
+
+예를 들어 $\lambda=60^\circ$이고 각도 오차를 무시할 수 있다면 $\sqrt{C_{00}}=0.001\,\mathrm{GeV}^{-1}$일 때 $\sigma_u=0.002\,\mathrm{GeV}^{-1}$다. 잔차가 $+0.003\,\mathrm{GeV}^{-1}$이면 풀은 $+1.5$다. 첫 대각 성분만 그대로 쓰면 $+3$이 된다. 종방향에서도 4번 성분은 $d_z$가 아니라 $d_{sz}$이므로 같은 주의가 필요하다.
+
+많은 트랙에서 잔차가 편향 없이 가우스 분포를 따르고 오차가 잘 추정됐다면 풀의 평균은 0, 폭은 1에 가깝다. 큰 $|\eta|$에서만 폭이 넓어진다면 위의 각도 변환을 먼저 점검하자. 좌표가 맞더라도 잘못 연결한 참입자나 드문 큰 산란이 꼬리를 늘릴 수 있으므로 분포의 중심부와 꼬리를 따로 본다.
+
 [CMS의 트랙 적합과 물질 효과](https://arxiv.org/abs/1405.6569) · [CMS 공분산의 매개변수 순서](https://github.com/cms-sw/cmssw/blob/CMSSW_10_6_18/DataFormats/TrackReco/interface/TrackBase.h)
 
 [다음: 여러 트랙으로 충돌 꼭짓점 찾기](cms-vertex.qmd)

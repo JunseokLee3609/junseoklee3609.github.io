@@ -1,0 +1,231 @@
+---
+topic: CMS WorkBook
+order: 22.2
+english: Inspecting MiniAOD with FWLite and Fireworks
+summary: MiniAOD에서 뮤온 수를 직접 읽고 사건 번호로 화면과 분석기를 대조한다. 파일의 열, 사건의 후보, 화면에 그린 개수를 구별한다.
+---
+
+# 같은 사건인데 코드에는 뮤온 넷, 화면에는 둘?
+
+사건 화면에 뮤온이 두 개 보인다. 파일에도 두 개만 들어 있을까? 저장된 후보가 네 개여도 화면의 최소 횡운동량이나 표시 범위를 바꾸면 두 개만 보일 수 있다. 화면을 해석하기 전에 같은 사건과 같은 후보 모음을 보고 있는지부터 확인한다.
+
+## 분석 모듈을 만들기 전에
+
+[FWLite](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookFWLite)는 CMS의 사건 파일을 열어 저장된 객체를 읽는 가벼운 방법이다. 새로 재구성하거나 조건 정보가 필요한 모듈을 실행하려면 [전체 프레임워크](cms-framework.qmd)를 사용한다. 여기서는 두 방법으로 같은 숫자를 얻을 수 있도록 선택 조건을 고정한다.
+
+[호환 릴리스에서 환경을 설정](cms-environment.qmd)하고 현재 디렉터리에 MiniAOD 파일 `mini.root`를 준비한다. `edmDumpEventContent mini.root`에서 `vector<pat::Muon>`과 `slimmedMuons`를 확인한다. 원래 AOD의 `reco::Muon`이나 NanoAOD의 `Muon_pt`는 아래 코드의 입력이 아니다.
+
+## 열 사건을 한 줄씩 읽기
+
+다음을 `inspect_muons.py`로 저장해 `python3 inspect_muons.py`로 실행한다. `Handle`은 지정한 자료형의 결과를 받을 통로다. `getByLabel`로 매 사건의 자료를 새로 찾는다. 다음 사건으로 넘어간 뒤에도 비교할 값은 숫자로 복사해 둔다.
+
+```python
+from itertools import islice
+import ROOT
+from DataFormats.FWLite import Events, Handle
+
+ROOT.gSystem.Load("libFWCoreFWLite")
+ROOT.FWLiteEnabler.enable()
+events = Events(["mini.root"])
+handle = Handle("std::vector<pat::Muon>")
+
+for event in islice(events, 10):
+    aux = event.eventAuxiliary()
+    key = f"{aux.run()}:{aux.luminosityBlock()}:{aux.event()}"
+    event.getByLabel("slimmedMuons", handle)
+    if not handle.isValid():
+        print("MU", key, "missing")
+        continue
+    muons = handle.product()
+    hard = [m for m in muons if m.pt() >= 25.0]
+    kept = [m for m in hard if abs(m.eta()) < 2.4]
+    print("MU", key, f"all={len(muons)}",
+          f"pt={len(hard)}", f"selected={len(kept)}")
+```
+
+[파이썬에서 사건을 읽는 방법](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookFWLitePython)에서 중요한 차이는 **입력이 없는 사건**과 **길이가 0인 입력**이다. 조회가 실패하거나 예외가 난다면 자료형·라벨·처리 이력을 확인한다. 정상적으로 빈 모음을 읽었다면 `all=0 pt=0 selected=0`이 나온다.
+
+## 어느 단계에서 두 개가 사라졌나
+
+$(p_{\mathrm T}/\mathrm{GeV},\eta)$가 순서대로 $(42,1.1)$, $(25,-2.0)$, $(28,2.4)$, $(16,0.5)$인 예를 생각하자. 마지막 뮤온은 25 GeV에 못 미친다. 세 번째는 정확히 $|\eta|=2.4$여서 열린 경계 밖이다. 남은 두 개 중 두 번째는 25 GeV를 **포함**하는 조건 덕에 살아남는다. 예상 결과는 `all=4 pt=3 selected=2`다.
+
+같은 입력으로 [C++ 분석기](cms-framework.qmd)를 실행한 뒤 `MU` 뒤의 세 번호, 즉 Run·루미노시티 구간·사건 번호를 키로 맞춘다. 출력 순서는 여러 스레드가 실행되면 달라질 수 있다. `all`부터 다르면 입력과 라벨을, `pt`만 달라지기 시작하면 경계의 등호와 단위를 확인한다. 후보가 두 개 이상인 사건의 수와 통과한 후보 수의 합도 따로 기록한다.
+
+## 화면에서 확인할 수 있는 것
+
+[Fireworks](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookFireworks)는 CMS 사건을 검출기 도면 위에 그리는 프로그램이다. 그래픽 화면과 `cmsShow`가 준비된 환경에서 해당 버전이 지원하는 파일을 `cmsShow mini.root`로 연다. [사용 안내](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookFireworksUserGuide)에서 파일과 버전의 호환성을 먼저 확인한다.
+
+1. 위에서 적은 세 번호로 사건을 찾는다. 뮤온 항목의 모음 이름을 확인하고 표시 조건을 해제한 상태의 개수를 기록한다.
+2. 횡단면에서는 빔 축을 중심으로 어느 쪽으로 휘는지, 종단면에서는 어느 쪽 엔드캡으로 가는지 확인한다. 두 화면의 같은 후보를 짝지을 때는 색보다 후보 번호와 운동량을 쓴다.
+3. 횡운동량 조건을 먼저 적용한 뒤 유사신속도 조건을 더한다. 화면에서 두 조건을 따로 줄 수 없으면 후보의 속성 목록을 읽어 직접 세어 본다.
+
+MiniAOD에 원래의 검출기 히트가 모두 남아 있는 것은 아니다. 그림에 개별 히트가 보이지 않아도 입자가 그 층에서 멈췄다고 해석할 수 없다. [같은 뮤온을 두 투영으로 보는 실습](cms-detector.qmd#section-1)에서 궤적과 측정점을 구분해 본다.
+
+## 네 개가 든 사건을 고르는 일과 두 개만 그리는 일
+
+[Fireworks와 FireworksWeb](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookFireworks)은 저장된 모음을 그림으로 옮긴다. 웹판에서는 서버가 보낸 객체 정보를 브라우저가 그린다. 아래 메뉴 이름과 식은 [데스크톱판 사용 안내](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookFireworksUserGuide)의 예다. 웹판에서는 같은 이름의 메뉴나 식을 가정하지 말고 모음 정보와 표에서 같은 값을 찾는다.
+
+1. `Add Collection`에서 `slimmedMuons`의 자료형과 세 라벨을 확인한다. 왼쪽 요약 창에서 이 모음에 붙인 표시 이름을 `Muons`라고 하자. `View → New View`에서 표를 열어 `pt()`, `eta()`, `phi()`, `charge()`를 나란히 놓는다. 열 머리글을 눌러 정렬하면 첫 줄이 원래 모음의 0번이 아닐 수 있다.
+2. 사건 번호 아래의 **사건 필터**에 `$Muons@.size() == 4`를 넣는다. `Muons` 자리에는 실제 표시 이름을 쓴다. 이제 앞뒤로 이동할 때 뮤온이 넷인 사건만 나온다. `$Muons.pt() >= 25`로 바꾸면 그 하한을 넘거나 같은 뮤온이 **하나라도** 있는 사건을 찾는다. 나머지 뮤온도 여전히 그 사건에 있다.
+3. 앞의 네 후보 예처럼 `all=4`인 사건에서 모음 옆의 정보 아이콘으로 `Collection Controller`를 연다. 이번에는 **모음 필터**에 `pt() >= 25`를 넣고 이어서 `pt() >= 25 && abs(eta()) < 2.4`로 바꾼다. 조건을 통과하지 못한 행은 표에서 흐려지고 그림에서 사라진다. 앞의 예에서는 두 행만 선명해도 `$Muons@.size()`는 여전히 4다.
+
+사건 필터를 끄고 모음 필터만 남겨 본다. 뮤온이 하나도 그려지지 않는 사건으로도 넘어갈 수 있다. `File → Save Configuration`으로 표시 설정을 `muons.fwc`에 저장했다면 `cmsShow -c muons.fwc mini.root`로 다시 불러온다. 이 파일은 선택된 사건을 저장한 ROOT 파일이 아니다. 비교할 사건의 세 번호도 따로 적어 둔다.
+
+## 화면에서 고른 두 뮤온의 질량을 코드로 맞춰 보기
+
+[공개 뮤온 자료 실습](cms-dimuon.qmd)은 뮤온이 정확히 둘인 사건만 쓴다. 이번에는 [FWLite의 뮤온쌍 예제](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookFWLitePython)처럼 반대 전하인 **모든 쌍**을 만든다. 단, 여기서는 앞의 두 운동학 조건을 통과한 뮤온끼리만 짝짓는다. 양전하가 둘, 음전하가 하나라면 쌍은 $2\times1=2$개다. 같은 음전하 뮤온이 두 쌍에 들어간다.
+
+`inspect_muons.py`를 복사해 첫 `for event` 바로 앞까지는 그대로 두고 거기서부터 아래 코드로 바꾼다. `Handle`은 만드는 데 비용이 들어 반복문 밖에 한 번만 둔다. 표의 순서가 바뀌어도 짝을 찾을 수 있도록 선택 **전** 번호와 운동량, 전하를 출력한다.
+
+```python
+from itertools import combinations
+
+ROOT.gROOT.SetBatch(True)
+mass = ROOT.TH1D("pairs", "Muon pairs;Mass (GeV);Pairs / 2 GeV", 100, 0., 200.)
+n_events = n_pairs = 0
+for event in islice(events, 10):
+    aux = event.eventAuxiliary()
+    key = f"{aux.run()}:{aux.luminosityBlock()}:{aux.event()}"
+    event.getByLabel("slimmedMuons", handle)
+    if not handle.isValid():
+        raise RuntimeError(f"{key}: missing slimmedMuons")
+    selected = []
+    for i, mu in enumerate(handle.product()):
+        if not (mu.pt() >= 25.0 and abs(mu.eta()) < 2.4):
+            continue
+        print("MUON", key, i, mu.charge(), mu.pt(), mu.eta(), mu.phi())
+        p = (mu.px(), mu.py(), mu.pz())
+        v = ROOT.TLorentzVector(*p, mu.energy())
+        v0 = ROOT.TLorentzVector(*p, mu.p())
+        selected.append((i, mu.charge(), v, v0))
+
+    plus = sum(q > 0 for i, q, v, v0 in selected)
+    minus = sum(q < 0 for i, q, v, v0 in selected)
+    n_events += int(plus * minus > 0)
+    n_pairs += plus * minus
+    for (i, q, a, a0), (j, r, b, b0) in combinations(selected, 2):
+        if q * r >= 0:
+            continue
+        m = (a + b).M()
+        mass.Fill(m)
+        print("PAIR", key, i, j, m, (a0 + b0).M())
+
+print("events", n_events, "pairs", n_pairs, "entries", mass.GetEntries())
+assert mass.GetEntries() == n_pairs
+```
+
+`combinations`는 `(0, 2)`를 냈으면 `(2, 0)`을 다시 내지 않는다. 전하별 개수로 미리 계산한 $\sum_{\rm events} n_+n_-$가 채운 횟수와 맞아야 한다. 첫 열 사건에서 쌍이 없으면 입력에 사건이 더 있는지 확인하고 `islice`의 상한을 늘린다.
+
+`PAIR` 한 줄을 골라 그 사건의 표에서 두 후보만 `Ctrl`을 누른 채 선택한다. `Window`의 `Invariant Mass Dialog`를 연다. 위 사용 안내의 질량 창은 **각 입자의 질량을 0으로 놓는다.** 따라서 먼저 비교할 값은 `PAIR`의 마지막 수다. `v0`는 운동량을 그대로 두고 에너지에 $|\vec p|$를 넣었다. 그 앞의 수와 히스토그램에는 저장된 에너지를 썼다.
+
+차이가 잘 보이는 극단적인 예로 두 뮤온의 운동량 벡터가 완전히 같다고 하자. 질량을 0으로 두면 $M^2=(2|\vec p|)^2-|2\vec p|^2=0$이지만, 각각의 질량을 0.10566 GeV로 두면 $M=2m_\mu=0.21132$ GeV다. 두 값이 다르다고 해서 다른 쌍을 고른 것은 아니다.
+
+## 열 사건에서 ROOT가 그린 점은 몇 개인가
+
+[FWLite의 첫 그림](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookFWLite)에서는 ROOT의 `Events` 트리에 긴 브랜치 이름 대신 별칭을 붙인다. `edmDumpEventContent --all --regex patMuon mini.root`에서 확인한 [전체 이름](cms-provenance.qmd)에 `.obj`를 붙인다. 다음은 그 이름이 `patMuons_slimmedMuons__RECO`인 경우다. 파일에 따라 `RECO` 부분이 달라진다.
+
+`cmsenv`를 실행한 터미널에서 `root -l`로 시작해 다음을 한 줄씩 입력한다. `goff`는 창을 띄우지 않고 식을 계산하는 옵션이다.
+
+```cpp
+gSystem->Load("libFWCoreFWLite");
+FWLiteEnabler::enable();
+gSystem->Load("libDataFormatsFWLite");
+gSystem->Load("libDataFormatsPatCandidates");
+TFile f("mini.root", "READ");
+auto tree = f.Get<TTree>("Events");
+tree->SetAlias("mu", "patMuons_slimmedMuons__RECO.obj");
+tree->Draw("mu.pt()", "mu.pt() >= 25 && abs(mu.eta()) < 2.4", "goff", 10);
+tree->GetSelectedRows()
+```
+
+마지막 `10`은 읽을 **사건**의 상한이다. `GetSelectedRows()`는 이 식에서는 조건에 맞아 그래프에 넣을 **뮤온** 수다. 앞에서 읽은 열 사건의 `selected`를 모두 더한 값과 비교한다. 뮤온이 여러 개인 사건이 있다면 합이 10을 넘을 수도 있다. 그림을 보려면 그래픽 환경에서 `goff`를 빈 문자열로 바꿔 다시 그린다. `new TBrowser`로 `Events` 아래를 펼치면 별칭을 붙이기 전의 이름도 확인할 수 있다.
+
+## 같은 쌍을 C++로 세고 파일을 하나 더 붙이기
+
+[FWLite의 C++ 사건 반복문](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookFWLiteEventLoop)은 파일 하나에 `fwlite::Event`, 파일 목록에는 `fwlite::ChainEvent`를 쓴다. 이번에는 두 뮤온씩 꺼내지 않고 전하별 개수만 센다. 다음을 `pairCounts.C`에 저장한다.
+
+```cpp
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+#include "DataFormats/FWLite/interface/ChainEvent.h"
+#include "DataFormats/FWLite/interface/Handle.h"
+#include "DataFormats/PatCandidates/interface/Muon.h"
+
+unsigned int countPairs(std::vector<pat::Muon> const& muons, double minPt) {
+  unsigned int plus = 0, minus = 0;
+  for (auto const& mu : muons) {
+    if (mu.pt() >= minPt && std::abs(mu.eta()) < 2.4) {
+      if (mu.charge() > 0) ++plus;
+      if (mu.charge() < 0) ++minus;
+    }
+  }
+  return plus * minus;
+}
+
+void pairCounts(double minPt = 25.) {
+  std::vector<std::string> files{"mini.root"};
+  fwlite::ChainEvent events(files);
+  fwlite::Handle<std::vector<pat::Muon>> muons;
+  unsigned int read = 0, total = 0;
+  for (events.toBegin(); !events.atEnd() && read < 10; ++events, ++read) {
+    muons.getByLabel(events, "slimmedMuons");
+    if (!muons.isValid()) throw std::runtime_error("missing slimmedMuons");
+    auto const pairs = countPairs(*muons, minPt);
+    auto const& aux = events.eventAuxiliary();
+    std::cout << aux.run() << ':' << aux.luminosityBlock() << ':'
+              << aux.event() << " pairs=" << pairs << '\n';
+    total += pairs;
+  }
+  std::cout << "read=" << read << " pairs=" << total << '\n';
+}
+```
+
+앞의 라이브러리를 불러온 ROOT 세션에서 `.x pairCounts.C+(25.)`로 컴파일해 실행한다. `+`는 소스가 바뀌었을 때 다시 빌드하고 `++`는 강제로 다시 빌드한다. 끝낼 때는 `.q`를 쓴다. 같은 세 번호의 `PAIR` 줄 수와 `pairs`를 비교한다. `selected=2`인데도 두 전하가 같으면 `pairs=0`이다.
+
+이제 `files`에 서로 겹치지 않는 두 파일 이름을 넣고 파이썬의 `Events`에도 같은 순서로 넣는다. `toBegin()`은 목록 전체에서 한 번만 호출한다. 첫 파일에서 여섯 건을 읽었다면 두 번째 파일에서는 네 건까지만 센다. [FWLite와 전체 프레임워크에서 계산을 공유하는 예](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookFWLiteExamples)처럼 `countPairs`는 파일도 핸들도 받지 않는다. [분석기](cms-framework.qmd)에서도 유효한 핸들을 얻은 뒤 `countPairs(*muons, minPt_)`로 같은 함수를 쓸 수 있다. 그때는 반복문을 따로 만들지 않고 `cmsRun`이 사건마다 `analyze`를 부른다.
+
+같은 원문의 뮤온과 빠진 횡운동량 선택 예에서는 조건별 통과 수도 따로 센다. 다섯 사건 중 뮤온 조건을 통과한 번호가 1, 2, 4이고 빠진 횡운동량 조건을 통과한 번호가 2, 3, 4, 5라면 조건별로는 3건과 4건이다. 뮤온 조건부터 차례로 적용한 결과는 $5\to3\to2$다. 두 번째 조건만 풀어 보면 1번이 돌아온다. 두 조건의 통과 수만으로는 이 교집합을 알 수 없어 사건 번호나 사건별 판정값을 남긴다.
+
+## 두 번 채운 칸의 높이와 오차
+
+앞에서 만든 질량 분포에는 한 쌍마다 1을 더했다. [ROOT 히스토그램 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookBasicROOT)처럼 가중치를 주면 채운 횟수, 칸의 높이, 오차가 모두 달라진다. 파이썬에서 다음 두 분포를 비교한다.
+
+```python
+import ROOT
+
+h = ROOT.TH1D("weighted", "Pairs;Mass (GeV);Sum of weights", 5, 80., 100.)
+h.Sumw2()
+h.Fill(90., 2.)
+h.Fill(91., 3.)
+h.Fill(100., 4.)
+i = h.FindBin(90.)
+print(h.GetEntries(), h.GetBinContent(i), h.GetBinError(i))
+print(h.Integral(), h.Integral(0, h.GetNbinsX() + 1))
+unit = h.Clone("unit")
+unit.Reset()
+for m in (90., 91., 100.):
+    unit.Fill(m)
+canvas = ROOT.TCanvas()
+h.Draw("E")
+unit.SetLineColor(ROOT.kBlue)
+unit.Draw("HIST SAME")
+legend = ROOT.TLegend(0.14, 0.72, 0.38, 0.88)
+legend.AddEntry(h, "Weighted", "e")
+legend.AddEntry(unit, "Unit weight", "l")
+legend.Draw()
+```
+
+그래픽 창을 열지 않는 일괄 실행에서는 `canvas.SaveAs("weights.png")`로 그림을 남길 수 있다. 90과 91은 모두 $88\leq M<92$ GeV인 셋째 칸이다. 파란 선의 높이는 2지만 가중치를 준 높이는 $2+3=5$, `Sumw2`로 누적한 제곱합의 제곱근은 $\sqrt{2^2+3^2}=\sqrt{13}$이다. 100은 위쪽 경계라 넘침 칸으로 간다. 따라서 채운 횟수는 3, 보통 칸의 합은 5, 넘침까지 넣은 합은 9다. `Clone` 뒤에 `Reset`을 빼면 이미 채운 값에 다시 더하게 된다. 한 사건에서 나온 여러 쌍의 상관관계까지 이 오차가 계산해 주는 것은 아니다.
+
+## 두 점이 한 점으로 보이는 이유
+
+[투영식](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookFireworksProjectionsFaq)에서 확대 왜곡을 끈 `RPhi`의 좌표는 $(x,y)$다. `RhoZ`는 $(z,y)$가 아니라 $(z,\operatorname{sgn}(y)\sqrt{x^2+y^2})$다. 단위를 cm로 두면 $(3,-4,12)$와 $(-3,-4,12)$는 횡단면에서 6 cm 떨어져 있어도 종단면에서는 둘 다 $(12,-5)$에 찍힌다. 한쪽에서 겹친 두 점을 다른 쪽에서 분리해 본다. 중심을 확대하는 `FishEye`를 켰다면 화면 자로 잰 길이에서 실제 거리를 바로 구할 수 없다. 사건별로 열량계 막대 높이를 비교할 때도 자동 눈금 대신 같은 고정 에너지 눈금을 쓴다.
+
+겹침은 같은 자료를 두 번 그려도 생긴다. [입자흐름 표시 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/ParticleFlowFireWorks)에 필요한 중간 산출물이 있는 파일과 표시 기능을 쓸 수 있다면, 먼저 `PF Tracks`와 ECAL·HCAL의 `PF Cluster`를 켜고 트랙이 열량계 어디로 향하는지 본다. 다음에는 이 세 항목을 끄고 `PF Block`만 켠다. 같은 자리에 그려지는 요소를 따로 선택해 [어떤 측정값이 한 블록으로 묶였는지](cms-pf-block.qmd) 살핀다. `packedPFCandidates`만 있다고 이 중간 단계까지 볼 수 있는 것은 아니다.
+
+검출기 자체가 가려졌다면 [기하 구조 표](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookFireworksGeometry)에서 픽셀 검출기처럼 살펴볼 부분을 최상위 노드로 정하고 하위 층을 한 단계씩 더 표시한다. 이 표의 `TGeo` 형상과 투영도에서 히트 위치를 그리는 자료는 다르다. 모의 검출기 부피가 실제로 겹치는지 조사하는 `Overlap` 표도 두 트랙이 화면에서 겹친 문제를 판정하는 도구는 아니다.
+
+반면 FWLite 출력과 표는 정상인데 그래픽 창 전체가 비어 있다면 같은 파일로 사용한 뷰어 버전과 그리기 오류를 기록한다. [구판의 그래픽 오류 안내](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookFireworksHowToFix)와 [과거 릴리스 기록](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookFireworksOldReleaseNotes)은 당시 환경의 기록이다. 그 문서에 나온 시스템 설정 변경을 웹판에 적용하지 않는다.

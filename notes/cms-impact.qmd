@@ -56,6 +56,20 @@ $$
 
 <!-- lab: track-impact -->
 
+## 방위각에 따라 평균이 물결치면
+
+[WorkBook의 변위 편향 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookVertexReco)에서는 같은 트랙으로 두 그림을 그린다. `generalTracks`의 트랙 `t`와 `offlineBeamSpot`의 빔 스폿 `bs`를 읽고, 두 `TProfile`의 가로축에 모두 `t.phi()`를 넣는다. 세로축에는 각각 `t.dxy()`와 `t.dxy(bs)`를 넣는다. 이렇게 하면 각 방위각 구간의 **부호 있는 평균**을 얻는다. 절댓값을 먼저 취하면 어느 쪽으로 치우쳤는지 잃는다.
+
+빔의 기울기를 무시할 수 있는 좁은 $z$ 구간에서 충돌 중심이 원점으로부터 $(x_0,y_0)$만큼 옮겨졌다고 하자. 충돌점에서 곧바로 나온 트랙의 평균 변위가 빔 기준으로 0이라면, 원점 기준으로는
+
+$$
+\langle d_{xy}(0)\rangle_\phi\simeq -x_0\sin\phi+y_0\cos\phi
+$$
+
+가 된다. 같은 위치 이동이라도 $+x$로 향하는 트랙은 그중 $y$ 성분만 보고, $+y$로 향하는 트랙은 $x$ 성분에 마이너스 부호를 붙여 본다. 전체 방위각에서 평균이 0에 가까워도 이 물결은 남을 수 있다.
+
+**연습.** 원점 기준 평균이 $\phi=0$ 부근에서 $-0.003$ cm, $\pi/2$ 부근에서 $-0.008$ cm라면 중심은 어디일까? $x_0=+80\,\mu\mathrm m$, $y_0=-30\,\mu\mathrm m$이고 물결의 진폭은 약 $85\,\mu\mathrm m$다. 반대 방향에서는 각각 부호가 바뀌어야 한다. 같은 구간의 `bs.x0()`, `bs.y0()`와 대조하고 빔 기준 그림에서 물결이 사라지는지 보자. 남는다면 시간대와 $z$ 구간을 나눠 빔 위치와 기울기의 영향부터 분리한다. 첫 그림 하나만으로 트래커가 잘못 정렬됐다고 결론 내릴 수 없다.
+
 [CMS TrackBase의 변위 정의](https://github.com/cms-sw/cmssw/blob/CMSSW_10_6_18/DataFormats/TrackReco/interface/TrackBase.h) · [CMS 트랙과 꼭짓점 재구성](https://arxiv.org/abs/1405.6569)
 
 [다음: DCA가 가장 작은 점 찾기](cms-dca.qmd)

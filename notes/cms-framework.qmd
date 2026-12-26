@@ -1,0 +1,253 @@
+---
+topic: CMS WorkBook
+order: 22.3
+english: Counting MiniAOD muons with a CMSSW analyzer
+summary: MiniAOD 뮤온을 세는 분석 모듈을 만들고 입력이 없는 사건과 후보가 없거나 선택에서 모두 탈락한 사건을 구별한다.
+---
+
+# 뮤온이 0개인 사건은 몇 종류일까?
+
+뮤온이 둘 이상인 사건을 찾는데 처음 10개 사건에서 조건을 통과한 뮤온이 한 개도 없었다. 뮤온이 드문 표본일 수도 있지만, 입력 이름을 한 글자 잘못 썼어도 코드에 따라 똑같은 결과를 얻는다. **처음부터 후보가 없었는지, 어느 조건에서 마지막 후보가 빠졌는지** 사건별로 남기는 분석 모듈을 만들어 보자.
+
+## 이름과 자료형을 한 쌍으로 찾기
+
+CMS 소프트웨어 환경을 초기화한 뒤 `CMSSW_14_0_14`를 설치할 수 있는 환경에서 다음과 같이 작업 영역을 만든다. 이미 이 릴리스가 있다면 첫 줄은 생략한다.
+
+```bash
+cmsrel CMSSW_14_0_14
+cd CMSSW_14_0_14/src
+cmsenv
+mkdir -p Workbook/MuonStudy/plugins
+cd Workbook/MuonStudy
+```
+
+이 릴리스로 읽을 수 있는 MiniAOD 파일을 현재 디렉터리에 `mini.root`라는 이름으로 준비한다. [생성 뮤온과 짝을 찾는 실습](cms-genmatch.qmd)의 모의 자료도 쓸 수 있다. 여기서는 생성 기록을 읽지 않으므로 충돌 자료도 된다.
+
+```bash
+edmFileUtil mini.root
+edmDumpEventContent mini.root | grep slimmedMuons
+```
+
+사건 수를 확인하고, 모듈 라벨이 `slimmedMuons`, 인스턴스 라벨이 빈 문자열인 `vector<pat::Muon>`을 찾는다. [AOD와 MiniAOD의 차이](cms-formats.qmd)는 입력 이름에 그치지 않는다. `reco::Muon`은 재구성한 뮤온이고 [PAT](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPAT)의 `pat::Muon`은 이를 바탕으로 분석에 쓸 정보를 더 담을 수 있는 객체다. MiniAOD에는 그중 선별하고 정보를 줄인 객체가 들어 있다.
+
+둘 다 [입자 후보](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookParticleCandidateUtils)의 공통 인터페이스인 `reco::Candidate`를 통해 `pt()`와 `eta()`를 제공한다. 그렇다고 `std::vector<reco::Muon>`을 요청하면 `std::vector<pat::Muon>`이 자동 변환돼 오는 것은 아니다. 여기서는 파일에 있는 구체적인 자료형을 요청한다.
+
+## 사건마다 세 번 세는 모듈
+
+`EDAnalyzer`는 사건을 읽어 분석하지만 그 사건에 새 산출물을 넣지는 않는다. 여기서는 `edm::one::EDAnalyzer<>`를 써서 같은 분석기가 여러 사건의 출력 줄을 동시에 쓰지 않게 한다. `plugins/MuonCounts.cc`를 다음처럼 작성한다.
+
+자연단위계에서 횡운동량 $p_{\mathrm T}$는 GeV로 읽고, 유사신속도 $\eta$는 무차원이다. `all`은 저장된 후보 수, `pt`는 $p_{\mathrm T}$ 하한을 통과한 수, `selected`는 그중 $|\eta|<2.4$까지 만족한 수다. 세 출력값은 모두 개수다.
+
+```cpp
+#include <cmath>
+#include <iostream>
+#include <vector>
+#include "DataFormats/Common/interface/Handle.h"
+#include "DataFormats/PatCandidates/interface/Muon.h"
+#include "FWCore/Framework/interface/Event.h"
+#include "FWCore/Framework/interface/EventSetup.h"
+#include "FWCore/Framework/interface/MakerMacros.h"
+#include "FWCore/Framework/interface/one/EDAnalyzer.h"
+#include "FWCore/ParameterSet/interface/ParameterSet.h"
+#include "FWCore/Utilities/interface/EDGetToken.h"
+#include "FWCore/Utilities/interface/InputTag.h"
+
+class MuonCounts : public edm::one::EDAnalyzer<> {
+  using Muons = std::vector<pat::Muon>;
+
+public:
+  explicit MuonCounts(edm::ParameterSet const& cfg)
+      : src_(consumes<Muons>(cfg.getParameter<edm::InputTag>("src"))),
+        minPt_(cfg.getParameter<double>("minPt")) {}
+
+  void analyze(edm::Event const& event, edm::EventSetup const&) override {
+    auto const muons = event.getHandle(src_);
+    auto const& id = event.id();
+    std::cout << "MU " << id.run() << ':' << id.luminosityBlock()
+              << ':' << id.event();
+    if (!muons.isValid()) {
+      std::cout << " missing\n";
+      return;
+    }
+    unsigned int passPt = 0, selected = 0;
+    for (auto const& mu : *muons) {
+      if (mu.pt() >= minPt_) {
+        ++passPt;
+        if (std::abs(mu.eta()) < 2.4) ++selected;
+      }
+    }
+    std::cout << " all=" << muons->size() << " pt=" << passPt
+              << " selected=" << selected << '\n';
+  }
+
+private:
+  edm::EDGetTokenT<Muons> const src_;
+  double const minPt_;
+};
+
+DEFINE_FWK_MODULE(MuonCounts);
+```
+
+생성자의 `consumes`는 필요한 입력을 선언하고 토큰을 돌려준다. 토큰은 뮤온을 담고 있지 않다. 프레임워크가 사건마다 `analyze`를 부를 때 `event.getHandle(src_)`로 **이번 사건**의 모음을 얻는다. [EventSetup](cms-setup.qmd)에서 자기장이나 정렬 상수를 요청하지 않는 이유는 저장된 운동량을 읽을 뿐 트랙을 다시 맞추지 않기 때문이다.
+
+`isValid()`가 거짓이면 모음을 얻지 못했으므로 크기를 묻지 않는다. 반면 유효한 빈 모음은 반복문을 한 번도 돌지 않고 `all=0 pt=0 selected=0`을 남긴다. 여기서는 진단을 위해 `missing`을 찍고 다음 사건으로 넘어간다. 필수 입력이 빠진 채로 효율을 계산해서는 안 된다.
+
+## C++ 모듈을 파이썬 설정에 연결하기
+
+`plugins/BuildFile.xml`에는 사용할 패키지와 플러그인으로 빌드할 소스를 적는다.
+
+```xml
+<library file="*.cc" name="WorkbookMuonStudyPlugins">
+  <use name="DataFormats/Common"/>
+  <use name="DataFormats/PatCandidates"/>
+  <use name="FWCore/Framework"/>
+  <use name="FWCore/ParameterSet"/>
+  <use name="FWCore/Utilities"/>
+  <flags EDM_PLUGIN="1"/>
+</library>
+```
+
+`Workbook/MuonStudy`에서 `scram b -j 4`로 빌드한다. `DEFINE_FWK_MODULE`로 등록한 이름 `MuonCounts`를 같은 디렉터리의 `count_cfg.py`에서 사용한다.
+
+```python
+import FWCore.ParameterSet.Config as cms
+
+process = cms.Process("COUNT")
+process.source = cms.Source("PoolSource",
+    fileNames=cms.untracked.vstring("file:mini.root"))
+process.maxEvents = cms.untracked.PSet(input=cms.untracked.int32(10))
+process.muonCounts = cms.EDAnalyzer("MuonCounts",
+    src=cms.InputTag("slimmedMuons"),
+    minPt=cms.double(25.0))
+process.p = cms.Path(process.muonCounts)
+```
+
+`COUNT`는 이번 처리 단계의 이름이고 `muonCounts`는 이 설정에서 모듈에 붙인 라벨이다. 입력의 [프로세스 이름을 생략한 태그](cms-provenance.qmd)는 자료형과 두 라벨이 맞는 가장 최근 산출물을 찾는다. `COUNT`에서 뮤온을 새로 만들라는 뜻이 아니다.
+
+파이썬은 작업을 구성한다. 사건을 순회하는 쪽은 `cmsRun`이다. 모듈을 정의만 해 두고 `cms.Path`에 넣지 않으면 이 분석기는 실행되지 않는다. 여기에는 앞에서 사건을 거르는 필터도, 결과를 새 EDM 파일로 쓰는 출력 모듈도 없다.
+
+```bash
+cmsRun count_cfg.py
+```
+
+## 같은 사건에서 하한만 바꿔 보기
+
+`MU`로 시작하는 줄에서 Run, 루미노시티 블록, 사건 번호를 읽는다. 가령 한 사건의 $(p_{\mathrm T}/\mathrm{GeV},\eta)$가 $(42,1.1)$, $(25,-2.0)$, $(28,2.4)$, $(16,0.5)$로 정확히 주어졌다고 하자. 25 GeV는 포함하지만 $|\eta|=2.4$는 제외하므로 `all=4 pt=3 selected=2`다. 둘은 통과한 **후보 수**이고, 뮤온이 둘 이상인 **사건 수**에는 1을 더한다.
+
+`minPt`만 30으로 바꿔 다시 실행한다. 예제의 답은 `all=4 pt=1 selected=1`이다. 실제 파일에서도 같은 사건끼리 비교하면 `all`은 같고 나머지 두 수는 늘지 않아야 한다. 두 수가 모두 0이어도 `all`이 양수라면 입력은 비어 있지 않았다.
+
+이번에는 `src`를 존재하지 않는 `cms.InputTag("noSuchMuons")`로 바꾼다. 정상적으로 읽힌 사건마다 `missing`이 나와야 한다. `MU` 줄 자체가 없다면 입력 사건 수와 실행 경로부터 확인한다. 플러그인을 찾지 못해 시작도 못 했다면 `cmsenv`를 실행한 작업 영역, 빌드 성공 여부와 등록 이름을 대조한다.
+
+이 두 경계는 연습용이다. [뮤온 식별과 격리](cms-muon-isolation.qmd)도 요구하지 않았고, 두 후보의 전하나 불변질량도 보지 않았다. 따라서 뮤온 후보 둘이 통과했다는 사실만으로 특정 붕괴를 골랐다고 볼 수 없다. [WorkBook의 모듈 작성법](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookWriteFrameworkModule)과 [설정 파일 안내](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookConfigFileIntro)를 읽을 때도 C++에서 정한 선택과 경로에서 정한 실행 조건을 나누어 살펴보면 된다.
+
+## 한 번 읽은 사건을 두 설정으로 세기
+
+앞의 `count_cfg.py`를 `compare_cfg.py`로 복사하고 입력은 `slimmedMuons`, 하한은 25 GeV로 되돌린다. 마지막 `process.p` 한 줄 대신 다음을 넣어 보자.
+
+```python
+process.at30 = process.muonCounts.clone(minPt=cms.double(30.0))
+process.p = cms.Path(process.muonCounts * process.at30)
+process.options = cms.untracked.PSet(wantSummary=cms.untracked.bool(True))
+```
+
+`other = process.muonCounts`라고 쓰고 `other.minPt`를 바꾸면 같은 설정을 가리키므로 원래 하한도 바뀐다. `clone()`은 별도 모듈을 만든다. [설정 파일](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookConfigFileIntro)에서 `_cfi.py`는 보통 한 모듈의 초기값, `_cff.py`는 모듈과 실행 순서 등을 묶은 조각, `_cfg.py`는 실행할 전체 작업이다. `process.load()`로 불러온 기본값을 바꾸려면 공용 조각을 고치기보다 내 설정에서 복제해 바꾼다.
+
+직접 분리하려면 `Workbook/MuonStudy/python/muonCounts_cfi.py`에 `import FWCore.ParameterSet.Config as cms`와 앞의 `process.muonCounts = cms.EDAnalyzer(...)` 정의 전체를 복사하되 왼쪽을 `muonCounts`로 쓴다. `scram b python`으로 조각을 찾을 수 있게 한 뒤 `compare_cfg.py`에서는 모듈 정의 자리만 `process.load("Workbook.MuonStudy.muonCounts_cfi")`로 바꾼다. `minPt`는 C++에서 `getParameter<double>`로 읽으므로 `cms.double`을 쓴다. 출력 요약 여부처럼 이력 추적에서 제외하는 `cms.untracked`를 여기에 붙이면 `getParameter`가 기대하는 설정과 맞지 않는다.
+
+```bash
+python3 -i compare_cfg.py
+```
+
+파이썬에서 `print(process.muonCounts.minPt.value(), process.at30.minPt.value())`의 답이 `25.0 30.0`인지 본다. `print(process.p.dumpPython())`으로 두 라벨의 순서를, `print(process.dumpPython())`으로 불러온 설정까지 펼쳐 볼 수 있다. `exit()`로 나온 뒤 `cmsRun compare_cfg.py`를 실행한다. 옛 [화면 편집기](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookConfigEditor) `edmConfigEditor`는 CMSSW 11_1 계열에서 제거됐다.
+
+이 경로에서 같은 사건의 `MU` 줄 두 개는 순서대로 25, 30 GeV에 해당한다. [프레임워크의 실행 규칙](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMoreOnCMSSWFramework)에 따르면 같은 모듈을 두 경로에서 요청해도 사건당 한 번만 실행한다. 여기서 두 번 세는 까닭은 경로가 두 개라서가 아니라 **서로 다른 모듈**이 있기 때문이다. `TrigReport`의 `p`에서 통과한 사건 수를 읽어 보자. `selected=0`이어도 두 분석기는 사건을 거르지 않는다. 이 표는 검출기 트리거의 판정표가 아니다.
+
+### 0개인 사건을 히스토그램에 남기기
+
+[WorkBook의 분석 모듈 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookWriteFrameworkModule)은 CMSSW 12_0_0에서 `generalTracks`를 센다. 여기서는 앞의 14_0_14와 MiniAOD를 그대로 쓰고 세는 대상을 선택한 뮤온으로 바꾼다. [전체 프레임워크](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookAnalysisInFullFramework)에서는 여러 분석기가 같은 ROOT 파일에 서로 다른 분포를 남길 수 있다.
+
+`MuonCounts.cc`의 헤더에 다음 세 줄을 더한다. `BuildFile.xml`의 `library` 안에도 `<use name="FWCore/ServiceRegistry"/>`, `<use name="CommonTools/UtilAlgos"/>`, `<use name="root"/>`를 추가한다.
+
+```cpp
+#include "FWCore/ServiceRegistry/interface/Service.h"
+#include "CommonTools/UtilAlgos/interface/TFileService.h"
+#include "TH1D.h"
+```
+
+기반 클래스를 `edm::one::EDAnalyzer<edm::one::SharedResources>`로 바꾸고 `private:` 아래에 `TH1D* multiplicity_;`를 선언한다. 생성자의 마지막 빈 중괄호 안에 파일 서비스를 함께 쓴다는 선언과 히스토그램을 만드는 코드를 둔다.
+
+```cpp
+usesResource(TFileService::kSharedResource);
+edm::Service<TFileService> file;
+multiplicity_ = file->make<TH1D>("nSelected", ";selected muons;events", 11, -0.5, 10.5);
+```
+
+`analyze`에서 뮤온 반복문이 **끝난 뒤** 마지막 `std::cout` 바로 앞에 `multiplicity_->Fill(selected);`를 넣는다. `compare_cfg.py` 끝에는 다음을 추가한다. 이 파일은 사건을 담지 않으므로 `PoolOutputModule`은 필요 없다.
+
+```python
+process.TFileService = cms.Service("TFileService",
+    fileName=cms.string("counts.root"))
+```
+
+`Workbook/MuonStudy`에서 `scram b -j 4`와 `cmsRun compare_cfg.py`를 차례로 실행한다. 파이썬에서 모듈 라벨별로 첫 칸과 전체 채움 횟수를 읽는다.
+
+```python
+import ROOT
+
+f = ROOT.TFile.Open("counts.root")
+for label in ("muonCounts", "at30"):
+    h = f.Get(label + "/nSelected")
+    print(label, h.GetBinContent(1), h.GetEntries())
+f.Close()
+```
+
+첫 칸은 $-0.5$에서 $0.5$ 사이, 곧 선택한 뮤온이 0개인 사건이다. 입력을 못 읽으면 채우기 전에 돌아가므로 첫 칸에도 들지 않는다. 10개 사건 중 1개가 `missing`이고 나머지의 `selected`가 `0, 0, 0, 1, 1, 1, 2, 2, 3`이라면 첫 칸은 3, 전체는 9다. 두 모듈의 전체 횟수는 같고 30 GeV 쪽 첫 칸은 작아지지 않아야 한다. 뮤온이 11개 이상인 사건도 넘침 칸을 통해 `GetEntries()`에 들어간다.
+
+## 제트만 거른 파일과 사건까지 거른 파일 만들기
+
+[옛 PAT 튜플 제작 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPATTupleCreationExercise)은 CMSSW 7_4 계열에서 재구성 자료로부터 물리 분석 도구 모음(Physics Analysis Toolkit, PAT)의 객체를 만들었다. 이번에는 이미 `vector<pat::Jet>`인 `slimmedJets`가 있는 MiniAOD에서 **선택과 저장**만 해 본다. 앞의 뮤온 분석기와 무관하게 다음을 `jets_cfg.py`로 둔다.
+
+```python
+import FWCore.ParameterSet.Config as cms
+
+process = cms.Process("JETTEST")
+process.source = cms.Source("PoolSource",
+    fileNames=cms.untracked.vstring("file:mini.root"))
+process.maxEvents = cms.untracked.PSet(input=cms.untracked.int32(100))
+process.options = cms.untracked.PSet(wantSummary=cms.untracked.bool(True))
+process.allJets = cms.EDFilter("PATJetSelector",
+    src=cms.InputTag("slimmedJets"), cut=cms.string(""), filter=cms.bool(False))
+process.goodPatJets = process.allJets.clone(cut="pt > 30 && abs(eta) < 3")
+process.twoJets = cms.EDFilter("CandViewCountFilter",
+    src=cms.InputTag("goodPatJets"), minNumber=cms.uint32(2))
+process.p = cms.Path(process.allJets * process.goodPatJets * process.twoJets)
+process.allEvents = cms.OutputModule("PoolOutputModule",
+    fileName=cms.untracked.string("allEvents.root"),
+    outputCommands=cms.untracked.vstring("drop *",
+        "keep *_allJets_*_JETTEST", "keep *_goodPatJets_*_JETTEST"))
+process.passed = process.allEvents.clone(
+    fileName=cms.untracked.string("passed.root"),
+    SelectEvents=cms.untracked.PSet(SelectEvents=cms.vstring("p")))
+process.outpath = cms.EndPath(process.allEvents * process.passed)
+```
+
+`cmsRun jets_cfg.py` 뒤에 `edmDumpEventContent allEvents.root`로 두 모음을, `edmFileUtil allEvents.root`와 `edmFileUtil passed.root`로 두 사건 수를 비교한다. 복제한 선택기도 `slimmedJets`에서 시작한다. `filter=False`라서 제트가 다 탈락해도 다음 모듈까지 간다. `twoJets`가 경로의 통과 여부를 정하고, `SelectEvents`가 그 판정을 **출력에 적용**한다. `outputCommands`는 각 사건에 쓸 산출물만 정한다. 이 실습에서는 원래 구성 입자 모음을 버렸으므로 제트 안의 모든 참조가 유효하다고 기대하면 안 된다.
+
+원문의 질문처럼 사건당 평균 제트 수를 구해 보자. 경량 프레임워크(FWLite)로 두 파일을 똑같이 읽는다.
+
+```python
+from DataFormats.FWLite import Events, Handle
+
+for path in ("allEvents.root", "passed.root"):
+    jets = Handle("std::vector<pat::Jet>")
+    total = count = 0
+    for event in Events([path]):
+        event.getByLabel("goodPatJets", jets)
+        total += len(jets.product())
+        count += 1
+    print(path, count, total / count if count else None)
+```
+
+네 사건에서 선택된 제트 수가 0, 1, 2, 3개라면 `allEvents.root`의 평균은 $6/4=1.5$, `passed.root`의 평균은 $5/2=2.5$다. 경로 효율은 $2/4$다. [2011년 충돌 자료 예제](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPATOnData)도 `goodPatJets`라는 라벨을 썼지만 거기서는 제트 식별까지 적용했다. 여기서는 운동학만 보았으니 같은 이름이 같은 선택을 보장하지 않는다.
+
+[분산 작업 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPATTupleCrabExercise)의 CMS 원격 분석 도구(CMS Remote Analysis Builder, CRAB) 2 명령과 저장 경로는 폐기된 예다. 지금도 남는 질문은 처리 범위다. 원문의 보고서처럼 495개 작업 중 494개만 끝났다면 $494/495$는 작업 완료율이지 충돌 자료의 수집 비율이 아니다. 요청한 양질의 루미노시티 블록과 실제로 처리한 블록의 차집합을 구해야 빠진 구간을 알 수 있다.

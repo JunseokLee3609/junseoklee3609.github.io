@@ -46,6 +46,21 @@ RECO의 상세 재구성 정보 중 일부만 AOD에 남는다. 2017년 MiniAOD 
 
 <!-- lab: gjm-photon-direction -->
 
+## H → γγ에서 꼭짓점만 바꾸면 질량도 달라질까?
+
+[앞 글의 두 광자](cms-photon.qmd)가 반경 129 cm, $z_s=0$인 배럴의 서로 정반대 지점에 닿았다. 에너지는 각각 70, 56 GeV다. 두 광자의 입사 방향 사이 각을 $\alpha$라 하면 사중운동량 합의 제곱은
+
+$$
+m_{\gamma\gamma}^2=2E_1E_2(1-\cos\alpha)
+=2p_{\mathrm T1}p_{\mathrm T2}\left[\cosh(\eta_1-\eta_2)-\cos(\phi_1-\phi_2)\right]
+$$
+
+이다. 충돌점을 $z_v=0$으로 잡으면 $\alpha=\pi$이고 $m_{\gamma\gamma}=2\sqrt{70\times56}\simeq125.2$ GeV다. 두 광자의 에너지 합 126 GeV보다 작은 것은 광자 쌍 전체가 14 GeV의 운동량을 갖기 때문이다.
+
+이제 충돌점을 $z_v=12.9$ cm로 옮긴다. 두 광자 모두 $\sinh\eta=-0.1$이므로 여전히 $\Delta\eta=0$, $|\Delta\phi|=\pi$다. 그런데 두 광자가 모두 **음의 $z$ 쪽**을 향해 더는 공간에서 정반대가 아니다. 각각의 횡운동량이 원래 값의 $1/\sqrt{1.01}$배가 되고, 질량도 약 124.6 GeV로 내려간다. 방위각 차이만 보고 열림각이 그대로라고 판단하면 놓치는 효과다.
+
+WorkBook의 힉스 붕괴 연습에서는 애초에 광자 두 개를 남긴 모의 표본을 쓴다. 전자 두 개를 요구해 미리 추린 예제 파일로 바꾸면 다른 표본을 재게 된다. $H\to\gamma\gamma$ 모의 사건에서 생성 꼭짓점과 선택한 꼭짓점이 모두 남아 있다면 같은 광자 쌍에 대해 두 번 질량을 구해 보자. 두 경우 모두 샤워 위치와 에너지는 고정하고 방향만 다시 계산한다. 두 질량의 차이를 꼭짓점 간격별로 그리면 에너지 보정과 섞지 않고 방향 선택의 영향을 볼 수 있다. 이미 계산된 `phoEta`만 있고 샤워 위치를 모른다면 이 연습을 그대로 할 수 없다.
+
 [WorkBook 7.5](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPhotonAnalysis) · [CMS Run 2 전자·광자 성능 §4](https://arxiv.org/pdf/2012.06888) · [Conversion 형식](https://raw.githubusercontent.com/cms-sw/cmssw/CMSSW_10_6_18/DataFormats/EgammaCandidates/interface/Conversion.h) · [CMS 데이터 단계](https://cms-opendata-guide.web.cern.ch/cmssw/cmsswdatamodel/) · [MiniAOD 2017](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMiniAOD2017)
 
 [다음: 같은 에너지인데 R9는 왜 다를까?](cms-photon-shape.qmd)

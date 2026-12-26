@@ -45,6 +45,16 @@ $$
 
 <!-- lab: pme-muon-isolation -->
 
+## R이 0.3인 원 안과 바깥을 나눠 읽기
+
+예전 `reco::Muon`에는 입자 흐름(Particle Flow, PF) 후보를 더한 값과는 다른 격리 정보가 있다. `isIsolationValid()`로 정보가 있는지 확인하고 `isolationR03()`과 `isolationR05()`를 꺼내 보자. 반경 0.3과 0.5에서 `sumPt`는 트랙 횡운동량의 스칼라 합, `nTracks`는 트랙 수다. `emEt`, `hadEt`, `hoEt`는 각각 전자기 열량계, 강입자 열량계와 그 바깥쪽 강입자 열량계(Hadron Outer, HO)의 횡에너지 합이다. 뮤온이 직접 지난 셀의 침적량을 묻는 것과는 다르다.
+
+두 원에서 중심과 트랙 선별, 뮤온 자신을 빼는 방식이 같다고 하자. 작은 원에서 `(nTracks, sumPt)`가 $(1,2\ \mathrm{GeV})$, 큰 원에서 $(3,9\ \mathrm{GeV})$라면 두 원 사이에 트랙 두 개가 7 GeV를 보탰다. 안쪽에 2 GeV밖에 없는 뮤온이 큰 원에서는 제트 근처의 뮤온처럼 보일 수 있다. 반경 0.4의 합은 얼마일까? 두 트랙이 모두 0.4 바깥이면 2 GeV, 모두 안이면 9 GeV다. 두 합의 평균으로 정할 수 없다. 반경을 새로 정하려면 각 침적의 거리와 크기가 담긴 `IsoDepositMap` 같은 정보가 더 필요하다.
+
+[WorkBook 7.8.1의 옛 분석 예](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPATExampleMuon)에서는 작은 원의 `sumPt`를 `MuIso03SumPt`에, 두 열량계의 가중합을 `MuIso03CaloComb`에 따로 채웠다. `emEt`가 1 GeV, `hadEt`가 3 GeV라면 후자는 $1.2\times1+0.8\times3=3.6$ GeV다. 이 예의 가중합에는 `hoEt`가 들어가지 않는다.
+
+3.6 GeV에 트랙 합 2 GeV를 더해 앞의 PF 격리 분자로 쓰면 될까? 트랙을 남긴 하전 입자가 열량계에도 에너지를 남길 수 있어 같은 입자가 두 합에 들어간다. 반경과 겹침 보정도 다르다. 당시 가중치는 검출기별 신호를 비교한 연습값이지 PF 후보를 합칠 때 쓰는 계수가 아니다.
+
 ## 원문과 다음 글
 
 [WorkBook 뮤온 식별·격리](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMuonAnalysis) · [CMS 13 TeV pp 뮤온 성능 §3.3과 §3.5](https://arxiv.org/pdf/1804.04528). 실습의 단일 매칭 조건과 격리 상한은 공식 ID의 정의가 아니다.

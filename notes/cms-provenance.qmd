@@ -60,6 +60,77 @@ edmProvDump input.root | less
 
 <!-- lab: basics-provenance -->
 
+## 브랜치 이름에 밑줄이 두 개 붙어 있는 이유
+
+[WorkBook의 MINIAODSIM 예제](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookEdmInfoOnDataFile)에서 뮤온과 트리거 결과만 찾아보자. 아래 명령에는 자기 파일을 넣는다. 두 번째 명령은 ROOT에서 찾을 전체 이름만 출력한다.
+
+```bash
+edmDumpEventContent --all --regex patMuon --regex TriggerResults input.root
+edmDumpEventContent --name --regex slimmedMuons input.root
+```
+
+원문에 나온 `patMuons_slimmedMuons__RECO`를 밑줄에서 나누면 `patMuons`, `slimmedMuons`, 빈 문자열, `RECO`다. 연달아 나온 **밑줄 두 개 사이의 한 칸**이 빈 인스턴스다. 첫 부분은 브랜치 이름에 쓰는 자료형의 약칭이다. [FWLite](cms-fwlite.qmd)의 `Handle`에는 약칭 대신 `std::vector<pat::Muon>`을, `getByLabel`에는 `("slimmedMuons", "", "RECO")`를 준다. `slimmedMuons`라는 글자가 들어간 다른 자료형도 나올 수 있어 두 번째 명령의 첫 줄을 무조건 쓰면 안 된다.
+
+여기서 `RECO`는 **프로세스 이름**이다. [자료 형식과 저장 단계](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookDataFormats)를 구별해 보면 `pat::Muon`은 객체의 C++ 자료형이고 `MINIAODSIM`은 모의 자료에서 어떤 정보를 묶어 저장했는지 나타낸다. 따라서 마지막 자리가 `RECO`라도 이 파일에서 모든 재구성 히트를 읽을 수 있는 것은 아니다. 다른 파일의 마지막 자리가 `PAT`라면 그 파일에서 읽은 값을 쓴다.
+
+## 트리거 이름과 통과 여부를 따로 찾기
+
+위 예제의 `edmProvDump`에서 `Processing History`는 `SIM → HLT → RECO`다. 세 프로세스에 모두 `edm::TriggerResults`가 있고 모듈 라벨과 빈 인스턴스까지 같다. 이때 프로세스를 생략하면 `RECO`의 경로 결과를 읽게 된다. 고수준 트리거를 조사하려면 `Module: TriggerResults HLT`를 찾아 `products`의 `edmTriggerResults_TriggerResults__HLT.`와 `BranchID`를 확인한다. 그 아래 `@trigger_paths`에는 `HLT_ZeroBias_v1` 등이 있다. **경로 목록에 이름이 있다는 것은 이 사건이 그 경로를 통과했다는 뜻이 아니다.**
+
+`TriggerResults::HLT`가 있는 파일로 다음 코드를 실행해 본다. `prefix`는 자기 파일의 경로 이름에서 맨 끝 버전 번호만 뗀 문자열로 바꾼다. [충돌 자료의 트리거 선택](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookCollisionsDataAnalysis)에서 버전이 달라진 경로를 찾을 때도 실제로 일치한 이름을 남긴다.
+
+```python
+from itertools import islice
+import ROOT
+from DataFormats.FWLite import Events, Handle
+
+ROOT.gSystem.Load("libFWCoreFWLite")
+ROOT.FWLiteEnabler.enable()
+bits = Handle("edm::TriggerResults")
+prefix = "HLT_ZeroBias_v"
+for event in islice(Events(["input.root"]), 10):
+    aux = event.eventAuxiliary()
+    key = f"{aux.run()}:{aux.luminosityBlock()}:{aux.event()}"
+    event.getByLabel(("TriggerResults", "", "HLT"), bits)
+    if not bits.isValid():
+        raise RuntimeError(f"{key}: missing TriggerResults::HLT")
+    results = bits.product()
+    names = event.object().triggerNames(results)
+    found = False
+    for i in range(results.size()):
+        name = str(names.triggerName(i))
+        if not name.startswith(prefix) or not name[len(prefix):].isdigit():
+            continue
+        found = True
+        print(key, name, results.wasrun(i), results.error(i), results.accept(i))
+    if not found:
+        print(key, "not in menu")
+```
+
+마지막 세 값은 차례로 실행 여부, 오류 여부, 통과 여부다. `True False False`라면 실행했지만 통과하지 못했다. `not in menu`는 이름을 찾지 못한 경우다. 이 경우나 경로가 실행되지 않은 경우를 정상 실행 뒤 탈락한 사건과 섞으면 트리거 효율의 분모가 달라진다. 사건마다 이름을 다시 찾는 이유도 메뉴가 바뀌면 같은 순번이 다른 경로를 가리킬 수 있기 때문이다.
+
+## 두 파일의 설정이 어디서 갈라졌나
+
+같은 입력을 서로 다른 설정으로 처리한 `a.root`, `b.root`가 있다면 우선 각각의 `edmProvDump`에서 순서를 읽고, 그다음 Bash에서 정렬한 결과를 비교한다.
+
+```bash
+diff -u <(edmProvDump --sort a.root) <(edmProvDump --sort b.root) | less
+```
+
+1. `Processing History`에서 프로세스와 제작 릴리스를 짝짓는다. 이어 관심 모듈의 `PSet id`가 다르면 `parameters`에서 어떤 추적 대상(`tracked`) 값이 달라졌는지 찾는다. 정렬은 차이를 읽기 위한 것이지 실행 순서를 복원하는 방법이 아니다.
+2. `Event filtering information`에서 `EndPaths`와 `SelectEvents`를 짝짓는다. 원문의 첫 출력은 `generation_step`을 요구하지만 마지막 `MINIAODSIMoutput_step`의 `SelectEvents`는 비어 있다. 마지막 출력에서 별도 경로 조건을 걸지 않았다는 뜻이다. 처음에 버린 사건이 되살아나지는 않는다.
+3. `EventSetup`에 같은 종류의 모듈이 둘 있다면 `ComponentName`까지 맞춘다. 원문에서 `TrajectoryCleanerBySharedHits`의 `fractionShared`는 한 설정에서 0.09, 다른 설정에서 0.19다. **한 파일 안에도 두 값이 공존한다.** 실제 트랙 생산자가 어느 구성 요소를 요청했는지 찾기 전에는 두 파일의 설정이 바뀌었다고 할 수 없다. 조건을 공급하는 설정과 그 시점에 유효했던 [조건 자료](cms-setup.qmd)도 구별한다.
+
+정렬한 출력이 같아도 입력 파일 목록과 처리 사건 수 상한 같은 `untracked` 값까지 같다는 보장은 없다. 반대로 출력 경로 이름 하나가 달라졌다고 뮤온의 운동량 계산도 달라졌다는 뜻은 아니다. 두 파일에 공통으로 남은 사건 하나를 골라 같은 모음의 수치까지 대조한다.
+
+## 경로가 두 개면 생산자도 두 번 돌까?
+
+[CMS 오프라인 처리](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookIntroBasics)에서 사건 하나는 입자 하나나 양성자 충돌 한 번을 뜻하지 않는다. 검출기를 한 번 읽은 기록에 여러 상호작용의 신호가 섞일 수 있다. `PoolSource`가 파일에서 이 기록 하나를 읽으면 각 모듈은 같은 `edm::Event`를 통해 산출물을 주고받는다. 경로 수만큼 사건을 복사하는 방식이 아니다.
+
+[CMSSW의 실행 경로](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookCMSSWFramework) 두 개가 같은 생산자 `P`를 공유한다고 하자. 첫 경로는 `P → 필터 F → 분석기 A`, 둘째는 `P → 분석기 B`다. 열 사건 중 여섯 건만 `F`를 통과한다면 `A`는 6번, `B`는 10번 실행된다. 같은 모듈 인스턴스 `P`는 한 사건에서 한 번만 실행하므로 총 10번이다. 출력 모듈이 첫 경로를 `SelectEvents`로 요구하면 여섯 건만 쓴다. 필터 뒤에서 `A`를 실행하지 않은 것과 `B`가 입력을 못 찾은 것은 다른 현상이다.
+
+[전체 프레임워크용 사건 표시기](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookCmsShowFF)를 지원하는 환경이라면 `cmsShowFF`에 ROOT 파일 대신 같은 `cmsRun` 설정 파일을 준다. 원문의 경로 창에서는 탈락한 필터와 그 뒤의 모듈들이 함께 빨갛게 보인다. 처음 막힌 `F`부터 찾는다. `A`까지 오류를 냈다고 세지 않는다. 이 방식은 실행 중에만 존재하는 산출물도 볼 수 있지만, 파일을 다시 열어 보는 방식과 달리 입력이 실시간 스트림이면 뒤로 가기를 눌러도 같은 사건이 돌아오지 않는다.
+
 ## 원문과 구현
 
 [CMS WorkBook의 EDM 파일 조사 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookEdmInfoOnDataFile)은 파일 내용을 확인하는 명령을 다룬다. CMSSW의 [InputTag](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/FWCore/Utilities/interface/InputTag.h)와 [Event](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/FWCore/Framework/interface/Event.h)에서 입력을 지정하고 읽는 인터페이스를 볼 수 있다. [ProcessHistory](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/DataFormats/Provenance/interface/ProcessHistory.h)와 [Parentage](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/DataFormats/Provenance/interface/Parentage.h)를 비교하면 각각 어떤 목록을 저장하는지 알 수 있다.

@@ -37,6 +37,18 @@ $$
 
 <!-- lab: reco-cms-photon -->
 
+## 한 사건에서 광자 두 개 꺼내기
+
+[WorkBook 7.5](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPhotonAnalysis)의 2017년 MiniAOD 실습을 따라가 보자. 분석 모듈 `ggNtuplizer`는 `getByToken`으로 그 사건의 광자 모음을 가져온다. 광자를 하나씩 돌며 `et()`, `eta()`, `phi()`를 각각 `phoEt`, `phoEta`, `phoPhi` 배열에 같은 순서로 넣는다. 출력 파일의 `ggNtuplizer/EventTree`에서 한 항목은 광자 한 개가 아니라 사건 하나다.
+
+`EventTree->Draw("phoPhi", "phoEt>20")`으로 횡에너지가 20 GeV를 넘는 광자의 방위각을 그려 보자. 빔축 주위에 특별한 방향이 없는 표본이라면 어느 방향에만 후보가 몰리거나 비지 않는지 살필 수 있다. 여기서 잘라 낸 양은 총에너지 `phoE`가 아니다. 예컨대 $E=30$ GeV, $\eta=1.2$인 광자는 $E_{\rm T}=30/\cosh(1.2)\simeq16.6$ GeV여서 빠진다.
+
+이번에는 사건마다 `nPho`개 중 `phoEt[i]>20`이고 `(phoIDbit[i] & 2)==2`인 번호 $i$만 모은다. 두 번째 조건은 당시 예제의 광자 식별 비트를 읽는 방식이다. 남은 번호가 둘 이상일 때만 `phoEt`가 큰 순으로 두 번호를 고른다. 세 광자가 모두 통과하고 횡에너지가 차례로 27, 70, 56 GeV라면 0부터 센 번호는 1, 2다. `phoEt`만 정렬하면 70 GeV에 27 GeV 광자의 방향을 붙일 수 있다. **번호를 정렬하고** 그 번호로 에너지와 방향을 함께 읽는다.
+
+두 광자가 횡단면에서 정반대로 나갔다면 광자 쌍의 횡운동량 $q_{\rm T}=|\vec p_{\rm T1}+\vec p_{\rm T2}|$는 $70-56=14$ GeV다. 두 광자의 분포에는 두 번, 쌍의 $q_{\rm T}$ 분포에는 한 번 채운다. [같은 쌍의 불변질량](cms-photon-direction.qmd)은 이 차이와 다른 양이다.
+
+검출기 모사 전 생성 단계에서는 무엇이 달라질까? 원문의 `DiPhotonAnalyzer`는 `genParticles`에서 입자 번호가 22이고 `status()==1`인 최종 상태 광자를 골라 횡운동량 순으로 두 개를 찾는다. 두 사중운동량의 합에서 `Pt()`와 `M()`을 구해 `genDiPhoton`의 `qt`와 `Minv`에 기록한다. 매 사건에서 두 자리를 비우고 다시 시작해야 광자가 하나뿐인 사건에 앞 사건의 두 번째 광자가 남지 않는다. 이 단계에는 결정 신호나 쌍변환 트랙이 없으며, 횡운동량이 가장 큰 두 광자가 반드시 같은 입자의 붕괴에서 나왔다는 보장도 없다.
+
 [CMS 전자와 광자 재구성 성능](https://arxiv.org/abs/2012.06888)
 
 [다음: 광자는 어느 꼭짓점에서 왔을까?](cms-photon-direction.qmd)

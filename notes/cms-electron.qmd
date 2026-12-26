@@ -33,6 +33,25 @@ scenes: [reco-cms-electron]
 
 <!-- lab: reco-cms-electron -->
 
+## Z 봉우리로 전자 에너지 확인하기
+
+실제 충돌 자료에서는 처음 전자의 에너지가 40 GeV였다는 사실을 모른다. 대신 $Z\to e^+e^-$ 붕괴를 여럿 모으면 두 전자로 구한 불변질량이 약 91 GeV에 모이는지 볼 수 있다. 한 전자의 복사 손실을 얼마나 회수했는지가 쌍의 질량에 어떤 영향을 줄까?
+
+[WorkBook 7.4.1](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPATExampleElectron)에서 설명하는 MiniAOD는 분석용 사건 자료(AOD)에 물리 분석 도구 모음(Physics Analysis Toolkit, PAT)을 적용해 만든 축약 형식이다. [WorkBook 7.4](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookElectronAnalysis)의 CMS 소프트웨어(CMSSW) 9.4 계열 실습에서는 여기서 `ggNtuplizer`로 분석할 양을 따로 뽑는다. 입력 파일의 `Events`와 출력 파일 `ggtree_mc.root`의 `ggNtuplizer/EventTree`를 구별하자. 이미 기본 수치형 열로 정리한 NanoAOD를 읽을 때도 이 실습의 열 이름을 그대로 기대하면 안 된다.
+
+출력 트리에서 `EventTree->Print()`로 열을 펼쳐 보자. `EventTree->Draw("elePt", "elePt>20")`은 횡운동량이 20 GeV를 넘는 **전자마다** 한 번씩 채운다. 질량 분포에는 한 사건에서 서로 다른 두 후보가 필요하다. 연습에서는 이 조건을 넘는 전자가 정확히 둘이고 `eleCharge`의 두 부호가 반대인 사건을 고른다. 각 전자의 `elePt`, `eleEta`, `elePhi`를 같은 배열 번호에서 읽는다. 전자 질량을 무시하면
+
+$$
+m_{ee}^2=2p_{\mathrm T1}p_{\mathrm T2}
+\left[\cosh(\eta_1-\eta_2)-\cos(\phi_1-\phi_2)\right].
+$$
+
+두 전자가 모두 $\eta=0$에서 정반대로 나가고 횡운동량이 46, 45 GeV라면 $m_{ee}=2\sqrt{46\times45}\simeq91.0$ GeV다. 방향은 그대로인데 첫 전자의 에너지만 10% 덜 회수하면 질량은 $\sqrt{0.90}$배인 약 86.3 GeV가 된다. 두 전자의 에너지를 모두 10% 낮게 읽으면 질량도 10% 낮아진다. 한 쌍의 질량만으로 어느 쪽에서 얼마를 잃었는지 역산할 수 없는 이유다.
+
+이제 두 전자 모두 $|\eta|<1.4$인 쌍과 둘 다 $1.566<|\eta|<2.5$인 쌍을 따로 모아 보자. 이 실습 구간 안에서 [중심 아홉 결정의 에너지 비율 $R_9$](cms-photon-shape.qmd)이 높은 쌍만 남기면 낮은 질량 쪽 꼬리와 남은 쌍 수가 어떻게 달라질까? 에너지 회귀 보정의 효과를 보려면 이번에는 **같은 쌍을 고정**하고 보정 전후 질량을 다시 구한다. 봉우리 위치의 이동과 폭의 변화를 따로 기록해야 에너지 눈금의 변화와 분해능의 변화를 구분할 수 있다.
+
+[MiniAOD 호환표](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMiniAOD)의 94X 버전 2 재처리 자료에서는 전자·광자의 에너지 눈금 보정과 모의 사건의 분해능 조정 결과를 저장했지만 객체의 사중운동량에는 반영하지 않았다. 반면 분석용 트리를 만들면서 이미 보정한 열일 수도 있다. 자료 제작 버전과 `elePt`를 채운 방식을 확인한 뒤 같은 보정을 두 번 적용하지 않는다.
+
 [CMS 전자와 광자 재구성 성능](https://arxiv.org/abs/2012.06888)
 
 [다음: 복사 위치에 따른 에너지 회수](cms-electron-brem.qmd)

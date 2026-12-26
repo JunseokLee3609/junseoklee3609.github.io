@@ -1,0 +1,667 @@
+---
+topic: CMS WorkBook
+order: 22.9
+english: Saving and checking a muon ValueMap in CMSSW
+summary: 뮤온마다 계산한 거리를 원래 후보에 연결해 EDM 파일에 저장하고, 한 사건을 골라 역순으로 읽어도 연결이 맞는지 검사한다.
+---
+
+# 뮤온의 순서를 바꿔도 내 계산값을 찾으려면?
+
+뮤온 후보 둘이 기준점에서 각각 얼마나 떨어져 있는지 계산해 cm 단위로 `[0.05, 0.01]`을 저장했다. 나중에 첫 뮤온을 버리고 남은 후보를 0번부터 다시 세면 어떻게 될까? 거리 배열의 0번을 읽어도 범위 오류는 나지 않는다. 다만 0.01 cm여야 할 값이 0.05 cm로 바뀐다.
+
+## 원소 번호에 빠진 정보
+
+[EDM 산출물의 출처](cms-provenance.qmd)를 알면 어느 모음을 읽을지 정할 수 있다. 그 안의 한 원소를 가리킬 때는 `edm::Ref`를 쓸 수 있다. 이 예의 참조에는 같은 사건 안에서 모음을 식별하는 `ProductID`와 그 모음 안에서 원소를 찾는 `key`가 있다. `std::vector`의 키는 0부터 시작하는 원래 인덱스다.
+
+참조 목록에서 1번을 맨 앞으로 옮겨도 그 참조의 키는 여전히 1이다. 반면 후보 객체를 복사해 새 모음으로 사건에 넣으면 그 모음은 다른 `ProductID`를 받는다. 원본과 복사본의 키가 같아도 서로 바꿔 쓸 수 없다. `ProductID`와 키만으로 다른 사건에서 같은 입자를 찾을 수도 없다.
+
+다른 객체에 저장된 참조를 따라갈 때는 `isNonnull()`로 참조가 비어 있지 않은지, `isAvailable()`로 대상에 접근할 수 있는지 확인한다. 아래 예에서는 방금 읽은 유효한 모음 안에서 인덱스 범위를 지켜 참조를 직접 만든다.
+
+[EDM 컨테이너](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookCommonContainersEdm) 중 `edm::ValueMap<float>`은 원소마다 실수 하나씩을 연결하기에 알맞다. 반면 뮤온마다 트랙 후보가 여러 개이고 각각의 적합도까지 남겨야 한다면 [AssociationMap](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookAssociationMap)의 일대다 연결과 품질값을 고려할 수 있다. 어느 쪽이든 물리적으로 짝을 고르는 규칙은 생산 모듈이 정해야 한다.
+
+## 위치 두 개를 빼서 거리 만들기
+
+MiniAOD 뮤온의 `vertex()`에 저장된 기준 위치를 $V$, 연습용 고정점을 $B=(0.01,-0.02,0)\,\mathrm{cm}$라 하자. [점과 벡터](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookCommonDataTypes)는 좌표 세 개로 적지만 역할이 다르다. 두 점의 차 $\vec d=V-B$는 변위 벡터다. 좌표 원점을 옮겨 두 점의 좌표가 함께 바뀌어도 이 차는 그대로다.
+
+$$
+\rho_B=\sqrt{d_x^2+d_y^2}.
+$$
+
+이 값은 $z$ 차이를 무시한 횡방향 거리다. $V$가 실제 붕괴점이라는 보장은 없고 $B$도 측정한 빔 스폿이 아니다. 특히 운동량이 변위와 평행하면 [접선으로 구한 충돌 매개변수](cms-impact.qmd)는 0일 수 있지만 $\rho_B$는 0이 아닐 수 있다.
+
+## 모음과 같은 순서로 채우기
+
+`CMSSW_14_0_14` 작업 영역의 `src`에서 `cmsenv`를 실행한다. 새 영역을 만드는 방법은 [뮤온 세기](cms-framework.qmd)에 있다. `mkdir -p Workbook/MuonRadii/plugins`로 패키지를 만들고 `cd Workbook/MuonRadii`로 이동한다. 이 릴리스로 읽을 수 있는 [MiniAOD](cms-formats.qmd) 파일 `mini.root`를 여기에 둔다. `edmDumpEventContent mini.root`에서 빈 인스턴스의 `slimmedMuons`가 `vector<pat::Muon>`으로 한 벌 있는지 확인한다.
+
+`plugins/MuonRadii.cc`에 생산 모듈과 검사용 분석기를 함께 넣는다. 다음 두 C++ 블록을 순서대로 이어 쓴다.
+
+```cpp
+#include <cmath>
+#include <cstddef>
+#include <iostream>
+#include <memory>
+#include <utility>
+#include <vector>
+#include "DataFormats/Candidate/interface/Candidate.h"
+#include "DataFormats/Common/interface/Handle.h"
+#include "DataFormats/Common/interface/Ref.h"
+#include "DataFormats/Common/interface/ValueMap.h"
+#include "DataFormats/PatCandidates/interface/Muon.h"
+#include "FWCore/Framework/interface/Event.h"
+#include "FWCore/Framework/interface/EventSetup.h"
+#include "FWCore/Framework/interface/MakerMacros.h"
+#include "FWCore/Framework/interface/one/EDAnalyzer.h"
+#include "FWCore/Framework/interface/stream/EDProducer.h"
+#include "FWCore/ParameterSet/interface/ParameterSet.h"
+#include "FWCore/Utilities/interface/EDGetToken.h"
+#include "FWCore/Utilities/interface/Exception.h"
+#include "FWCore/Utilities/interface/InputTag.h"
+
+using Muons = std::vector<pat::Muon>;
+using Radii = edm::ValueMap<float>;
+
+class MuonRadii : public edm::stream::EDProducer<> {
+public:
+  explicit MuonRadii(edm::ParameterSet const& cfg)
+      : src_(consumes<Muons>(cfg.getParameter<edm::InputTag>("src"))) {
+    produces<Radii>("rho");
+  }
+
+  void produce(edm::Event& event, edm::EventSetup const&) override {
+    auto const muons = event.getHandle(src_);
+    if (!muons.isValid()) throw cms::Exception("MissingMuons") << event.id();
+    reco::Candidate::Point const b(0.01, -0.02, 0.0);
+    std::vector<float> values;
+    for (auto const& mu : *muons) {
+      auto const d = mu.vertex() - b;
+      values.push_back(std::hypot(d.x(), d.y()));
+    }
+    auto out = std::make_unique<Radii>();
+    Radii::Filler filler(*out);
+    filler.insert(muons, values.begin(), values.end());
+    filler.fill();
+    event.put(std::move(out), "rho");
+  }
+
+private:
+  edm::EDGetTokenT<Muons> const src_;
+};
+
+DEFINE_FWK_MODULE(MuonRadii);
+```
+
+[EDProducer](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookEDMTutorialProducer)의 `produces`는 출력 자료형과 인스턴스 이름을 등록하고 `put`은 이번 사건의 결과를 넘긴다. `Filler`는 입력 핸들로 어느 모음의 값인지 알지만, 숫자만 보고 어느 뮤온의 것인지 알아내지는 못한다. **원본의 모든 원소에 대해 원래 순서대로** 채워야 한다. 일부만 골라 넣으면 길이가 맞지 않고, 길이를 유지한 채 값만 정렬하면 잘못된 연결이 그대로 저장될 수 있다.
+
+## 읽는 순서를 뒤집어 확인하기
+
+검사기는 마지막 후보부터 참조를 만든다. `radii[ref]`로 얻은 값을 해당 후보의 좌표로 다시 계산한 값과 비교한다. 같은 환경에서 같은 좌표와 연산을 쓰므로 재계산한 값도 저장 형식인 `float`으로 바꾼 뒤 비교한다. 이는 저장과 연결을 검사하는 방법이지 서로 다른 재구성 알고리즘의 물리적 일치 기준은 아니다.
+
+```cpp
+class CheckMuonRadii : public edm::one::EDAnalyzer<> {
+public:
+  explicit CheckMuonRadii(edm::ParameterSet const& cfg)
+      : src_(consumes<Muons>(cfg.getParameter<edm::InputTag>("src"))),
+        radii_(consumes<Radii>(cfg.getParameter<edm::InputTag>("radii"))) {}
+
+  void analyze(edm::Event const& event, edm::EventSetup const&) override {
+    auto const muons = event.getHandle(src_);
+    if (!muons.isValid()) throw cms::Exception("MissingMuons") << event.id();
+    auto const& radii = event.get(radii_);
+    if (radii.size() != muons->size())
+      throw cms::Exception("WrongSize") << event.id();
+    for (std::size_t n = muons->size(); n > 0; --n) {
+      edm::Ref<Muons> ref(muons, n - 1);
+      float const expected = std::hypot(ref->vx() - 0.01, ref->vy() + 0.02);
+      if (radii[ref] != expected)
+        throw cms::Exception("WrongRadius") << event.id() << " key=" << ref.key();
+    }
+    auto const& id = event.id();
+    std::cout << "OK " << id.run() << ':' << id.luminosityBlock()
+              << ':' << id.event() << " size=" << muons->size() << '\n';
+  }
+
+private:
+  edm::EDGetTokenT<Muons> const src_;
+  edm::EDGetTokenT<Radii> const radii_;
+};
+
+DEFINE_FWK_MODULE(CheckMuonRadii);
+```
+
+`plugins/BuildFile.xml`을 다음처럼 만들고 패키지 디렉터리에서 `scram b -j 4`로 빌드한다.
+
+```xml
+<library file="*.cc" name="WorkbookMuonRadiiPlugins">
+  <use name="DataFormats/Candidate"/>
+  <use name="DataFormats/Common"/>
+  <use name="DataFormats/PatCandidates"/>
+  <use name="FWCore/Framework"/>
+  <use name="FWCore/ParameterSet"/>
+  <use name="FWCore/Utilities"/>
+  <flags EDM_PLUGIN="1"/>
+</library>
+```
+
+## 사건에 넣은 결과를 파일에도 남기기
+
+`event.put`만으로는 작업이 끝난 뒤에 읽을 파일이 생기지 않는다. `write_cfg.py`에서 생산 모듈은 `Path`에, `PoolOutputModule`은 `EndPath`에 둔다. 출력 규칙의 순서는 자료형, 모듈 라벨, 인스턴스 라벨, 프로세스 이름이다. `slimmedMuons` 뒤의 연속된 밑줄 두 개 사이가 빈 인스턴스다.
+
+```python
+import FWCore.ParameterSet.Config as cms
+
+process = cms.Process("RADII")
+process.source = cms.Source("PoolSource",
+    fileNames=cms.untracked.vstring("file:mini.root"))
+process.maxEvents = cms.untracked.PSet(input=cms.untracked.int32(20))
+process.radii = cms.EDProducer("MuonRadii", src=cms.InputTag("slimmedMuons"))
+process.p = cms.Path(process.radii)
+process.out = cms.OutputModule("PoolOutputModule",
+    fileName=cms.untracked.string("radii.root"),
+    outputCommands=cms.untracked.vstring(
+        "drop *", "keep *_slimmedMuons__*", "keep *_radii_rho_RADII"))
+process.write = cms.EndPath(process.out)
+```
+
+```bash
+cmsRun write_cfg.py
+edmFileUtil radii.root
+edmDumpEventContent radii.root
+edmProvDump radii.root | less
+```
+
+[EDM 도구](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookEdmUtilities)로 차례로 출력 사건 수, 두 산출물의 자료형과 라벨, `RADII` 프로세스의 `radii` 설정을 대조한다. 원래 뮤온을 버리면 거리 모음만으로는 검사에 쓸 뮤온 참조를 만들 수 없다. 반대로 지금처럼 뮤온을 남겨도 뮤온이 참조하던 외부 트랙까지 모두 보존되는 것은 아니다.
+
+## 한 사건만 다시 읽기
+
+`check_cfg.py`는 생산 모듈을 실행하지 않는다. `RADII`가 쓴 결과를 새 프로세스에서 읽는다. [사건 고르기](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPickEvents)에는 파일의 행 번호 대신 Run, 루미노시티 블록, 사건 번호를 쓴다.
+
+```python
+import os
+import FWCore.ParameterSet.Config as cms
+
+process = cms.Process("CHECK")
+process.source = cms.Source("PoolSource",
+    fileNames=cms.untracked.vstring("file:radii.root"))
+pick = os.environ.get("PICK")
+if pick:
+    process.source.eventsToProcess = cms.untracked.VEventRange(f"{pick}-{pick}")
+process.check = cms.EDAnalyzer("CheckMuonRadii",
+    src=cms.InputTag("slimmedMuons"),
+    radii=cms.InputTag("radii", "rho", "RADII"))
+process.p = cms.Path(process.check)
+```
+
+먼저 `cmsRun check_cfg.py`를 실행한다. `OK` 줄 수는 출력 파일의 사건 수와 같아야 한다. 그중 `size`가 2 이상인 사건의 번호를 하나 골라 다음 예의 `1:12:345` 자리에 넣는다. 그런 사건이 없다면 입력 사건 수를 늘려 파일을 다시 만든다.
+
+```bash
+PICK=1:12:345 cmsRun check_cfg.py
+```
+
+세 번호의 조합이 유일하다면 같은 크기가 적힌 `OK` 한 줄만 나와야 한다. `OK`가 없는 것과 `size=0`은 다르다. 후자는 사건을 찾았지만 비교할 뮤온이 없었다는 뜻이다.
+
+검사기의 태그를 `cms.InputTag("radii")`로 줄여 같은 사건을 읽으면 `event.get`에서 `ProductNotFound`가 예상된다. 프로세스는 생략할 수 있지만 빈 인스턴스는 `rho`와 다르다. `edmDumpEventContent`에서 확인한 대로 `cms.InputTag("radii", "rho")`까지 복원하면 이 파일에서는 다시 읽을 수 있다.
+
+끝으로 첫 두 후보의 위치가 각각 $(0.04,0.02,0.6)$, $(0.01,-0.01,-0.6)$ cm라고 놓고 검사 순서를 손으로 따라가 보자. 키 1에서 0.01 cm, 키 0에서 $\sqrt{0.03^2+0.04^2}=0.05$ cm를 읽어야 한다. 두 값을 뒤바꿔 저장했다면 크기 검사는 통과해도 키 1에서 실패한다. 거리가 우연히 같으면 이 오류가 드러나지 않으므로 순서 검증에는 값이 다른 후보가 필요하다.
+
+## 뮤온 하나에 짝이 여럿이면
+
+이번에는 양전하 뮤온마다 같은 사건의 음전하 뮤온을 모두 연결해 보자. 원래 키 순서로 전하가 $(+,-,-,+)$라면 0번의 짝은 1번과 2번이다. 3번도 두 후보를 모두 가리킬 수 있다. 음전하 쪽에서 다시 시작하지 않으면 네 쌍을 한 번씩만 센다.
+
+[사건 자료 모형(Event Data Model, EDM)의 모음](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookCommonContainersEdm)을 고를 때는 무엇을 다시 읽을지 먼저 정한다. **짝의 수**는 원래 뮤온 넷에 대해 `[2, 0, 0, 2]`다. [AssociationVector](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookAssociationVector)는 한 모음을 가리키는 `edm::RefProd`와 그 모음과 길이가 같은 값 배열을 가진다. 반면 **짝의 참조**를 [AssociationMap](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookAssociationMap)의 `OneToMany`로 담으면 키 0과 3에만 항목이 생긴다. 1번을 `find`했을 때 항목이 없는 것과 개수를 조회해 0을 얻는 것은 다른 연산이다.
+
+일부 키에만 숫자 하나를 붙이려면 `OneToValue`, 다른 모음의 원소 하나를 가리키려면 `OneToOne`을 쓴다. `OneToManyWithQuality`에는 짝의 참조와 비교 가능한 점수를 함께 넣는다. 예컨대 질량을 GeV 단위로 놓고 $-|m_{\mu\mu}-91.2|$를 점수로 쓰면 89와 96 중 89가 높은 점수를 받는다. 이렇게 고른 질량 분포는 처음부터 91.2 근처를 선호한다. 아래에서는 그런 선별을 하지 않고 모든 질량과 양전하 뮤온별 최댓값을 따로 남긴다.
+
+참조로 연결하면 모음의 식별자를 항목마다 반복하지 않고 모음 안의 인덱스를 저장한다. 인덱스를 작은 정수형으로 바꿀 때는 **선택한 짝의 수가 아니라 원래 키의 범위**를 봐야 한다. 짝이 둘뿐이어도 그 키가 1과 300이면 8비트 부호 없는 정수로는 부족하다.
+
+### 짝을 찾는 모듈 만들기
+
+앞의 `Workbook/MuonRadii`에서 계속한다. 유럽입자물리연구소(CERN)의 공개 리눅스 로그인 서비스(LXPLUS)처럼 CMS 실험 소프트웨어(CMS Software, CMSSW)를 제공하는 곳에서는 [소프트웨어 설치 안내](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookInstallingCMSSoftware)의 로컬 설치를 따로 할 필요가 없다. 여기서는 앞과 같은 `CMSSW_14_0_14`에서 `cmsenv`를 실행한 상태라고 하자. [생산 모듈 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookEDMTutorialProducer)의 `mkedprod`는 새 패키지의 모듈과 단위 시험 틀을 만들 때 쓴다. 여기서는 기존 `plugins/BuildFile.xml`이 `*.cc`를 빌드하므로 `plugins/MuonPairs.cc`만 추가한다.
+
+```cpp
+#include <algorithm>
+#include <cstddef>
+#include <utility>
+#include <vector>
+#include "DataFormats/Common/interface/AssociationMap.h"
+#include "DataFormats/Common/interface/AssociationVector.h"
+#include "DataFormats/Common/interface/OneToMany.h"
+#include "DataFormats/Common/interface/Ref.h"
+#include "DataFormats/Common/interface/RefProd.h"
+#include "DataFormats/PatCandidates/interface/Muon.h"
+#include "FWCore/Framework/interface/Event.h"
+#include "FWCore/Framework/interface/MakerMacros.h"
+#include "FWCore/Framework/interface/stream/EDProducer.h"
+#include "FWCore/ParameterSet/interface/ConfigurationDescriptions.h"
+#include "FWCore/ParameterSet/interface/ParameterSet.h"
+#include "FWCore/ParameterSet/interface/ParameterSetDescription.h"
+#include "FWCore/Utilities/interface/EDGetToken.h"
+#include "FWCore/Utilities/interface/EDPutToken.h"
+#include "FWCore/Utilities/interface/Exception.h"
+#include "FWCore/Utilities/interface/InputTag.h"
+
+/// 반대 전하인 모든 쌍의 질량과 짝이 있는 양전하 뮤온별 최대 질량을 GeV 단위로 낸다.
+class MuonPairs : public edm::stream::EDProducer<> {
+  using M = std::vector<pat::Muon>;
+  using Ref = edm::Ref<M>;
+  using Counts = edm::AssociationVector<edm::RefProd<M>, std::vector<unsigned int>>;
+  using Links = edm::AssociationMap<edm::OneToMany<M, M>>;
+  using Masses = std::vector<float>;
+
+public:
+  explicit MuonPairs(edm::ParameterSet const& cfg)
+      : src_(consumes<M>(cfg.getParameter<edm::InputTag>("src"))),
+        all_(produces<Masses>("all")), high_(produces<Masses>("high")) {}
+
+  static void fillDescriptions(edm::ConfigurationDescriptions& descriptions) {
+    edm::ParameterSetDescription desc;
+    desc.add<edm::InputTag>("src");
+    descriptions.add("muonPairs", desc);
+  }
+
+  void produce(edm::Event& event, edm::EventSetup const&) override {
+    auto const h = event.getHandle(src_);
+    if (!h.isValid()) throw cms::Exception("MissingMuons") << event.id();
+    Masses all, high;
+    Counts counts{edm::RefProd<M>(h)};
+    Links links(&event.productGetter());
+    for (std::size_t i = 0; i < h->size(); ++i) {
+      Ref a(h, i);
+      unsigned int n = 0;
+      if (a->charge() > 0) {
+        for (std::size_t j = 0; j < h->size(); ++j) {
+          Ref b(h, j);
+          if (b->charge() >= 0) continue;
+          links.insert(a, b);
+          ++n;
+        }
+      }
+      counts.setValue(i, n);
+    }
+    for (std::size_t i = 0; i < h->size(); ++i) {
+      Ref a(h, i);
+      auto const n = std::as_const(counts)[a];
+      if (n == 0) continue;
+      auto const row = links.find(a);
+      if (row == links.end() || row->val.size() != n)
+        throw cms::Exception("WrongPartners") << event.id() << " key=" << i;
+      for (auto const& b : row->val)
+        all.push_back((a->p4() + b->p4()).M());
+      high.push_back(*std::max_element(all.end() - n, all.end()));
+    }
+    event.emplace(all_, std::move(all));
+    event.emplace(high_, std::move(high));
+  }
+
+private:
+  edm::EDGetTokenT<M> const src_;
+  edm::EDPutTokenT<Masses> const all_, high_;
+};
+
+DEFINE_FWK_MODULE(MuonPairs);
+```
+
+`all.end() - n`부터 끝까지가 방금 넣은 한 뮤온의 짝들이다. 짝이 없으면 최댓값을 정의하지 않으므로 `high`에도 0을 넣지 않는다. 두 출력은 분포를 그릴 값의 모음이지 원래 키로 조회하는 모음이 아니다. `all`과 `high`는 자료형이 같아도 서로 다른 출력 토큰을 받는다. 이동할 수 있는 결과를 `event.emplace`로 넘기는 이 방식은 `CMSSW_12_1_0`부터 쓸 수 있다.
+
+여기서 `p4()`는 [로런츠 사차원 벡터](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookCommonDataTypes)다. 자연 단위계에서 $(p_x,p_y,p_z,E)=(3,0,0,5)$와 $(-3,0,0,5)$를 더해 보자. 각 질량은 4지만 합의 질량은 8이 아니라 10이다. `math::XYZTLorentzVector`의 네 번째 인수는 에너지이고 `PxPyPzM4D` 좌표를 쓰는 벡터에서는 질량이다.
+
+앞에서 구한 변위와도 구분하자. 전역 좌표의 두 `GlobalPoint`를 빼서 얻은 `GlobalVector`가 $(0.03,0.04,0.6)$이면 `perp()`는 0.05, `mag()`는 $\sqrt{0.3625}$다. `phi().degrees()`는 약 $53.13^\circ$다. `phi()` 자체에 $180/\pi$를 곱하면 각도형이 결과를 다시 허용 범위로 돌릴 수 있다. 라디안으로 계산하려면 `phi().value()`를 쓴다. 횡성분이 0일 때는 유사신속도 `eta()`를 계산하기 전에 따로 처리한다. 검출기 소자에 붙인 `LocalPoint`라면 소자의 `GeomDet`으로 전역 좌표에 옮긴 뒤 빼야 한다.
+
+### 무엇을 파일에 쓸 수 있는지 확인하기
+
+`counts`와 `links`는 사건 안에서만 썼다. C++에서 모음을 만들 수 있다고 파일에도 쓸 수 있는 것은 아니다. ROOT가 자료형의 구조를 읽고 쓰는 데 쓰는 정보를 **사전**이라고 한다. 원문의 트랙 안쪽과 바깥쪽 위치를 담은 `PointCollection` 예도 사전과 입력 트랙 문제 때문에 그대로 실행되지 않는다고 명시한다. 여기서는 이미 사전이 있는 `std::vector<float>` 두 벌을 쓴다.
+
+새 연결형 자체를 저장하려면 그 구체적인 형과 `edm::Wrapper`뿐 아니라 내부 형의 사전도 확인한다. `OneToMany`라면 두 모음의 참조를 묶은 형과 키에서 인덱스 배열로 가는 맵, `AssociationVector`라면 키 모음 참조, 값 배열과 참조·값 쌍이 해당한다. 읽을 때 다시 만드는 `transientMap_`이나 `transientVector_`는 저장 대상에서 뺀다. 구판의 `fixed_`는 CMSSW 7부터 `AssociationVector`에 없다.
+
+참조는 대상의 소유권을 넘기지 않는다. `std::vector<T*>`를 지워도 포인터가 가리키는 객체까지 지워지지는 않는다. 구형 [OwnVector](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookOwnVector)는 공통 기반 클래스를 가진 서로 다른 객체를 소유하고, 복사할 때 기본적으로 각 객체의 `clone()`을 불렀다. `std::unique_ptr`를 `std::move`로 넘겼다면 원래 포인터는 비게 된다. `CMSSW_13_3_X`부터 `OwnVector`는 새 산출물에 쓰지 않도록 권고한다.
+
+다음을 `pairs_cfg.py`로 저장한다. 이번에는 원래 `mini.root`가 아니라 앞에서 만든 `radii.root`를 입력으로 쓴다.
+
+```python
+import FWCore.ParameterSet.Config as cms
+
+process = cms.Process("PAIRS")
+process.source = cms.Source("PoolSource",
+    fileNames=cms.untracked.vstring("file:radii.root"))
+process.pairs = cms.EDProducer("MuonPairs", src=cms.InputTag("slimmedMuons"))
+process.p = cms.Path(process.pairs)
+process.out = cms.OutputModule("PoolOutputModule",
+    fileName=cms.untracked.string("pairs.root"),
+    outputCommands=cms.untracked.vstring(
+        "drop *", "keep *_slimmedMuons__*", "keep *_pairs_*_PAIRS"))
+process.write = cms.EndPath(process.out)
+```
+
+```bash
+scram b -j 4
+edmPluginDump | grep MuonPairs
+edmPluginHelp -p MuonPairs
+edmConfigHash pairs_cfg.py
+cmsRun pairs_cfg.py
+edmEventSize -v pairs.root
+```
+
+[EDM 도구](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookEdmUtilities)로 먼저 플러그인 이름이 보이는지, 그다음 `fillDescriptions`가 요구한 `src`의 형이 `InputTag`인지 확인한다. 설정 사본에서 `src`를 `scr`로 바꾸면 사건을 읽기 전에 설정 검증에서 막혀야 한다. 이름은 `src`로 두고 값만 존재하지 않는 모음으로 바꾸면 검증은 통과하고 사건을 읽을 때 실패한다. `edmConfigHash`가 돌려주는 설정 식별자는 C++ 구현이 같은지까지 보장하지 않는다. `edmEventSize`에서는 파일 전체 크기 대신 `all`과 `high` 가지의 사건당 평균 크기를 비교한다.
+
+설정을 공유할 때는 `pairs_cfg.py`를 `named_cfg.py`로 복사해 입력 프로세스 이름만 명시해 보자. `edmDumpEventContent radii.root`에서 뮤온을 만든 프로세스가 `PAT`였다면 `src=cms.InputTag("slimmedMuons", "", "PAT")`로 쓴다. 다른 이름이라면 읽은 이름을 쓴다. 출력은 `named.root`로 바꾼다.
+
+```bash
+edmConfigHash named_cfg.py
+cmsRun named_cfg.py
+edmProvDump --sort pairs.root > pairs.prov
+edmProvDump --sort named.root > named.prov
+diff -u pairs.prov named.prov
+```
+
+이 입력에 해당 뮤온 모음이 하나뿐이면 같은 자료를 읽지만, 출처 기록에는 추적 대상 매개변수인 `src`의 차이가 남는다. 반면 `fileName`은 `untracked`라서 그 이름만으로 설정 식별자가 달라지지는 않는다. 설정이 여러 파일로 나뉘었다면 `edmPythonTree`와 `edmPythonSearch`가 있는 릴리스에서 `edmPythonTree pairs_cfg.py`로 불러온 파일을 펼치고 `edmPythonSearch slimmedMuons pairs_cfg.py`로 태그가 적힌 위치를 찾는다.
+
+### 원래 뮤온으로 쌍을 다시 세기
+
+양전하 뮤온이 $p$개, 음전하 뮤온이 $q$개라면 `all`의 길이는 $pq$다. `high`의 길이는 $q>0$이면 $p$, 아니면 0이다. 두 길이만 맞고 질량이 틀릴 수도 있다. 경량 프레임워크(Framework Lite, FWLite)로 출력 파일을 열어 참조 맵을 쓰지 않고 기대값을 구하자. 다음을 `check_pairs.py`에 넣는다.
+
+```python
+import math
+import sys
+from DataFormats.FWLite import Events, Handle
+
+mu = Handle("std::vector<pat::Muon>")
+all_m = Handle("std::vector<float>")
+high_m = Handle("std::vector<float>")
+for event in Events(sys.argv[1]):
+    aux = event.eventAuxiliary()
+    key = f"{aux.run()}:{aux.luminosityBlock()}:{aux.event()}"
+    event.getByLabel("slimmedMuons", mu)
+    event.getByLabel(("pairs", "all", "PAIRS"), all_m)
+    event.getByLabel(("pairs", "high", "PAIRS"), high_m)
+    pos = [m for m in mu.product() if m.charge() > 0]
+    neg = [m for m in mu.product() if m.charge() < 0]
+    rows = [[(a.p4() + b.p4()).M() for b in neg] for a in pos]
+    expected = [x for row in rows for x in row]
+    maxima = [max(row) for row in rows if row]
+    for name, handle, ref in (("all", all_m, expected), ("high", high_m, maxima)):
+        got = list(handle.product())
+        if len(got) != len(ref):
+            raise ValueError((key, name, len(got), len(ref)))
+        for i, (x, y) in enumerate(zip(got, ref)):
+            if not math.isclose(x, y, rel_tol=1e-6, abs_tol=1e-6):
+                raise ValueError((key, name, i, x, y))
+    print(key, len(pos), len(neg), list(all_m.product()), list(high_m.product()))
+```
+
+```bash
+python3 check_pairs.py pairs.root > reference.txt
+head reference.txt
+```
+
+첫 세 열은 사건 번호 조합과 $p,q$다. 뒤의 두 배열은 실제로 저장한 값이다. 저장할 때 `float`으로 반올림하므로 여기서는 상대 오차 $10^{-6}$ 또는 절대 오차 $10^{-6}$ GeV를 허용했다. `reference.txt`가 비었거나 모든 사건에서 둘 중 한 전하가 없다면 최댓값 계산을 아직 시험하지 못했다. 앞의 입력을 늘려 빈 모음, 같은 전하만 있는 사건, 한 양전하에 여러 음전하가 붙는 사건을 나누어 살펴보자.
+
+## 사건 번호 목록을 새 파일로 옮기기
+
+앞의 `PICK`은 한 번 읽을 대상을 정했을 뿐 파일을 만들지는 않았다. 이번에는 `reference.txt`에서 짝이 있는 사건을 두 개 골라 **원본 `radii.root`에서** 복사한다. 아래에서 `events.txt`에는 세 번호의 조합만 한 줄에 하나씩 들어간다. 두 줄을 얻지 못했다면 입력을 더 준비한다.
+
+```bash
+awk '$2 > 0 && $3 > 0 {print $1; if (++n == 2) exit}' reference.txt > events.txt
+cat events.txt
+edmCopyPickMerge inputFiles=file:radii.root outputFile=local_pick.root \
+    eventsToProcess="$(paste -sd, events.txt)"
+```
+
+입력에 해당 모음이 없어서 검사기가 실패한 것인지 사건 자체를 못 찾은 것인지 나누어 보자. 다음 `check_ids.py`는 뮤온이나 거리 가지를 열지 않고 파일마다 사건 번호만 읽는다. 작업을 여러 개로 나눈 뒤에도 쓸 수 있도록 같은 번호가 몇 번 들어왔는지까지 센다.
+
+```python
+from collections import Counter
+import sys
+from DataFormats.FWLite import Events
+
+with open(sys.argv[1]) as f:
+    want = Counter(line.strip() for line in f if line.strip())
+if not want or any(n != 1 for n in want.values()):
+    raise ValueError("empty or repeated input ID")
+got = Counter()
+for path in sys.argv[2:]:
+    for event in Events(path):
+        a = event.eventAuxiliary()
+        got[f"{a.run()}:{a.luminosityBlock()}:{a.event()}"] += 1
+print("missing", want - got, "extra", got - want)
+if want != got:
+    raise SystemExit(1)
+```
+
+```bash
+python3 check_ids.py events.txt local_pick.root
+```
+
+둘 다 `Counter()`여야 한다. 요청이 A, B인데 결과가 A, A라면 총수는 같아도 B가 하나 모자라고 A가 하나 남는다. 이제 `check_cfg.py`의 사본에서 입력 파일만 `file:local_pick.root`로 바꾸고 `PICK`을 해제해 두 사건의 거리도 검사할 수 있다.
+
+### 데이터셋 이름만 알 때
+
+[사건 추출 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPickEvents)의 `edmPickEvents.py`는 데이터 집계 시스템(Data Aggregation System, DAS)에서 해당 런과 루미노시티 블록을 담은 파일을 찾는다. 그 파일 안에서 원하는 사건을 복사하는 쪽은 `edmCopyPickMerge`다. 아래는 CMS 데이터 접근 권한과 원격 파일을 읽을 인증을 갖춘 환경에서 하는 별도 실습이다. 원문의 2018년 충돌 데이터가 지금도 조회되고 읽히는지에 따라 실행 가능 여부가 달라진다. 이 자료는 분석 객체 데이터(Analysis Object Data, AOD)다. 앞에서 쓴 축약 형식 MiniAOD의 `slimmedMuons`나 직접 만든 `rho`가 들어 있다고 가정하지 않는다.
+
+```bash
+data=/Charmonium/Run2018C-17Sep2018-v1/AOD
+printf '%s\n' 319337:60:30203079 > data_ids.txt
+edmPickEvents.py "$data" data_ids.txt
+```
+
+화면에 나온 명령에서 `inputFiles`와 `eventsToProcess`를 대조한다. 명령을 직접 실행하거나, 대신 아래처럼 자동 실행을 택한다. 단순히 명령이 출력된 단계에서는 아직 `pickevents.root`가 없다.
+
+```bash
+edmPickEvents.py --runInteractive "$data" data_ids.txt
+python3 check_ids.py data_ids.txt pickevents.root
+```
+
+한 번에 한 데이터셋만 지정한다. 원문은 `CMSSW_8_3_0` 이전의 스크립트와 모의실험 자료에 대한 DAS 조회에 제약이 있다고 밝힌다. 모의실험의 입력 파일을 이미 안다면 위의 로컬 복사처럼 파일에서 직접 고른다. `edmPickEvents.py`에 번호를 여러 개 직접 줄 때 구판은 쉼표, `CMSSW_13_3_X`부터는 공백으로 나눈다. 한 줄에 하나씩 적은 파일은 이 차이를 피한다. 짧은 목록이라면 `--maxEventsInteractive=30`으로 대화식 처리 한도를 20개에서 30개로 늘릴 수도 있다.
+
+### 여러 작업으로 나누어 받은 사건 합치기
+
+같은 데이터셋에서 뽑을 번호가 많다면 CMS 원격 분석 빌더(CMS Remote Analysis Builder, CRAB) 3 환경에서 `data_ids.txt`를 늘려 다음과 같이 설정을 만든다. 위의 한 사건만으로 설정을 살펴봐도 된다.
+
+```bash
+edmPickEvents.py "$data" data_ids.txt --crab
+less pickevents_crab.py
+```
+
+`Data.inputDataset`이 맞는지, `Data.splitting`이 `LumiBased`일 때 `Data.unitsPerJob`이 작업 하나에 몇 블록을 맡기는지, `Site.storageSite`에 쓸 권한이 있는지 확인한다. 구판의 CRAB 2 설정 파일이나 배포가 끝난 릴리스를 허용하던 옵션을 그대로 옮기지 않는다. **실제로 분산 작업을 제출할 때만** 다음으로 넘어간다. `task`에는 예시 경로 대신 제출 결과에 나온 작업 디렉터리를 넣는다.
+
+```bash
+crab submit -c pickevents_crab.py
+task=crab_pickevents_20201029_184718/crab_pickEvents
+crab status -d "$task"
+```
+
+전부 끝났으면 결과를 내려받는다. `results`에 이번 추출의 ROOT 파일만 있는지 확인하고, 합친 파일은 그 디렉터리 밖에 둔다. 다른 작업의 파일이나 이전에 합친 결과를 다시 입력에 넣으면 사건이 중복될 수 있다.
+
+```bash
+crab getoutput -d "$task"
+parts=("$task"/results/*.root)
+python3 check_ids.py data_ids.txt "${parts[@]}"
+printf 'file:%s\n' "${parts[@]}" > parts.txt
+edmCopyPickMerge inputFiles_load=parts.txt outputFile=merged.root maxSize=1000000
+python3 check_ids.py data_ids.txt merged.root
+```
+
+`file:`은 로컬 파일을 뜻한다. `maxSize`는 사건 수가 아니라 킬로바이트 단위의 출력 크기 기준이다. 약 1 GB를 넘어 출력이 나뉘었다면 마지막 검사에는 새로 생긴 조각을 모두 넘긴다. 병합 전에 이미 빠진 사건이 있다면 먼저 실패한 작업이나 내려받지 않은 파일을 찾는다. 병합은 빠진 사건을 만들어 내지 않는다.
+
+## 선별 전의 사건 수는 어디에 남길까?
+
+사건 번호를 미리 모르는 경우로 돌아가자. 뮤온이 둘 이상인 사건만 남겼다면 남은 파일의 사건 수만으로는 통과율을 알 수 없다. [생산 모듈 실습의 계수기](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookEDMTutorialProducer)는 필터 양쪽에서 센 수를 개별 사건이 아니라 **루미노시티 블록**에 넣는다. 사건마다 같은 블록의 계수기를 읽어 더하면 중복이다.
+
+이 예는 계수 원리를 보이는 연습용이다. `edmPluginHelp -p EventCountProducer`와 `edmPluginHelp -p CandViewCountFilter`로 두 모듈이 있는 환경에서 다음을 `count_cfg.py`로 실행한다. 앞서 번호로 추출한 파일이 아니라 선별 전 `radii.root`를 쓴다.
+
+```python
+import FWCore.ParameterSet.Config as cms
+
+process = cms.Process("COUNT")
+process.source = cms.Source("PoolSource",
+    fileNames=cms.untracked.vstring("file:radii.root"))
+process.before = cms.EDProducer("EventCountProducer")
+process.two = cms.EDFilter("CandViewCountFilter",
+    src=cms.InputTag("slimmedMuons"), minNumber=cms.uint32(2))
+process.after = cms.EDProducer("EventCountProducer")
+process.p = cms.Path(process.before * process.two * process.after)
+process.out = cms.OutputModule("PoolOutputModule",
+    fileName=cms.untracked.string("two.root"),
+    SelectEvents=cms.untracked.PSet(SelectEvents=cms.vstring("p")),
+    outputCommands=cms.untracked.vstring(
+        "drop *", "keep *_slimmedMuons__*",
+        "keep *_before_*_COUNT", "keep *_after_*_COUNT"))
+process.write = cms.EndPath(process.out)
+```
+
+`two`가 거짓이면 그 사건에서는 `after`까지 가지 않는다. 출력 모듈도 `p`를 통과한 사건만 쓰게 하는 설정은 별도의 `SelectEvents`다. `keep`은 사건을 고르지 않는다. `cmsRun count_cfg.py`가 끝나면 다음을 `count.py`로 저장해 `python3 count.py`로 읽는다.
+
+```python
+from DataFormats.FWLite import Events, Handle, Lumis
+
+before = Handle("edm::MergeableCounter")
+after = Handle("edm::MergeableCounter")
+total = passed = 0
+for block in Lumis("two.root"):
+    block.getByLabel(("before", "", "COUNT"), before)
+    block.getByLabel(("after", "", "COUNT"), after)
+    total += before.product().value
+    passed += after.product().value
+written = sum(1 for event in Events("two.root"))
+source = sum(1 for event in Events("radii.root"))
+print(source, total, passed, written, passed / total if total else None)
+if total != source or passed != written:
+    raise ValueError("event count mismatch")
+```
+
+가령 두 블록에서 각각 10개 중 2개, 2개 중 2개를 통과시켰다면 통과율은 $(2+2)/(10+2)=1/3$이다. 블록별 통과율의 평균인 0.6이 아니다. `SelectEvents`만 뺀 사본으로 다시 실행하면 탈락한 사건이 있을 때 `passed`는 그대로인데 `written`이 늘어 마지막 검사에 걸린다. 같은 전하의 뮤온 두 개도 이 필터를 통과하므로 `all`이 비지 않은 사건 수와도 다를 수 있다. 여러 파일의 계수기는 입력 사건들이 겹치지 않을 때 합쳐야 한다.
+
+## 계산을 바꾼 뒤 같은 결과인지 확인하기
+
+[소프트웨어 개발 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookSoftware)의 옛 버전 관리 시스템(Concurrent Versions System, CVS)과 `UserCode` 등록 절차는 이 작업에 필요 없다. 개인 패키지에서도 모듈은 `plugins`, 반복해서 쓸 작은 입력의 준비 방법과 검사 코드는 `test`에 나누어 두면 된다. 다른 모듈도 쓸 계산을 분리할 때는 선언을 `interface`, 구현을 `src`에 둔다. `MuonPairs` 위의 `///`는 Doxygen이 읽는 설명이다. 단위와 함께 `high`에서 짝 없는 키를 건너뛴다는 조건을 적은 이유다. 사용자에게는 파일을 만드는 설정과 예상 출력을, 구현을 고칠 사람에게는 이 조건과 검사법을 남겨야 한다.
+
+[최적화 순서](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookOptimizeYourCode)에 따라 먼저 바꾸지 않을 결과를 정한다. 두 질량 배열의 길이, 순서, 값이 사건별로 보존되어야 한다. 그다음 목표를 정한다. 예를 들어 같은 입력에서 사건당 중앙 처리 장치(Central Processing Unit, CPU) 시간을 10% 줄이되 최대 상주 메모리는 늘리지 않는다고 하자. 20개 사건으로는 시작 시간이 대부분일 수 있다. 실제 분석할 입력에서 뮤온이 적은 구간과 많은 구간을 모두 포함하도록 `write_cfg.py` 사본의 `maxEvents`를 늘려 `radii.root`를 다시 만든다. 이제부터 비교가 끝날 때까지 이 입력을 바꾸지 않는다.
+
+### 기준을 재고 오래 걸리는 함수 찾기
+
+먼저 원래 `MuonPairs`로 한 번 실행해 기준을 다시 만든다. 아래는 리눅스에서 외부 명령 `/usr/bin/time`을 쓰는 예다. `measure`를 같은 셸에서 수정 전후에 한 번씩 호출한다.
+
+```bash
+cmsRun pairs_cfg.py
+python3 check_pairs.py pairs.root > before.txt
+wc -l before.txt
+measure() {
+    for i in 1 2 3; do
+        /usr/bin/time -f 'wall=%e user=%U sys=%S maxRSS=%M' cmsRun pairs_cfg.py || return 1
+    done
+}
+measure
+```
+
+경과 시간 `wall`에는 파일을 기다린 시간도 든다. 사용자와 커널에서 쓴 CPU 시간의 합 `user + sys`를 실제 사건 수로 나누고 세 번의 중앙값을 구한다. `maxRSS`는 최대 상주 메모리 크기(Resident Set Size)로 여기서는 KiB 단위다. 같은 기계에서 스레드 수, 출력 가지, 압축 설정을 고정한다. 원격 읽기만 느리다면 산술식을 고쳐도 경과 시간은 거의 바뀌지 않는다.
+
+Valgrind를 쓸 수 있으면 짧은 입력을 읽는 `pairs_cfg.py` 사본 `short_cfg.py`를 만든다. `process.maxEvents = cms.untracked.PSet(input=cms.untracked.int32(50))`을 추가하고 출력 이름은 `short.root`로 바꾼다. 다음 두 실행은 시간 비교가 아니라 원인 조사용이다.
+
+```bash
+valgrind --tool=callgrind --callgrind-out-file=pairs.calls cmsRun short_cfg.py
+kcachegrind pairs.calls
+valgrind --tool=memcheck --leak-check=full --show-leak-kinds=definite \
+    --log-file=pairs.mem cmsRun short_cfg.py
+less pairs.mem
+```
+
+KCachegrind에서 `MuonPairs::produce`를 찾아 함수 자체의 명령 수와 호출한 함수까지 합한 수를 비교한다. 후자만 크면 아래로 내려가 맵 삽입, 사차원 벡터 계산 중 어디에 몰렸는지 본다. 구판의 `--instr-atstart=no`는 계측을 켜 줄 서비스와 짝이므로 여기서는 쓰지 않았다. 시작 구간도 포함되므로 초기화에 든 명령을 사건마다 반복한 일로 세지 않는다.
+
+[흔한 성능 문제](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPerformanceCommonIssues) 중 누수와 잦은 할당은 처방이 다르다. Memcheck의 `definitely lost`에서는 할당 당시 호출 순서를 따라 소유권이 끊긴 지점을 찾는다. 종료 시 여전히 참조가 있는 `still reachable`과는 구별한다. 사건 수를 늘렸을 때 같은 위치에서 잃은 바이트가 계속 늘어나는지도 본다. 반대로 매 사건 맵을 만들고 제대로 파괴해도 할당과 해제 자체는 비쌀 수 있다. 이전 사건의 뮤온 주소를 모듈에 보관해서 이 비용을 줄이면 안 된다.
+
+### 짝을 한 번만 쓴다면
+
+맵을 만들고 다시 찾는 비용이 크다고 하자. 다른 모듈이 참조 목록을 읽지 않고 두 질량 배열만 필요하면 음전하 뮤온의 참조를 한 번 모아 양전하 뮤온마다 순회하면 된다. `MuonPairs.cc`에서 `Masses all, high;` 다음부터 첫 `event.emplace` 직전까지만 다음으로 바꿔 보자.
+
+```cpp
+std::vector<Ref> neg;
+neg.reserve(h->size());
+std::size_t positives = 0;
+for (std::size_t i = 0; i < h->size(); ++i) {
+  int const charge = (*h)[i].charge();
+  if (charge < 0) neg.emplace_back(h, i);
+  if (charge > 0) ++positives;
+}
+if (!neg.empty()) {
+  all.reserve(positives * neg.size());
+  high.reserve(positives);
+  for (auto const& a : *h) {
+    if (a.charge() <= 0) continue;
+    auto const start = all.size();
+    auto const& p4 = a.p4();
+    for (auto const& b : neg) all.push_back((p4 + b->p4()).M());
+    high.push_back(*std::max_element(all.begin() + start, all.end()));
+  }
+}
+```
+
+모든 질량을 요구하는 한 $pq$번의 질량 계산은 남는다. 달라진 것은 양전하마다 원본 전체를 훑지 않고, $pq$개의 연결을 따로 보관하지 않는다는 점이다. `reserve`는 저장 공간만 확보하고 길이를 바꾸지 않는다. 한 행의 최댓값만 찾으려고 질량을 정렬하면 순서까지 달라지므로 여기서도 `max_element`를 썼다.
+
+```bash
+scram b -j 4
+cmsRun pairs_cfg.py
+python3 check_pairs.py pairs.root > after.txt
+LC_ALL=C sort before.txt > before.sorted
+LC_ALL=C sort after.txt > after.sorted
+diff -u before.sorted after.sorted
+measure
+```
+
+정렬한 것은 사건별 줄이지 줄 안의 질량이 아니다. 차이가 나면 그 사건의 $p,q$와 처음 달라진 배열 위치부터 본다. 차이가 없어야 시간 비교로 넘어간다. 가령 1만 사건의 CPU 시간 중앙값이 25초에서 23초로 줄었다면 사건당 2.5 ms에서 2.3 ms로 8% 줄어 목표에는 못 미친다. 이는 계산 예이지 측정 결과가 아니다. 실제 배치 환경으로 옮길 때도 먼저 같은 표본으로 짧은 작업 하나를 보내 실행 환경과 입력 경로가 바뀌어도 이 비교를 통과하는지 본다.
+
+[9장 길잡이](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookIntroAdvTools)의 검출기 정렬과 에너지 보정에서는 사건을 넘어 재사용할 수 있는 자료도 있다. 예를 들어 모의실험에서 검출기 소자의 위치를 바꾸면 같은 국소 좌표를 전역 좌표로 변환한 결과가 바뀐다. 앞에서 연습용 기준점 $B$만 옮겨 보는 것과는 다른 시험이다.
+
+`EventSetup`에서 읽은 검출기 보정값으로 표를 만든다면, 해당 보정값이 속한 레코드의 `cacheIdentifier()`를 직전 값과 비교한다. 처음이거나 값이 바뀔 때 토큰으로 자료를 다시 읽어 표를 만들고 새 식별자를 기록한다. 여러 레코드에 의존하면 하나라도 바뀔 때 갱신한다. 다른 레코드의 식별자 하나나 런 번호만 보고 재사용하면 같은 런 안에서 조건이 바뀔 때 이전 표를 쓸 수 있다. 이 예의 `stream` 모듈에서는 이런 상태도 스트림별로 둔다.
+
+## 거리 계산이 한 번에 몇 개씩 되는지 확인하기
+
+[자동 벡터화 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookWritingAutovectorizableCode)의 벡터는 `std::vector`나 사차원 벡터와 다르다. 명령 하나로 여러 자료를 처리하는 방식(Single Instruction, Multiple Data, SIMD)이다. 예를 들어 폭 256비트인 레지스터에는 64비트 `double`이 네 개 들어간다. 파일 읽기와 뮤온 선별까지 네 배 빨라진다는 뜻은 아니다.
+
+앞의 횡방향 거리에서 제곱근을 취하기 전인 $d_x^2+d_y^2$만 떼어 보자. 한 점씩 $(x,y,z)$를 묶어 늘어놓는 대신 좌표별 배열을 두는 방식(Structure of Arrays, SoA)을 쓴다. `dx`와 `dy`의 같은 인덱스가 한 점이다. 다음은 CMSSW 플러그인이 아니라 따로 컴파일할 `radius2.cc`다. 네 개씩 처리해도 끝에 세 개가 남도록 길이를 정했다.
+
+```cpp
+#include <cstddef>
+#include <iostream>
+#include <vector>
+
+int main() {
+  constexpr std::size_t n = 1000003;
+  constexpr int rounds = 128;
+  std::vector<double> dx(n), dy(n), r2(n);
+  for (std::size_t i = 0; i < n; ++i) {
+    dx[i] = (int(i % 61) - 30) / 1024.0;
+    dy[i] = (int(i % 83) - 41) / 1024.0;
+  }
+  auto square = [](double x) { return x * x; };
+  for (int pass = 0; pass < rounds; ++pass) {
+    for (std::size_t i = 0; i < n; ++i) {
+      dx[i] += 1.0 / 1024.0;
+      r2[i] = square(dx[i]) + square(dy[i]);
+    }
+  }
+  double sum = 0;
+  for (std::size_t i = 0; i < n; ++i) {
+    int x = int(i % 61) - 30 + rounds;
+    int y = int(i % 83) - 41;
+    if (r2[i] != (x*x + y*y) / 1048576.0) return 1;
+    sum += r2[i];
+  }
+  std::cout << std::hexfloat << sum << '\n';
+}
+```
+
+매번 $d_x$를 $1/1024$씩 바꾸므로 마지막 좌표를 정수로 다시 계산할 수 있다. 이 작은 정수와 2의 거듭제곱인 분모는 이진 부동소수점으로 정확히 나타낼 수 있어 여기서는 등호로 검사한다. 실제 뮤온의 `std::hypot`을 이 식으로 바꿔도 모든 입력에서 같다는 검사는 아니다.
+
+최근 GNU 컴파일러 모음(GNU Compiler Collection, GCC)에서는 최적화 수준만으로도 벡터화가 켜질 수 있다. 구판처럼 단순히 `-O2`와 `-O2 -ftree-vectorize`를 비교하지 않고 한쪽에서 명시적으로 끈다.
+
+```bash
+g++ -std=c++17 -O3 -fno-tree-vectorize radius2.cc -o scalar
+g++ -std=c++17 -O3 -ftree-vectorize -fopt-info-vec-all=loops.log radius2.cc -o simd
+time ./scalar > scalar.txt
+time ./simd > simd.txt
+cmp scalar.txt simd.txt
+nl -ba radius2.cc
+grep -E 'vectorized|missed' loops.log
+```
+
+두 실행이 모두 정상 종료하고 합도 같으면 보고서에서 `dx[i] +=`가 있는 안쪽 반복문의 줄 번호를 찾는다. 초기화만 벡터화되었을 수도 있다. `16 byte vectors`라면 이 자료형은 두 개씩 처리한 셈이다. 안쪽에 `if (i == 0) std::cerr << dx[i];`를 넣어 다시 컴파일해 보자. 제어 흐름이나 출력 호출 때문에 벡터화를 놓치는지, 컴파일러가 그 반복만 분리했는지 같은 줄의 진단으로 판단한다. 속도 비교는 출력을 뺀 두 실행으로 한다.
+
+구판의 `-ftree-vectorizer-verbose=7` 대신 여기서는 `-fopt-info-vec-all`로 성공과 실패를 함께 보았다. `-march=native`로 만든 실행 파일은 다른 작업 노드에서 지원하지 않는 명령을 쓸 수 있다. `-ffast-math`도 덧셈 순서와 특수값 처리까지 바꿀 수 있어 켜지 않았다. 배열로 옮기는 비용이 더 큰 짧은 뮤온 모음이라면 이 반복문에서 얻은 이득이 전체 작업에서도 남는지 앞의 사건당 시간으로 다시 판단한다.

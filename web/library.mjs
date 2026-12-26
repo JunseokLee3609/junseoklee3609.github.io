@@ -8,7 +8,8 @@ export const library = {title:'Library',route:'library',href:'library.html'};
 export const explorePage = {title:'Explore',route:'explore',href:'explore.html'};
 export const about = {title:'About',route:'about',href:'about.html'};
 const areas = [
-  ['실험물리','atom',['CMS 검출기','검출기와 트리거','사건 재구성','CMS 분석 기초','CMSSW 기초','중이온 물리','가속기와 빔']],
+  ['CMS','atom',['CMS 검출기','검출기와 트리거','사건 재구성','CMS 분석 기초','CMSSW 기초','CMS WorkBook']],
+  ['가속기와 중이온','wave',['가속기와 빔','중이온 물리']],
   ['이론물리','wave',['양자장론','QCD']],
   ['수학','math',['수학']], ['프로그래밍','code',['프로그래밍']]
 ];
@@ -19,45 +20,105 @@ export function groupTopics(entries) {
     .filter(([, ,items])=>items.length);
 }
 const groups = groupTopics(topics);
+const hardware = posts.find(p => p.hardware);
+// Use the same heading order as the hardware guide, including non-device sections.
+const devices = hardware ? hardware.body.split(/^## /m).slice(1).flatMap((section, index) => {
+  if (!section.includes('<!-- hardware:')) return [];
+  return [{ title:section.split('\n')[0].trim(), href:`${hardware.href}#section-${index + 1}` }];
+}) : [];
 
 export function bookshelf(page, root) {
-  const link = (p,label=p.title)=>`<a href="${root}${p.href}" ${page===p?'aria-current="page"':''}>${esc(label)}</a>`;
-  const fold = (title,symbol,inside,open)=>`<details ${open?'open':''}><summary>${icon(symbol)}${esc(title)}${icon('down')}</summary><div>${inside}</div></details>`;
-  const title = `<a href="${root}library.html" class="shelf-title">${icon('book')}Library</a>`;
-  const tree = groups.map(([name,symbol,items])=>{
-    const active = g=>g===page || g.items.includes(page);
-    const links = pages=>pages.map(p=>link(p,p.series?`${p.chapter} · ${p.title}`:p.title)).join('');
-    const sub = g=>g.sections ? g.sections.map(([label,pages])=>
-      `<div class="shelf-group"><strong>${esc(label)}</strong>${links(pages)}</div>`).join('') : links(g.items);
-    const entries=items.map(g=>items.length===1 && name===g.title ? sub(g) : link(g)+
-      (active(g)||g.sections?`<div class="twigs">${sub(g)}</div>`:'')).join('');
-    return fold(name,symbol,entries,items.some(active)||['실험물리','이론물리'].includes(name));
+  const link = (p, label = p.title) =>
+    `<a href="${root}${esc(p.href)}"${page.href === p.href ? ' aria-current="page"' : ''}>${esc(label)}</a>`;
+  const leaves = items => items.map(p =>
+    link(p, p.series ? `${p.chapter} · ${p.title}` : p.title)).join('');
+  const active = topic => topic === page || topic.items.includes(page);
+
+  function branch(label, children, open, symbol = '') {
+    return `<details${open ? ' open' : ''}>
+      <summary>${symbol ? icon(symbol) : ''}<strong>${esc(label)}</strong>${icon('down')}</summary>
+      <div>${children}</div>
+    </details>`;
+  }
+
+  function subject(topic) {
+    if (topic.items[0] === hardware && devices.length) {
+      return branch(topic.title, link(hardware, '검출기 개요') + leaves(devices), active(topic));
+    }
+    if (topic.items.length === 1) return link(topic.items[0], topic.title);
+    const list = topic.sections
+      ? topic.sections.map(([name, items]) =>
+        branch(name, leaves(items), items.includes(page))).join('')
+      : leaves(topic.items);
+    return branch(topic.title, link(topic, '전체 문서') + list, active(topic));
+  }
+
+  const currentGroup = groups.find(([, ,items]) => items.some(active));
+  const tree = groups.map(group => {
+    const [name, symbol, topics] = group;
+    const list = topics.length === 1 && topics[0].title === name
+      ? leaves(topics[0].items) : topics.map(subject).join('');
+    return branch(name, list, group === (currentGroup || groups[0]), symbol);
   }).join('');
-  return `<aside class="shelf"><button class="tree-switch" aria-controls="tree" aria-expanded="false">${icon('rows')} 주제 목차 ${icon('down')}</button>
-    <nav id="tree" aria-label="주제 목차">${title}${tree}
-    ${series.length?`<div class="shelf-extra"><a class="shelf-title" href="${root}series.html">${icon('papers')}시리즈</a>${series.map(g=>link(g)).join('')}</div>`:''}
-    <div class="shelf-extra">${link({href:'topics.html'},'전체 주제')}${link({href:'references.html'},'참고 문헌')}</div></nav></aside>`;
+
+  return `<aside class="shelf"><nav id="tree" aria-label="주제 목차">
+    <a class="shelf-title" href="${root}index.html">${icon('book')}위키 홈</a>
+    ${tree}
+    <div class="shelf-extra">
+      <a href="${root}${library.href}">전체 문서</a>
+      ${series.length ? branch('시리즈', link({href:'series.html'},'전체 시리즈') +
+        series.map(g => link(g)).join(''), page.route === 'series', 'papers') : ''}
+      ${link({href:'references.html'},'참고 문헌')}
+    </div>
+  </nav></aside>`;
+}
+
+// The home page is a starting point; the tree and library retain every article.
+function topicRow(topic) {
+  const first = topic.items[0];
+  const target = topic.items.length === 1 ? first : topic;
+  const shortcuts = topic.sections
+    ? topic.sections.map(([name], index) =>
+      `<a href="${topic.href}#part-${index + 1}">${esc(name)}</a>`).join('')
+    : topic.items.slice(0, topic.items.length > 3 ? 1 : 3).map(p =>
+      `<a href="${p.href}">${esc(p.title)}</a>`).join('');
+  return `<div class="index-row">
+    <h3><a href="${target.href}">${esc(topic.title)}${icon('next')}</a></h3>
+    <div>${shortcuts}</div>
+  </div>`;
 }
 
 export function welcome() {
-  const groupsInOrder = groups.flatMap(([, ,items])=>items);
-  const index = groupsInOrder.map(g=>`<section class="index-row">
-    <h3><a href="${g.href}">${esc(g.title)}</a></h3>
-    <div>${g.items.map(p=>`<a class="post-link" href="${p.href}"><strong>${p.series?`${p.chapter} · `:''}${esc(p.title)}</strong>
-      ${p.sample?'<small>예시</small>':''}<p>${esc(p.summary)}</p></a>`).join('')}</div></section>`).join('');
+  const index = groups.map(([name, symbol, items]) => `<section class="wiki-group">
+    <h2>${icon(symbol)}${esc(name)}</h2>
+    ${items.map(topicRow).join('')}
+  </section>`).join('');
   const labs = routeMap(posts);
-  const shortcuts=[['reco-cms-track','궤적 후보 비교','히트 위치와 χ²'],['reco-cms-charged','하전 강입자','트랙과 열량계 신호'],['analysis-cms','제트 배경 보정','배경 밀도와 제트 면적']];
+  const shortcuts = [
+    ['reco-cms-track','궤적 후보 비교','히트 위치와 χ²'],
+    ['reco-cms-charged','하전 강입자','트랙과 열량계 신호'],
+    ['analysis-cms','제트 배경 보정','배경 밀도와 제트 면적']
+  ];
   return `<section class="cover">${detectorPlate()}<div class="cover-text">
     <div class="eyeline">LHC Explorer <span>/</span> PbPb</div>
     <h1>충돌에서 입자까지</h1>
     <p>납 이온이 가속기를 지나 충돌하고, 검출기에 남은 신호가 입자로 재구성되는 과정을 따라갑니다.</p>
     <div class="cover-actions"><a class="action" href="explore.html">탐색 시작 ${icon('next')}</a><a href="notes/cms-hardware.html">CMS부터 보기</a></div>
   </div></section>
-  <div class="directory"><section><div class="list-head"><h2><a href="topics.html">주제별 노트</a></h2>
-    <button class="density" aria-label="간단히 보기" title="간단히 보기" aria-pressed="false">${icon('rows')}${icon('grid')}</button></div>${index}</section>
-    <aside class="jump"><h2><a href="topics.html#reco">실습 바로가기 ${icon('next')}</a></h2>
-    ${shortcuts.map(([id,title,caption],i)=>`<a class="shortcut" href="${labs[id].href}#${id}"><span>0${i+1}</span><div><strong>${title}</strong><small>${caption}</small></div></a>`).join('')}
-    <a class="feature-note" href="notes/cms-tracking.html">${icon('book')}<span>왜 가장 가까운 히트만 고르면 안 될까?</span></a></aside>
+  <div class="directory">
+    <div class="wiki-index">
+      <div class="list-head"><a href="topics.html">주제 색인 ${icon('next')}</a>
+        <button class="density" aria-label="간단히 보기" title="간단히 보기" aria-pressed="false">${icon('rows')}${icon('grid')}</button>
+      </div>
+      ${index}
+    </div>
+    <aside class="jump">
+      <h2><a href="topics.html#reco">실습 바로가기 ${icon('next')}</a></h2>
+      ${shortcuts.map(([id,title,caption]) =>
+        `<a class="shortcut" href="${labs[id].href}#${id}"><div><strong>${title}</strong><small>${caption}</small></div>${icon('next')}</a>`).join('')}
+      <a class="feature-note" href="notes/cms-workbook.html">${icon('book')}CMS WorkBook 실습 가이드</a>
+      <a class="feature-note" href="notes/cms-tracking.html">${icon('book')}왜 가장 가까운 히트만 고르면 안 될까?</a>
+    </aside>
   </div>`;
 }
 

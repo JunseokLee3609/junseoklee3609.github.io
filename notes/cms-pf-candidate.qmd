@@ -51,6 +51,18 @@ RECO에서 신호와 후보 사이의 관계가 있더라도, 분석용 AOD에�
 
 <!-- lab: pme-pf-candidate -->
 
+## MiniAOD에서 같은 이름의 후보를 비교할 때
+
+두 모의 표본의 `packedPFCandidates`에서 운동량은 잘 읽히는데 한쪽에서만 트래커 층 수를 얻었다. 다른 표본의 입자들은 실리콘을 한 층도 지나지 않았을까? [WorkBook 4.7의 MiniAOD 호환표](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMiniAOD)에서 표본을 만든 시기와 처리 이름을 먼저 찾아보자. 여기서는 표의 두 가지 과거 변경을 예로 든다.
+
+**하전 후보에서는 히트 수와 층 수를 구별한다.** `charge()`가 0이 아닌 후보에서 `pt()`를 읽는다. 2016년 모의 사건을 다시 처리한 `Moriond17`용 80X 버전 2에서는 $p_{\rm T}>0.95$ GeV인 압축 후보에 기존 히트 수 정보 외에 트래커와 픽셀의 측정 층 수도 저장했다. 한 층에서 히트를 둘 얻을 수도 있어 히트 수만 세어서는 지나온 층 수를 복원할 수 없다. 또 픽셀 층은 트래커 층에 포함된다. 트래커 8층과 픽셀 3층을 읽었다면 11층이 아니다.
+
+예를 들어 0.8, 1.2, 2.0 GeV인 하전 후보 셋 중 뒤의 두 후보에만 층 수가 남았고 그 값이 6과 8이다. 이때 계산할 수 있는 평균은 정보가 있는 두 후보의 $(6+8)/2=7$층이다. 첫 후보를 0층으로 놓은 $14/3$도, 세 후보 전체의 평균이 7층이라는 해석도 맞지 않는다. 위의 0.95 GeV는 해당 자료의 **저장 조건**이지 좋은 트랙을 고르는 물리 조건이 아니다.
+
+**중성 후보에서는 후보 번호와 열량계 기여를 구별한다.** 2015년 `Fall15` 76X 버전 2에서는 `pdgId()`가 130인 중성 강입자와 1인 전방 강입자 열량계(Hadron Forward, HF) 강입자 후보에 강입자 에너지 비율을 1% 단위로 저장했다. 130이라는 번호를 읽었다고 실제로 $K^0_L$임을 확인한 것은 아니다. `hcalFraction()`이 0.70인 두 후보도 압축 전에 비율이 정확히 같았다고 말할 수 없다. 이 값만으로 원래 셀별 에너지를 나누어 복원할 수도 없다.
+
+자료 이름 끝의 버전 번호도 구분하자. `RunIISummer16MiniAODv2`와 `RunIISummer16MiniAODv3`는 각각 80X 버전 2와 94X 버전 2에 해당한다. 호환표에 따르면 후자는 앞서 쓴 것과 같은 분석용 사건 자료(AOD)를 다시 축약했다. 두 결과에서 같은 사건의 후보가 어떻게 달라졌는지는 비교할 수 있지만, 두 표본을 합쳐 독립적인 모의 충돌이 두 배로 늘었다고 셀 수는 없다.
+
 [PF 데이터 형식](https://twiki.cern.ch/twiki/bin/view/CMSPublic/SWGuideDataFormatRecoParticleFlow) · [후보 정의](https://raw.githubusercontent.com/cms-sw/cmssw/CMSSW_10_6_18/DataFormats/ParticleFlowCandidate/interface/PFCandidate.h) · [MiniAOD 형식](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMiniAOD2017) · [CMS PF 논문 §4.4](https://arxiv.org/pdf/1706.04965)
 
 다음: [열량계를 통과하는 뮤온](cms-muon.qmd)

@@ -45,6 +45,18 @@ $$
 
 <!-- lab: pme-muon-match -->
 
+## J/ψ 후보에서 두 번째 뮤온을 찾는다면
+
+운동량이 작은 뮤온은 바깥쪽 여러 스테이션까지 지나지 못할 수 있다. $J/\psi\to\mu^+\mu^-$를 찾을 때 양쪽 모두에 전역 트랙을 요구하면 어떤 쌍이 사라질까?
+
+WorkBook의 `muons` 모음을 한 번 돌며 각 `reco::Muon`에 대해 `isTrackerMuon()`, `isStandAloneMuon()`, `isGlobalMuon()`을 **각각** 기록하자. 예를 들어 세 값이 차례로 참·참·참인 후보 하나와 참·거짓·거짓인 후보 하나가 있다. 표지를 더하면 넷이지만 서로 다른 후보는 둘이다. 전역 트랙을 양쪽에 요구하면 이 쌍은 남지 않는다. 반대로 두 번째 후보의 안쪽 트랙에서 선분까지의 일치도를 쓸 때는 바깥 트랙이 없어도 된다.
+
+안쪽 트랙을 연장했을 때 무엇과 맞았는지도 구별하자. 저항판 챔버(RPC) 뮤온은 RPC **히트**와의 일치를 본다. 열량계 뮤온은 최소 이온화 입자가 지나간 듯한 적은 에너지 침적을 단서로 삼는다. 원문에서 후자는 `muons` 안의 표지를 세는 대신 별도 `reco::CaloMuon` 모음에서 찾는다. 이때는 다른 입자도 많이 섞인다.
+
+연습으로 한쪽 뮤온은 고정하고, 반대 전하의 다른 안쪽 트랙과 공통 꼭짓점을 이루는 쌍을 만들자. 같은 트랙을 다시 고르지 않도록 참조를 비교한다. 두 트랙에 뮤온 질량을 주고 운동량 합과 에너지 합으로 질량을 구한다. 두 번째 트랙에 아무 조건도 걸지 않은 경우, 열량계 신호까지 맞는 경우, 전역 트랙을 요구한 경우의 질량 분포를 나란히 그린다. 약 3.1 GeV 근처에서 배경을 뺀 봉우리 면적과 그 아래 배경을 따로 기록한다. 봉우리가 더 뚜렷해도 신호량까지 늘었다는 뜻은 아니다.
+
+전역 뮤온으로 분류된 뒤에도 적합 품질을 따로 시험할 수 있다. 예전 `muon::isGoodMuon`의 `GlobalMuonPromptTight`는 전역 표지에 더해 `globalTrack()->normalizedChi2()`가 10 미만이고 `globalTrack()->hitPattern().numberOfValidMuonHits()`가 0보다 큰지 물었다. 일치하는 챔버가 둘이어도 전역 적합에 실제 쓰인 유효 뮤온 히트가 없다면 실패한다. 반대로 같은 선분을 두 트랙이 공유하는 문제를 다루는 `TrackerMuonArbitrated`는 다른 질문이다. 이 이름과 수치는 원문의 과거 선택 예이며 오늘날의 엄격한 뮤온 식별을 정의하지 않는다.
+
 ## 원문과 다음 글
 
 [WorkBook 뮤온 장](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMuonAnalysis)의 오래된 예시와 [CMS 뮤온 성능 §3, §5](https://arxiv.org/pdf/1804.04528)의 2015–2016년 13 TeV pp 조건을 구분했다. [뮤온 형식 문서](https://twiki.cern.ch/twiki/bin/view/CMSPublic/SWGuideDataFormatRecoMuon)와 [후보 정의](https://raw.githubusercontent.com/cms-sw/cmssw/CMSSW_10_6_18/DataFormats/MuonReco/interface/Muon.h)에서 트랙과 후보의 관계를 확인할 수 있다.

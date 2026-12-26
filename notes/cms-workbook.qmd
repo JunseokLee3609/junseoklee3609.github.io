@@ -1,0 +1,96 @@
+---
+topic: CMS WorkBook
+order: 22
+english: CMS WorkBook chapter guide and exercises
+summary: CMS WorkBook 1장부터 10장과 부록까지, 준비한 자료와 확인하려는 물리량에 맞춰 실습을 고른다.
+---
+
+# CMS WorkBook으로 어디서부터 실습할까?
+
+[Explore에서 CMS 충돌 지점](../explore.html#ip-cms)까지 따라갔다면 먼저 [검출기 11개의 구조와 작동 원리](cms-hardware.qmd)를 살펴본다. 다음은 [입자마다 다른 흔적](cms-detector.qmd)과 [어떤 충돌을 저장하는지](cms-trigger.qmd)다. 여기부터는 저장된 사건에서 물리량을 직접 꺼내 볼 차례다.
+
+[CERN의 CMS WorkBook 목차](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBook)는 계정 준비부터 통계 분석과 소프트웨어 개발까지 다룬다. 아래 번호는 원문에서 같은 주제를 찾기 위한 절 번호다. 원문의 오래된 실행 예제는 당시 자료 형식을 전제로 한다. 여기서는 한 사건을 눈으로 확인한 뒤 코드로 세고 결과를 검산하는 순서로 실습을 묶었다.
+
+- **파이썬만 있다면** [네 사건에서 뮤온쌍 고르기](cms-dimuon.qmd) → [제트 겹침 제거](cms-objects.qmd) → [일곱 구간의 신호량 적합](cms-fit.qmd). 세 예제 모두 외부 파일 없이 시작할 수 있다.
+- **실제 충돌을 보려면** [2012년 공개 자료 읽기](cms-dimuon.qmd#section-2). 뮤온 정보만 남긴 표본이라 제트와 타우를 읽는 실습에는 다른 입력이 필요하다.
+- **CMSSW와 MiniAOD가 있다면** [열 사건 읽기](cms-fwlite.qmd) → [분석 모듈 만들기](cms-framework.qmd) → [새 값을 저장하고 다시 읽기](cms-products.qmd). 첫 두 실습은 똑같은 파일과 선택식으로 비교한다.
+
+**화면에서 본 현상을 직접 계산하려면** 아래에서 관찰한 장면을 고른다. 왼쪽은 측정이나 선택이 바뀐 이유를 짚는 실습이고, 오른쪽은 그 차이가 다음 분석 단계에 어떻게 남는지 보는 실습이다.
+
+| 처음 본 장면 | 먼저 해 볼 계산 | 다음에 확인할 결과 |
+| --- | --- | --- |
+| 뮤온을 따라가다가 트래커에서 마지막 점이 보였다 | [두 단면에서 0.54 m 복원하기](cms-detector.qmd#section-6) | [한 단면에 겹친 검출기 부품 구별하기](cms-hardware.qmd#section-12) |
+| 스트립을 통과했는데 히트가 없다 | [통과 위치 35, 40, 60 μm 비교](cms-silicon.qmd#section-4) | [남은 히트로 트랙을 다시 적합하는 이유](cms-tracking.qmd#section-5) |
+| 트리거 두 개가 같은 사건을 골랐다 | [새로 저장하는 사건 수 계산](cms-trigger.qmd#section-4) | [경로가 없던 런과 탈락한 사건 구별하기](cms-trigmatch.qmd#section-4) |
+| 화면에 뮤온이 두 개만 보인다 | [같은 두 뮤온의 질량을 코드로 구하기](cms-fwlite.qmd#section-6) | [뮤온이 세 개일 때 Z 후보 고르기](cms-dimuon.qmd#section-4) |
+| 생성한 뮤온은 40 GeV인데 선택에서 빠졌다 | [어느 단계부터 다시 계산할지 정하기](cms-simulation.qmd#section-8) | [재구성 실패와 운동량 문턱의 영향 나누기](cms-simulation.qmd#section-9) |
+| 제트의 보정 전후에 MET도 달라졌다 | [생성 제트와 연결해 응답 구하기](cms-jet-response.qmd#section-4) | [제트 안의 뮤온을 두 번 고치면 생기는 차이](cms-met-correction.qmd#section-5) |
+| Z 질량 봉우리가 예상보다 넓다 | [전자 두 개로 에너지 척도 살펴보기](cms-electron.qmd#section-3) | [입자 고유폭과 검출기 분해능 나누기](cms-fit.qmd#section-6) |
+
+## 1장과 2장 · 어떤 환경에서 어떤 파일을 열까
+
+**1.1–1.6**에서 준비하는 계정과 소속 기관의 계산 자원은 [공개 자료와 공동연구단 자료를 구별하는 단계](cms-environment.qmd)에서 필요하다. 방문 등록은 [CERN 방문 안내](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookComingToCERN), 기관마다 다른 접근 절차는 소속 기관의 현행 안내를 따른다.
+
+**2.1–2.3**에서는 파일이 배치된 계산 사이트와, 그 파일을 읽는 [CMSSW 프레임워크](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookCMSSWFramework)를 구분한다. 같은 충돌을 다시 처리한 두 파일에서도 값이 다르다면 [사건과 조건 정보](cms-setup.qmd), [기록과 태그](cms-conditions.qmd), [유효 구간](cms-iov.qmd), [조건 묶음](cms-globaltag.qmd), [트랙 재적합](cms-refit.qmd) 순서로 원인을 좁혀 간다.
+
+## 3장 · 파일에서 한 사건 찾기
+
+**3.1–3.3.3**에서는 [릴리스](cms-environment.qmd#section-2), [데이터셋](cms-computing.qmd), [데이터 형식](cms-formats.qmd), [입력 라벨과 이력](cms-provenance.qmd)을 확인한다. `edmDumpEventContent`로 후보의 이름과 자료형을 기록한다. 같은 라벨이 여러 번 보이면 어떤 프로세스에서 만든 결과인지 대조한다.
+
+[3.3.2 · 두 파일에서 열 사건 복사와 전체 병합](cms-computing.qmd#section-6)
+
+**3.4–3.4.7**은 [Fireworks에서 사건 찾기](cms-fwlite.qmd#section-4)다. 그림에 보이는 궤적 수와 실제 모음의 크기를 비교한다. 별도 설치, 전체 프레임워크에서의 실행, 기하 변환, 입자 흐름 표시와 화면 오류는 [버전별 사용 안내](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookFireworks)에서 해당하는 절을 찾는다.
+
+**3.5–3.5.4**는 [FWLite로 열 사건 순회](cms-fwlite.qmd)다. **3.6**에서 충돌 자료로 바꿀 때는 [자료 품질과 광도](cms-computing.qmd)까지 맞춰야 한다. 파일의 행 수만으로 분석한 충돌량을 결정할 수 없다.
+
+## 4장 · 프레임워크에서 분석하기
+
+**4.1–4.1.4**에서는 [뮤온 분석기의 코드, 빌드 설정과 실행 경로](cms-framework.qmd)를 만든다. 파이썬에서 지정한 `src`가 C++의 어떤 자료형으로 연결되는지 확인한다. **4.2–4.2.6**의 PAT는 분석에 쓸 정보를 후보에 덧붙이고 모음을 구성하는 도구다. 과거의 [PAT 튜플 제작 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPATTutorial)과 이미 제작된 [MiniAOD를 읽는 작업](cms-fwlite.qmd)을 구별한다. **4.3**의 입자 후보 인터페이스는 [같은 선택식을 서로 다른 모음에 적용](cms-objects.qmd)할 때 쓰인다.
+
+**4.4–4.5**는 [생성 이력](cms-simulation.qmd)과 [재구성 후보와 생성 입자의 대응](cms-genmatch.qmd)이다. **4.6–4.6.1**은 [뮤온 트리거](cms-trigger-muon.qmd)와 [경로 통과 및 후보 매칭](cms-trigmatch.qmd)을 다룬다. **4.7–4.8**에서는 [MiniAOD와 NanoAOD](cms-formats.qmd)의 같은 뮤온이 객체인지, 여러 열의 공통 번호인지부터 확인한다.
+
+## 5장 · 한 파일에서 전체 데이터셋으로
+
+**5.1–5.4**는 [파일과 사이트 조회](cms-computing.qmd#section-1), **5.5–5.6.2**는 [자료 품질 확인과 작업 분할](cms-computing.qmd#section-2)이다. 성공한 작업 수가 아니라 실제로 빠짐없이 읽은 인증 구간의 합으로 광도를 검산한다.
+
+**5.7–5.10**은 [CMS Connect](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookCMSConnect) 등에서 실행할 작업과 [Coffea에서 합칠 결과](cms-computing.qmd#section-5)를 구분한다. 예를 들어 두 작업의 효율이 1/2과 9/10이라면 분자와 분모를 합친 값은 10/12다. 두 효율을 평균한 70%가 아니다. 작업별 보고에서 빠진 입력이 없는지도 살핀다.
+
+**5.11–5.15**에서는 [자료 이동과 복제](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookFileTransfer), [데이터 관리 단위](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookDataManagementBackground), [물리 그룹의 공동 생산](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookGroupActivities), 개별 파일의 원격 읽기를 나눈다. 파일 하나의 내용을 확인하려면 XRootD로 읽는다. 팀이 같은 입력을 여러 번 처리하려면 복제 위치와 관리 기간도 정해야 한다. 예전 `cmssh` 명령을 새 환경의 필수 설정으로 간주하지 않는다.
+
+## 6장 · 생성한 입자가 재구성되지 않았다면
+
+**6.1–6.2**에서는 [생성 뮤온과 표본 가중치](cms-simulation.qmd)를, **6.3–6.4**에서는 [센서의 통과 기록과 판독 신호](cms-silicon.qmd), [히트에서 트랙까지](cms-tracking.qmd)를 확인한다. 문턱을 바꾸면 생성한 입자 수를 바꾸지 않아도 히트 수가 달라진다. **6.5**에서는 빠른 모의실험이 생략한 중간 단계를 확인한 뒤 같은 생성 조건에서 [효율과 가짜율](cms-efficiency.qmd)을 비교한다.
+
+## 7장 · 재구성 물체별로 확인하기
+
+**7.1–7.2.1 · 트랙.** [트랙에 저장한 값](cms-track.qmd)에서 [다섯 매개변수](cms-parameters.qmd), [공분산](cms-covariance.qmd), [충돌 매개변수](cms-impact.qmd), [최근접 거리](cms-dca.qmd)로 이어진다. [트랙 품질](cms-quality.qmd)을 바꾼 뒤 [두 트랙의 질량](cms-mass.qmd)을 비교한다.
+
+**7.3–7.3.3 · 꼭짓점.** [1차 꼭짓점](cms-vertex.qmd)을 고르고 [이차 꼭짓점](cms-secondary.qmd)의 변위를 계산한다. [운동학적 적합](cms-kinfit.qmd)에서 질량 조건을 넣기 전후를 비교하고 [즉발과 비즉발](cms-prompt.qmd)을 구분한다.
+
+**7.4–7.5 · 전자와 광자.** [전자](cms-electron.qmd)가 [제동복사](cms-electron-brem.qmd)로 잃은 에너지를 [트랙 적합](cms-electron-gsf.qmd)과 [식별](cms-electron-id.qmd)에서 어떻게 다루는지 본다. [광자](cms-photon.qmd)는 [방향](cms-photon-direction.qmd), [샤워 모양](cms-photon-shape.qmd), [식별 조건](cms-photon-id.qmd)을 차례로 확인한다.
+
+**7.6 · 제트.** [입자 흐름](cms-pf.qmd)의 [연결 묶음](cms-pf-block.qmd)에서 [하전 성분](cms-charged.qmd), [에너지 차이](cms-pf-balance.qmd), [중성 성분](cms-neutral.qmd), [후보 목록](cms-pf-candidate.qmd)을 만든다. [제트](cms-jet.qmd)를 [anti-kT](cms-jet-antikt.qmd)로 묶어 [질량](cms-jet-mass.qmd)과 [응답](cms-jet-response.qmd)을 살핀다. [배경 보정](cms-jet-background.qmd)을 [중이온 충돌](cms-jets.qmd)에 적용할 때는 충돌 자체의 바탕 에너지도 고려한다.
+
+**7.7 · 결손 횡운동량.** [벡터 합](cms-met.qmd)과 [불균형](cms-met-balance.qmd)을 구한 뒤 [제트 보정](cms-met-correction.qmd)을 전파한다. 같은 크기의 불균형이라도 [유의도](cms-met-significance.qmd)가 다른 두 사건을 비교한다.
+
+**7.8–7.8.1 · 뮤온.** [뮤온 재구성](cms-muon.qmd)에서 [챔버와 트랙의 대응](cms-muon-match.qmd), [운동량 결합](cms-muon-momentum.qmd), [격리](cms-muon-isolation.qmd), [데이터로 효율 측정](cms-muon-probe.qmd)까지 따라간다.
+
+**7.9–7.10 · b 제트와 타우.** [b 태그의 효율과 순도](cms-btag.qmd)를 다른 분모로 계산하고, [타우의 가시 질량과 식별](cms-tau.qmd)에서 중성미자가 빠진 효과를 본다. 마지막으로 [여러 물체가 겹친 사건](cms-objects.qmd)에서 원본 번호를 보존한 채 선택을 적용한다.
+
+## 8장 · 신호량과 배경 검산하기
+
+**8.0–8.1**에서는 [공개 뮤온쌍](cms-dimuon.qmd)으로 질량 분포를 만든 뒤 [독립 예제의 신호량과 오차](cms-fit.qmd)를 계산한다. **8.2–8.6**은 [여섯 물리 분석의 선택과 배경](cms-channels.qmd)이다. 강한 상호작용을 연구할 때 신호인 다중 제트가 W 측정에서는 왜 배경인지, 제어 영역으로 예측한 값을 어디서 검산할지 정한다.
+
+**8.7–8.9**는 CMS 분석 학교, 물리 물체 학교와 [심화 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookExercisesHATS_at_LPC) 자료 목록이다. 학교별 입력 파일은 강의 연도에 맞춰 찾는다. 원문 목차에서 8.1, 8.7, 8.8은 공동연구단 내부 문서로 연결된다. 여기 실린 수치 예제는 별도로 구성했다.
+
+## 9장과 10장 · 결과를 재사용하고 성능을 재기
+
+**9.1–9.2**는 [EDM 파일 조사](cms-provenance.qmd), **9.3–9.3.3**은 [객체의 소유와 참조](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookCommonContainersEdm)다. **9.4–9.6**에서는 [점 사이 거리 계산, 결과 저장, 한 사건만 다시 읽기](cms-products.qmd)를 실습한다. 후보의 순서를 뒤집어도 각자 원래의 값이 따라와야 한다.
+
+**10.1–10.2**는 [작업 영역과 빌드](cms-environment.qmd#section-2), **10.3–10.3.2**는 [처리량과 초기 비용 구분](cms-environment.qmd#section-4)이다. 속도를 비교하기 전에 두 구현이 같은 사건과 물리량을 돌려주는지 확인한다.
+
+## 부록 · 실습 도중 막혔을 때
+
+- **A.1–A.3** · 기관별 환경, [오류 메시지](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookTroubleShooting), [리눅스 명령](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookBasicLinux). 입력을 못 찾으면 `pwd`로 작업 위치와 `ls -l mini.root`로 실제 파일부터 확인한다.
+- **A.4** · [ROOT 기초](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookBasicROOT). [히스토그램의 첫 칸과 범위 밖의 값](cms-dimuon.qmd#section-3)을 포함해 선택 수를 검산한다.
+- **A.5–A.7** · [SCRAM](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookScramV1Intro), [BuildFile](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookBuildFilesIntro), [C++ 기초](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookBasicCPlusPlus). [분석 모듈](cms-framework.qmd)에서 헤더, 라이브러리 의존성과 플러그인 등록을 한 줄씩 짝지어 본다.

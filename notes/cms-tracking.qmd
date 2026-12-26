@@ -76,6 +76,16 @@ CMS는 한 번의 탐색으로 모든 트랙을 찾지 않는다. 비교적 찾�
 
 [다음: reco::Track에 담긴 물리량](cms-track.qmd) · [여러 궤적으로 충돌 꼭짓점 찾기](cms-vertex.qmd)
 
+## 한 사건에 클러스터가 두 배면 트랙도 두 배일까?
+
+[WorkBook의 꼭짓점 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookVertexReco)은 2018년의 ZeroBias 표본을 쓴다. 빔이 교차할 때 특정 물리 신호를 요구하지 않고 모은 사건들이다. 이 자료에서 충돌이 많이 겹칠수록 시드를 만들 때 고려할 측정이 얼마나 늘어나는지 살펴보자.
+
+사건마다 `clusterSummaryProducer`에서 `ClusterSummary` 객체 `cs`를 꺼낸다. `cs.getNClus(cs.PIXEL)`을 $P$, `cs.getNClus(cs.STRIP)`을 $S$로 두고 가로축에 $P$, 세로축에 $P+S$를 놓는다. 한 사건에서 픽셀 클러스터가 4,000개, 스트립 클러스터가 16,000개면 점 하나를 $(4000,20000)$에 찍는다. 트랙을 돌면서 이 점을 찍으면 트랙이 많은 사건이 그만큼 더 큰 가중치를 받는다.
+
+이 그림의 두 축에는 **같은 픽셀 수**가 들어 있다. $P$와 $S$가 독립이더라도 $P$가 하나 늘면 세로축의 값도 평균적으로 하나 늘어난다. 예를 들어 $P$ 구간별 평균이 $\langle P+S\rangle=200+4.9P$로 맞는다면 스트립 수만의 기울기는 3.9다. 4.9가 입자 하나당 평균 히트 수라는 뜻은 아니다.
+
+겹친 충돌의 영향을 보려면 같은 사건에서 [선택한 일차 꼭짓점 수](cms-vertex.qmd)를 따로 세고, 그 수에 따라 $P$, $S$, `generalTracks`의 개수를 각각 평균 내 보자. 클러스터는 늘었는데 트랙 수가 덜 늘어난다면 어떤 층의 신호가 하나로 합쳐졌는지, 한 트랙이 쓰는 층 수나 품질 선택이 달라졌는지 구별해야 한다. 클러스터 수만으로는 몇 입자를 놓쳤는지 알 수 없다.
+
 ## 참고 자료
 
 [CMS의 실리콘 트래커 궤적 및 꼭짓점 재구성 논문](https://arxiv.org/abs/1405.6569) · [CMS Software Guide: Tracks](https://twiki.cern.ch/twiki/bin/view/CMSPublic/SWGuideTrackReco)

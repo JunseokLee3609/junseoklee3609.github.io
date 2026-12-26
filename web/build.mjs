@@ -1,8 +1,8 @@
 import { mkdirSync, cpSync, writeFileSync, rmSync, existsSync } from 'node:fs';
-import { dirname, relative } from 'node:path/posix';
+import { dirname, join, relative } from 'node:path/posix';
 import { readPage, render, esc, math } from './render.mjs';
 import { icon } from './art.mjs';
-import { site, posts, topics, series, groupHref } from './catalog.mjs';
+import { site, posts, topics, series } from './catalog.mjs';
 
 import { library, explorePage, about, bookshelf, welcome, libraryIndex, introduction } from './library.mjs';
 import { topicIndex, topicShelf, topicDirectory, topicEntries } from './topics.mjs';
@@ -12,8 +12,9 @@ const map = routeMap(posts);
 const refs = readPage('references.qmd');
 const home = { href:'index.html', title:'Home', route:'index' };
 const seriesIndex = { href:'series.html', title:'시리즈', route:'series' };
-const menu = [home,topicIndex,library,explorePage,about];
-const pages = [...menu,seriesIndex,...topics,...series,...posts,refs];
+const menu = [home, explorePage, topicIndex, about];
+const menuLabels = new Map([[home, 'Wiki'], [topicIndex, '주제 색인']]);
+const pages = [...menu,library,seriesIndex,...topics,...series,...posts,refs];
 const sample = p => p.sample ? '<span>예시 글</span>' : '';
 const date = p => p.date ? `<time datetime="${p.date}">${p.date.replaceAll('-', '. ')}</time>` : '';
 const chapter = p => p.series ? `${esc(p.chapter)}장` : '';
@@ -40,8 +41,8 @@ function archive(page, root) {
   const byTopic = page.route === 'topics';
   const parent = byTopic ? topicIndex : seriesIndex;
   function contents() {
-    if (page.sections) return page.sections.map(([label,items])=>
-      `<section><h2>${esc(label)}</h2>${postList(items,root,false,'h3')}</section>`).join('');
+    if (page.sections) return page.sections.map(([label,items],index)=>
+      `<section id="part-${index + 1}"><h2>${esc(label)}</h2>${postList(items,root,false,'h3')}</section>`).join('');
     if (page.items) return postList(page.items,root,!byTopic);
     return seriesLinks(root) || '<p class="empty">등록된 글이 없습니다.</p>';
   }
@@ -52,43 +53,65 @@ function archive(page, root) {
   </div>`;
 }
 
+function relatedNotes(page, html, root) {
+  // Use the author's in-text references, not the extra links injected by labs.
+  const byHref = new Map(posts.map(p => [p.href, p]));
+  const related = new Set();
+  for (const [, href] of html.matchAll(/<a\b[^>]*\bhref="([^"#?]+)(?:[#?][^"]*)?"/g)) {
+    if (/^(?:[a-z]+:|\/)/i.test(href)) continue;
+    const target = byHref.get(join(dirname(page.href), href));
+    if (target && target !== page) related.add(target);
+    if (related.size === 5) break;
+  }
+  if (!related.size) return '';
+  return `<nav class="related" aria-label="관련 문서"><strong>관련 문서</strong>
+    ${[...related].map(p => `<a href="${root}${esc(p.href)}">${esc(p.title)}</a>`).join('')}
+  </nav>`;
+}
+
 function article(page, root) {
   const { html, headers } = render(page);
-  const group = series.find(g=>g.title===page.series);
+  const group = series.find(g => g.title === page.series);
   const idx = group?.items.indexOf(page);
-  const topic = page.topic ? `<a href="${root}${groupHref('topics',page.topic)}">${esc(page.topic)}</a>` : '';
+  const topic = topics.find(t => t.title === page.topic);
+  const section = topic?.sections?.findIndex(([, items]) => items.includes(page)) ?? -1;
+  const trail = [`<a href="${root}index.html">Wiki</a>`];
+  if (topic) trail.push(`<a href="${root}${topic.href}">${esc(topic.title)}</a>`);
+  if (section >= 0) trail.push(`<a href="${root}${topic.href}#part-${section + 1}">${esc(topic.sections[section][0])}</a>`);
+  if (group) trail.push(`<a href="${root}${group.href}">${chapter(page)} · 시리즈</a>`);
   const turn = (p,dir) => p ? `<a rel="${dir}" href="${root}${esc(p.href)}">
     ${icon(dir === 'prev' ? 'back' : 'next')}<span>${chapter(p)} · ${esc(p.title)}</span></a>` : '';
-  const crumbs = group ? `<a class="trail" href="${root}${group.href}">${icon('back')} ${esc(group.title)}</a>`
-    : `<a class="trail" href="${root}library.html">${icon('back')}Library</a>`;
+  const contents = headers.length ? `<nav class="toc" aria-label="이 문서의 목차">
+    <strong>이 문서의 목차</strong>
+    ${headers.map(h => `<a href="#${h.id}" data-depth="${h.depth}">${esc(h.text)}</a>`).join('')}
+  </nav>` : '';
+  const chapters = group ? `<nav class="parts" aria-label="시리즈 순서">
+    <strong><a href="${root}${group.href}">시리즈 목차</a></strong>
+    ${group.items.map(p => `<a href="${root}${esc(p.href)}" ${p === page ? 'aria-current="page"' : ''}>${chapter(p)} · ${esc(p.title)}</a>`).join('')}
+  </nav>` : '';
+  const back = topic || library;
   return `<div class="reading">
     <article>
       <header class="chapter-title">
-        ${crumbs}
+        <nav class="wiki-path" aria-label="문서 위치">${trail.join('')}</nav>
         <h1>${esc(page.title)}</h1>
         ${page.english ? `<p lang="en">${esc(page.english)}</p>` : ''}
-        ${topic ? `<div class="meta">${topic}${page.subtopic ? `<span>${esc(page.subtopic)}</span>` : ''}${group ? `<span>${chapter(page)}</span>` : ''}${date(page)}${sample(page)}</div>` : ''}
+        ${page.date || page.sample ? `<div class="meta">${date(page)}${sample(page)}</div>` : ''}
       </header>
       <div class="prose">${embedLabs(page,html.replace('<!-- tracking-exercise -->',trackingExercise))}</div>
+      ${relatedNotes(page, html, root)}
       <nav class="turn" aria-label="글 이동">${group
         ? turn(group.items[idx-1],'prev') + turn(group.items[idx+1],'next')
-        : topic ? `<a href="${root}${groupHref('topics',page.topic)}">${icon('back')} ${esc(page.topic)} 글 목록</a>` : crumbs}</nav>
+        : `<a href="${root}${back.href}">${icon('back')} ${esc(back.title)} 글 목록</a>`}</nav>
     </article>
-    <aside class="local">
-      ${headers.length ? `<nav class="toc" aria-label="이 글의 목차"><strong>이 글의 목차</strong>
-        ${headers.map(h=>`<a href="#${h.id}">${esc(h.text)}</a>`).join('')}
-      </nav>` : ''}
-      ${group ? `<nav class="parts" aria-label="시리즈 순서"><strong><a href="${root}${group.href}">시리즈 목차</a></strong>
-        ${group.items.map(p=>`<a href="${root}${esc(p.href)}" ${p===page?'aria-current="page"':''}>${chapter(p)} · ${esc(p.title)}</a>`).join('')}
-      </nav>` : ''}
-    </aside>
+    ${contents || chapters ? `<aside class="local" id="outline">${contents}${chapters}</aside>` : ''}
   </div>`;
 }
 
 function documentFor(page) {
   const root = relative(dirname(page.href), '.') ? relative(dirname(page.href), '.') + '/' : '';
   const title = page === home ? site.name : page.title + ' · ' + site.name;
-  const active = page.route === 'topics' ? topicIndex : menu.includes(page) ? page : library;
+  const active = page.route === 'topics' ? topicIndex : menu.includes(page) ? page : home;
   const html = page === home ? welcome()
     : page === topicIndex ? topicDirectory()
     : page === library ? libraryIndex(root,postList)
@@ -117,11 +140,13 @@ ${page===explorePage||page.hardware||page.scenes?.length?`<script defer src="${r
 <a class="skip" href="#main">본문으로 이동</a>
 <header class="mast">
   <div class="frame bar">
+    <button class="tree-switch square" aria-label="${page === topicIndex ? '분야 바로가기' : '주제 목차'}" aria-controls="tree" aria-expanded="false">${icon('menu')}</button>
     <a class="identity" href="${root}index.html"><img src="${root}mark.svg" width="30" height="30" alt=""><span>${esc(site.name)}</span></a>
     <nav class="primary" aria-label="메인 메뉴">
-      ${menu.map(p=>`<a href="${root}${p.href}" ${p===active?'aria-current="page"':''}>${p.title}</a>`).join('')}
+      ${menu.map(p=>`<a href="${root}${p.href}" ${p===active?'aria-current="page"':''}>${menuLabels.get(p) || p.title}</a>`).join('')}
     </nav>
-    <button class="find" aria-label="글 검색" aria-haspopup="dialog">${icon('search')}<span>검색</span><kbd>⌘ K</kbd></button>
+    ${html.includes('<aside class="local" id="outline">') ? `<button class="outline-switch" aria-controls="outline" aria-expanded="false">목차 ${icon('down')}</button>` : ''}
+    <button class="find" aria-label="글 검색" aria-haspopup="dialog">${icon('search')}<span>위키 검색</span><kbd>⌘ K</kbd></button>
     <button class="theme square" aria-label="어두운 테마" aria-pressed="false">${icon('moon')}${icon('sun')}</button>
   </div>
 </header>

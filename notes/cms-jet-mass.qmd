@@ -51,6 +51,23 @@ RECO보다 축약된 AOD에도 PF 제트가 남을 수 있다. 2017년 MiniAOD �
 
 <!-- lab: gjm-jet-mass -->
 
+## 넓은 제트 안의 두 갈래를 찾으면 무엇이 달라질까?
+
+두 갈래가 모두 상대적으로 큰 운동량을 갖는 붕괴와, 한 갈래에서 약한 복사가 멀리 떨어져 나온 경우를 비교해 보자. 제트의 전체 질량에는 두 경우 모두 기여한다. 두 갈래 중 약한 쪽이 차지하는 비율
+
+$$
+z=\frac{\min(p_{\mathrm T,1},p_{\mathrm T,2})}
+{p_{\mathrm T,1}+p_{\mathrm T,2}}
+$$
+
+을 계산하면 분포가 다르다. 예를 들어 두 갈래가 50과 15 GeV이면 $z=0.231$이지만, 50과 2 GeV이면 $z=0.038$이다. [Soft Drop](https://arxiv.org/abs/1402.2657)은 가까운 각도부터 합친 순서를 거꾸로 풀면서 이런 비대칭을 조사한다. 여기서는 각도 의존성이 없는 $\beta=0$, 경계 $z_{\rm cut}=0.1$을 예로 든다. 첫 조합은 두 갈래를 유지한다. 둘째는 약한 갈래를 떼고 강한 쪽을 더 풀어 본다. 두 입자밖에 없었다면 하나만 남아 이 근사에서 질량은 0이 된다.
+
+[WorkBook 7.6](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookJetAnalysis)에서 큰 반경의 제트와 그 안의 작은 제트를 따로 찾는 이유다. 다음 값이 저장된 NanoAOD에서는 한 사건을 골라 아래 순서로 읽어 보자.
+
+1. 같은 번호 $i$의 `FatJet_mass`와 `FatJet_msoftdrop`을 비교한다. 첫 값은 큰 제트의 질량이고 둘째는 약한 가지를 거르는 절차를 적용한 질량이다.
+2. `FatJet_subJetIdx1[i]`과 `FatJet_subJetIdx2[i]`가 각각 0 이상이고 `nSubJet`보다 작은지 확인한 뒤 그 번호로 `SubJet_pt`를 읽는다. 두 갈래가 모두 있을 때만 위의 비율을 계산한다.
+3. 두 번호가 모두 유효해도 두 갈래의 질량을 숫자로 더하지 않는다. 위의 두 입자처럼 각도가 있으므로 사중운동량을 더한다. 저장된 질량과 직접 구한 값이 다르면 같은 보정 단계의 사중운동량을 썼는지도 구분한다.
+
 [WorkBook 제트 분석](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookJetAnalysis) · [CMS Open Data의 PF 제트와 에너지 분율](https://cms-opendata-guide.web.cern.ch/analysis/selection/objects/jets/) · [MiniAOD 2017](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMiniAOD2017)
 
 [다음: pp에서 겹친 충돌과 제트 응답을 구분하기](cms-jet-response.qmd)

@@ -1,0 +1,125 @@
+---
+topic: CMS WorkBook
+order: 22.6
+english: A dimuon cut flow on CMS Open Data
+summary: 파이썬만으로 네 사건의 선택을 검산하고 같은 함수로 CMS 공개 뮤온 자료의 첫 만 사건을 읽는다. 질량 봉우리와 트리거 효과를 구별한다.
+---
+
+# 공개 뮤온 자료에서 질량 봉우리 찾기
+
+뮤온이 셋인 사건에서 두 개씩 고르는 방법은 세 가지다. 이 중 전하가 반대인 조합이 두 개라면 히스토그램에 한 번 넣을까, 두 번 넣을까? [ROOT의 뮤온쌍 예제](https://root.cern.ch/doc/master/df102__NanoAODDimuonAnalysis_8py.html)는 **뮤온이 정확히 둘인 사건**부터 고른다. 이 기준을 따르면 선택된 사건 하나당 질량 하나가 생긴다. 대신 뮤온이 셋인 사건은 좋은 쌍이 있어도 잃는다.
+
+## 계산을 먼저 확인하는 네 사건
+
+질량 계산에는 각 뮤온의 횡운동량 $p_{\mathrm T}$, 유사신속도 $\eta$, 방위각 $\phi$, 질량 $m$을 쓴다. 운동량 성분은 $(p_{\mathrm T}\cos\phi,p_{\mathrm T}\sin\phi,p_{\mathrm T}\sinh\eta)$다. 에너지는 $E=\sqrt{|\vec p|^2+m^2}$이고, [두 입자의 불변질량](cms-mass.qmd)은 각각의 에너지와 운동량을 더한 뒤 구한다.
+
+$$
+M^2=(E_1+E_2)^2-|\vec p_1+\vec p_2|^2.
+$$
+
+다음을 `pairs.py`로 저장해 `python3 pairs.py`로 실행한다. 여기까지는 파이썬 3만 있으면 된다. 튜플의 순서는 $(p_{\mathrm T},\eta,\phi,m,q)$이며 에너지와 운동량은 자연단위계에서 GeV, 각도는 라디안, 전하는 기본 전하 단위다.
+
+```python
+from math import sin, cos, sinh, sqrt, pi
+
+def four_vector(mu):
+    pt, eta, phi, mass, charge = mu
+    x, y, z = pt * cos(phi), pt * sin(phi), pt * sinh(eta)
+    return sqrt(x*x + y*y + z*z + mass*mass), x, y, z
+
+def select(events):
+    counts = [0, 0, 0]
+    masses = []
+    for muons in events:
+        counts[0] += 1
+        if len(muons) != 2:
+            continue
+        counts[1] += 1
+        a, b = muons
+        if a[4] * b[4] >= 0:
+            continue
+        counts[2] += 1
+        e, x, y, z = (u + v for u, v in zip(four_vector(a), four_vector(b)))
+        masses.append(sqrt(max(0., e*e - x*x - y*y - z*z)))
+    return counts, masses
+
+a = (45., 0., 0., 0.10566, 1)
+b = (45., 0., pi, 0.10566, -1)
+c = (12., 0., 0.2, 0.10566, 1)
+counts, masses = select([[a], [a, c], [a, b], [a, b, c]])
+print(counts, [round(m, 3) for m in masses])
+```
+
+예상 출력은 `[4, 2, 1] [90.0]`이다. 첫 사건은 한 개, 마지막 사건은 세 개라서 빠진다. 두 번째는 두 뮤온의 부호가 같다. 세 번째 쌍은 서로 반대로 날아가 총운동량이 0이므로 질량은 두 에너지의 합이다. 여기서 `max`는 물리적으로 음수가 될 수 없는 제곱량의 반올림 오차를 막는다. 큰 음수가 자주 나온다면 단위와 입력 열부터 점검한다.
+
+**방향만 바꾸는 연습.** `b`의 방위각을 0으로 바꿔 보자. 두 뮤온이 똑같은 운동량으로 나란히 날아간다. 선택 개수는 같지만 질량은 두 뮤온의 질량을 더한 0.211 GeV로 줄어든다. 횡운동량 두 개만으로는 봉우리의 위치를 예측할 수 없다. 다음 단계로 넘어가기 전에 원래 각도로 되돌린다.
+
+## CMS 공개 자료로 입력 바꾸기
+
+[CERN 공개 자료 12341](https://opendata.cern.ch/record/12341)은 2012년 DoubleMuParked 자료에서 뮤온 정보를 추린 교육용 파일이다. 약 2.24 GB인 `Run2012BC_DoubleMuParked_Muons.root`를 내려받아 스크립트와 같은 디렉터리에 둔다. 이 파일은 [NanoAOD](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookNanoAOD)와 비슷하게 열을 배치한 축약본이다. 최신 NanoAOD의 모든 객체와 트리거 경로가 들어 있지는 않다.
+
+파이썬에서 ROOT를 부를 수 있는 환경에서 아래를 같은 파일 끝에 붙인다. `Events`는 사건마다 한 행을 갖는 트리다. 먼저 필요한 열이 있는지 검사하고, 같은 인덱스의 값끼리 하나의 뮤온으로 묶는다. 실제 파일을 건드리지 않고 읽기 전용으로 연다.
+
+```python
+import ROOT
+from itertools import islice
+
+def read_events(tree):
+    for row in islice(tree, 10000):
+        yield [(row.Muon_pt[i], row.Muon_eta[i], row.Muon_phi[i],
+                row.Muon_mass[i], row.Muon_charge[i])
+               for i in range(row.nMuon)]
+
+data = ROOT.TFile.Open("Run2012BC_DoubleMuParked_Muons.root", "READ")
+tree = data.Get("Events")
+columns = ["nMuon", "Muon_pt", "Muon_eta", "Muon_phi", "Muon_mass", "Muon_charge"]
+for name in columns:
+    if not tree.GetBranch(name):
+        raise ValueError(name)
+counts, masses = select(read_events(tree))
+data.Close()
+
+hist = ROOT.TH1D("mass", "Dimuon mass;Mass (GeV);Pairs / GeV", 120, 0., 120.)
+for mass in masses:
+    hist.Fill(mass)
+print(counts, hist.GetEntries(), hist.GetBinContent(121))
+assert counts[0] >= counts[1] >= counts[2] == hist.GetEntries()
+for lo, hi in [(2, 4), (8, 12), (80, 100)]:
+    print(lo, hi, int(hist.Integral(lo + 1, hi)))
+```
+
+## 출력을 읽는 순서
+
+먼저 입력한 10,000건, 뮤온이 정확히 둘인 사건, 반대 전하까지 요구한 사건의 수가 차례로 줄거나 같은지 본다. 마지막 수는 채운 횟수 `GetEntries()`와 같다. 그러나 화면에 보이는 120개 구간의 합은 더 작을 수 있다. 120 GeV 이상은 121번 구간에 따로 쌓인다.
+
+가로축 한 칸의 폭은 1 GeV이고 첫 칸은 0 이상 1 미만이다. 따라서 80 이상 100 미만의 합은 81번부터 100번까지다. 마지막 세 줄은 각각 $J/\psi$, $\Upsilon$ 계열, Z가 있을 법한 질량 영역의 **후보 수**다. 구간 폭과 배경이 다르므로 이 숫자로 입자들의 생성률을 비교할 수는 없다.
+
+첫 만 건은 입출력과 계산을 확인하기 위한 일부다. 더 넓은 표본에서 봉우리를 찾을 때는 구간 폭과 선택 조건을 바꿔 본다. ROOT 원 예제가 지적하는 약 30 GeV의 구조는 새 공명이 아니라 트리거 선택의 효과다. [트리거 문턱](cms-trigger-muon.qmd)이 낮은 운동량의 두 뮤온을 얼마나 잘라 내는지 먼저 살핀다.
+
+이제 [배경을 빼고 신호량을 적합](cms-fit.qmd)한다. 그 글은 오차를 검산할 수 있도록 별도로 만든 일곱 구간을 사용한다. 여기서 구한 1 GeV 폭의 개수를 그 적합에 그대로 넣지 않는다.
+
+## 뮤온이 셋인 사건을 버리지 않고 Z를 찾으려면?
+
+[WorkBook 8.2의 전기약 분석](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPATExampleElectroweak)은 사건에 뮤온이 몇 개 있든 $Z\to\mu^+\mu^-$ 후보를 찾는다. 먼저 고수준 트리거(High Level Trigger, HLT)를 통과한 사건에서 물리 분석 도구 모음(Physics Analysis Toolkit, PAT)으로 뮤온과 트랙을 만들고 쌍을 미리 저장한다. 이렇게 자료를 추리는 단계를 **스킴**(skim)이라고 한다. 이때 사건이 단일 뮤온 트리거 `HLT_Mu9`를 통과했다는 기록과 어느 뮤온이 그 트리거의 뮤온과 맞는다는 기록은 별개다. 세 번째 뮤온 덕에 기록된 사건일 수도 있다.
+
+그다음 분석기가 쌍을 하나씩 꺼낸다. 기본 예제에서는 둘 다 안쪽 추적기와 바깥 뮤온 검출기의 측정을 함께 적합한 **전역 뮤온**이어야 한다. 전하의 합이 0인지, 각각 운동량·검출 범위·격리 조건을 만족하는지 확인한 뒤 지정한 질량 범위의 쌍을 센다. 첫 연습의 `[a, b, c]`라면 전하 조건까지는 `(a, b)`와 `(c, b)`가 남는다. 둘 다 끝까지 남으면 질량은 두 번 채우되 통과 사건은 한 건이다. 두 질량은 `b`의 측정 오차까지 공유한다.
+
+한쪽만 전역 뮤온으로 고정하고 다른 쪽을 바꿔 보자. 뮤온 검출기만으로 만든 **독립 뮤온**을 쓰면 안쪽 트랙과 결합하지 못한 후보도 남는다. 대신 운동량 분해능이 나빠지면 같은 질량 창 밖으로 진짜 Z도 더 많이 나간다. `dimuonsOneTrack`에서는 아예 안쪽 트랙에 뮤온 질량을 부여해 짝을 짓는다. 원문은 $p_{\rm T}>10$ GeV인 트랙을 쓰며 뮤온과 중복되는 트랙을 미리 지우지 않았다. 같은 트랙을 두 번 쓰지 않았는지 확인하고, 뮤온으로 확인되지 않은 하전 강입자도 짝이 될 수 있으므로 **세 표본의 봉우리와 곁구간을 따로** 비교한다. 표본끼리도 겹치므로 세 개수를 더하거나 질량 창 안의 단순 비를 재구성 효율로 읽을 수 없다.
+
+## 격리 조건을 걸기 전에 무엇을 저장해야 할까?
+
+제트 속 무거운 강입자의 붕괴에서도 뮤온이 나온다. 이때는 뮤온 주변에 다른 입자도 남기 쉽다. 원문은 주변 트랙의 횡운동량 합을 미리 계산해 두면서 개별 기여량과 방향(`IsoDeposits`)도 보관했다. 합만으로는 뮤온에서 각거리 $\Delta R=\sqrt{(\Delta\eta)^2+(\Delta\phi)^2}$가 0.2보다 작은 부분을 다시 꺼낼 수 없기 때문이다.
+
+당시 설정으로 계산해 보자. $p_{\rm T}=40$ GeV인 뮤온 주위에 $(\Delta R,p_{\rm T}/\mathrm{GeV})$가 $(0.01,40)$, $(0.10,1)$, $(0.25,2)$인 트랙이 있다. 반지름 0.3 안에서 뮤온 자신의 기여를 피하려고 중심 0.015를 비우고 1.5 GeV 문턱을 적용하면 2 GeV만 남는다. 전자기 열량계에서 각거리 0.10과 0.25에 각각 1, 3 GeV의 횡에너지가 더해졌다고 하자. 트랙 합은 고정하고 열량계 반지름만 0.3에서 0.2로 줄이면 두 합을 뮤온 $p_{\rm T}$로 나눈 값은 $(2+4)/40=0.15$에서 $(2+1)/40=0.075$로 바뀐다.
+
+이 비교는 **트랙 격리로 사건을 버리기 전**에 한다. 먼저 고립된 뮤온만 남기면 주변에 활동이 많은 배경에서 반지름을 바꾼 효과를 놓친다. 모의실험에서는 두 뮤온에 대응하는 생성 입자의 계보를 거슬러 같은 $Z\to\mu^+\mu^-(\gamma)$에서 왔는지 구분할 수 있다. 이 신호와 나머지 조합에서 각각 격리 조건을 바꾸어 얼마나 남는지 비교한다. 광자를 방출한 진짜 붕괴는 두 뮤온만으로 계산한 질량이 낮아질 수 있어 질량 창을 벗어났다는 이유만으로 배경으로 분류하지 않는다.
+
+위의 트리거와 수치는 옛 실습의 설정이다. 앞에서 읽은 공개 파일의 여섯 열에는 트리거 대응 정보나 주변 입자별 기여량, 생성 입자 계보가 없다. 그 열로는 두 뮤온 중 큰 $p_{\rm T}$와 작은 $p_{\rm T}$의 분포를 따로 그려 어느 쪽이 문턱에 가까운지는 볼 수 있어도, 이미 기록에서 빠진 사건 수까지 알아낼 수는 없다.
+
+## Z 후보가 줄었을 때 충돌이 적었던 탓인지 어떻게 알까?
+
+[WorkBook 8.4의 네 렙톤 분석](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPATExampleHiggs)은 첫 Z 후보를 고른 단계에서 자료를 수집한 순서대로 $20\,\mathrm{pb}^{-1}$씩 나눈다. 같은 시간 대신 **같은 적분 광도**만큼 충돌을 모아 비교하는 것이다. 네 렙톤을 모두 요구하기 전에 멈춰야 구간마다 비교할 후보가 충분하다. 이 연습에는 위 여섯 열 외에 수집 구간별 광도와 렙톤 품질 정보가 더 필요하다.
+
+예를 들어 한 구간에서 80–100 GeV인 뮤온쌍이 2,000개라면 광도당 후보 수는 $2000/(20\,\mathrm{pb}^{-1})=100$ pb다. 배경이 작을 때 이 값은 Z 생성 단면적에 뮤온쌍으로 붕괴할 확률과 전체 선택 효율을 곱한 값에 가깝다. 다음 구간에서 90 pb로 줄었다고 Z 생성 단면적이 10% 작아졌다고 결론 내릴 수는 없다.
+
+그래서 전자쌍과 뮤온쌍을 따로 나누고 세 값의 평균을 함께 그린다. 두 렙톤의 횡운동량을 **벡터로 더한 뒤** 구한 Z의 횡운동량, 두 렙톤의 상대 격리도 합, 두 트랙이 주 충돌점을 비껴간 거리를 각각 측정 오차로 나눈 값 중 큰 쪽이다. 뮤온쌍의 수만 줄면서 격리도 합이 커졌다면 공통으로 쓴 광도보다 뮤온 주변의 활동량과 격리 조건의 통과율부터 살핀다. 단, 이미 선별을 통과한 쌍의 평균이 그대로라고 해서 탈락한 쌍의 수까지 같다는 뜻은 아니다.

@@ -111,3 +111,106 @@ for event in Events(["mini.root"]):
 선택한 생성 뮤온이 있는 첫 사건에서 재구성 번호, 생성 번호, 거리를 출력한다. 마지막 두 수는 효율의 분자와 분모다. 짝이 하나도 없는 사건도 분모에 기여한다. C++ `EDAnalyzer`에서는 [reco::deltaR2](https://github.com/cms-sw/cmssw/blob/CMSSW_14_0_14/DataFormats/Math/interface/deltaR.h)를 반경의 제곱과 비교하면 된다. 실제 충돌 자료에는 생성 기록이 없으므로 [태그와 프로브](cms-muon-probe.qmd)처럼 별도의 방법으로 효율을 잰다.
 
 <!-- lab: basics-genmatch -->
+
+## 가까운 두 뮤온이 같은 Z에서 왔을까?
+
+재구성 뮤온의 $p_{\mathrm T}$가 28 GeV라고 하자. 위의 c처럼 40 GeV인 A까지 거리가 0.08, 30 GeV인 B까지 거리가 0.12라면 어느 쪽을 남길까? [WorkBook의 매칭 도구](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMCTruthMatch)에서 `MatchByDRDPt`가 쓰는 상대 차이의 분모는 **비교 대상인 생성 입자**의 횡운동량이다. A는 $|28-40|/40=0.30$, B는 $|28-30|/30\simeq0.067$이다. 거리 상한이 0.13이고 상대 차이 상한이 0.20이면 더 가까운 A가 먼저 탈락한다. 위 코드에서 `if dr < 0.13:`을 `if dr < 0.13 and abs(r.pt() - g.pt()) / g.pt() < 0.20:`으로 바꿔 같은 사건의 쌍을 비교해 보자.
+
+상한을 0.40으로 풀면 둘 다 남는다. 다른 재구성 후보와 경합하지 않는다면 거리로 순위를 매기는 `MCMatcher`는 A, 상대 운동량 차이로 매기는 `MCMatcherByPt`는 B를 고른다. 여러 재구성 후보가 한 입자를 요구할 때는 또 다른 선택이 있다. 원문의 `resolveAmbiguities`를 켜고 `resolveByMatchQuality`를 끄면 앞쪽 입력 번호가, 둘 다 켜면 더 좋은 짝이 우선한다. 제트 안처럼 입자가 빽빽하면 가장 가까운 입자가 해당 트랙을 남겼다고 보장할 수 없다. 모의 트랙과 공유하는 히트를 따지려면 그 연결 정보까지 저장한 자료가 필요하다.
+
+### 두 후보의 질량부터 계산하기
+
+[후보 조합 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookParticleCandidateUtils)은 `CandViewShallowCloneCombiner`의 `decay`에 모음 이름과 `@+`, `@-`를 써서 서로 반대 전하인 두 자식을 고른다. 원문에 나오는 `selectedLayer1Muons`는 예전 이름이다. `slimmedMuons`를 읽는 앞의 코드에서는 `event.getByLabel("slimmedMuons", mu)` 다음에 아래를 넣으면 생성 입자의 짝을 요구하기 **전**에 같은 질량 구간의 쌍을 찾을 수 있다.
+
+```python
+    reco = mu.product()
+    for i in range(len(reco)):
+        for k in range(i + 1, len(reco)):
+            if reco[i].charge() * reco[k].charge() >= 0:
+                continue
+            pair = reco[i].p4() + reco[k].p4()
+            if 50 < pair.M() < 120:
+                print("pair", event.eventAuxiliary().id(), i, k, pair.M())
+```
+
+`k`를 `i+1`부터 시작하면 자기 자신과의 쌍과 순서만 바뀐 쌍이 빠진다. 두 사중운동량을 더하면 $m^2=(E_1+E_2)^2-|\vec p_1+\vec p_2|^2$이다. 질량을 무시할 수 있고 둘 다 $\eta=0$인 45 GeV 뮤온 두 개가 방위각에서 정반대라면 합의 횡운동량은 0이지만 질량은 90 GeV다. 이 사건에는 한 쌍이 있으므로 이 구간을 통과한다. 공통 꼭짓점에 맞춰 본 결과도, Z에서 왔다는 증거도 아직 없다. 공통 꼭짓점을 맞추려면 트랙과 자기장 정보가 더 필요하다.
+
+원문의 얕은 복사본(`ShallowCloneCandidate`)은 자식의 운동학과 원본으로 가는 연결을 함께 보존할 수 있다. 여기서는 `i, k`가 그 역할을 한다. 아래에서 같은 사건의 이 두 번호가 실제로 공통 부모까지 연결되는지 대조한다. 생성 뮤온이 없는 사건에도 `pair`는 찍힐 수 있으므로 서로 다른 사건의 같은 번호를 비교하지 않는다.
+
+### 같은 종류가 아니라 같은 부모 찾기
+
+[생성 사건 형식](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookGenParticleCandidate)에서 AOD(Analysis Object Data)의 `genParticles`는 사중운동량과 생성 꼭짓점 외에 부모와 자식으로 향하는 참조를 담는다. `pdgId()`는 입자 자료 그룹(Particle Data Group, PDG)이 정한 **종류**다. 13은 $\mu^-$, −13은 $\mu^+$, 23은 Z다. 같은 사건에 Z가 두 개라면 둘 다 23이다. 어느 Z인지 가리키려면 모음과 그 안의 번호가 필요하다. `status()`는 별개다. 옛 PYTHIA 6 예제의 `status()==3`을 PYTHIA 8에서도 경산란의 표시로 쓰면 안 된다. 앞에서 쓴 1은 생성기가 최종 상태로 넘긴 입자를 뜻하며, 그 자체로 Z에서 직접 왔다는 뜻은 아니다.
+
+원문의 몬테카를로(Monte Carlo, MC) 복합 후보 매칭은 먼저 각 자식의 짝을 저장한 뒤 그 연결로 부모를 찾는다. 위 코드의 `used_r`와 `used_g`만으로는 **누가 누구와** 짝이었는지 사라진다. 사건마다 `used_r, used_g = set(), set()` 바로 아래에 `matches = {}`를, `used_g.add(j)` 바로 아래에 같은 들여쓰기로 `matches[i] = j`를 넣는다. 다음 함수는 사건 반복문 앞에 둔다. MiniAOD의 `prunedGenParticles` 안에서 같은 부호의 뮤온 기록만 거슬러 올라가다가 처음 만난 다른 종류가 Z일 때 그 번호를 모은다.
+
+```python
+from itertools import combinations
+
+def z_parents(particles, start):
+    pending, seen, parents = [start], set(), set()
+    while pending:
+        k = pending.pop()
+        if k in seen:
+            continue
+        seen.add(k)
+        child = particles[k]
+        for n in range(child.numberOfMothers()):
+            ref = child.motherRef(n)
+            if not ref.isNonnull() or not ref.isAvailable():
+                continue
+            m = int(ref.key())
+            if not 0 <= m < len(particles):
+                continue
+            parent = particles[m]
+            if parent.pdgId() == child.pdgId():
+                pending.append(m)
+            elif parent.pdgId() == 23:
+                parents.add(m)
+    return parents
+```
+
+마지막 `break` 대신 다음을 사건 반복문 안에 넣는다. 두 뮤온의 전하가 반대인 첫 짝에서 재구성 번호, 생성 번호, 공통 부모 번호를 읽는다. `gen.product()`를 쓰는 이유는 `j`가 운동량을 거른 `gs` 안의 순번이 아니기 때문이다.
+
+```python
+    particles = gen.product()
+    for (i, j), (k, l) in combinations(matches.items(), 2):
+        if particles[j].charge() * particles[l].charge() >= 0:
+            continue
+        common = z_parents(particles, j) & z_parents(particles, l)
+        print(event.eventAuxiliary().id(), (i, k), (j, l), sorted(common))
+        for m in sorted(common):
+            z = particles[m]
+            print(m, z.mass(), z.numberOfDaughters())
+        break
+    else:
+        continue
+    break
+```
+
+예를 들어 두 계보가 각각 `8 → 6 → 2`, `9 → 2`이고 6번이 8번과 같은 부호의 뮤온, 2번이 Z라면 교집합은 `{2}`다. 두 번째 계보가 `9 → 3`이고 3번도 Z라면 교집합은 빈 집합이다. `Z → τ → μ`도 이 연습의 직접 붕괴에 넣지 않는다. MiniAOD에서는 중간 기록이 생략되거나, 같은 Z의 서로 다른 기록을 가리킬 수도 있다. 따라서 빈 집합은 **남은 기록과 이 규칙으로 공통 Z를 찾지 못했다**는 뜻이다. 출력 자체가 없다면 반대 전하의 매칭된 쌍부터 없었는지 살핀다.
+
+### NanoAOD에서 타우의 부모 따라가기
+
+[NanoAOD의 생성 입자 연결](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookNanoAOD)은 번호를 읽기 전에 어느 배열로 갈지부터 정해야 한다. 모의 자료에서 `Tau_genPartFlav`가 1–4이면 `Tau_genPartIdx`는 전자나 뮤온이 있는 `GenPart`를 가리킨다. 3과 4는 타우 붕괴에서 나온 전자와 뮤온이다. 5라면 먼저 중성미자 등을 뺀 가시적 강입자 붕괴계 `GenVisTau`로 가야 한다. 다음은 [NanoAOD 읽기](cms-formats.qmd)와 같은 환경에서 두 경로로 만나는 입자 번호를 비교하는 예다.
+
+```python
+import uproot
+
+names = ["Tau_genPartFlav", "Tau_genPartIdx", "GenPart_pdgId",
+         "GenPart_genPartIdxMother", "GenVisTau_genPartIdxMother"]
+with uproot.open("nano.root") as f:
+    events = f["Events"].arrays(names, entry_stop=100, library="ak")
+
+for e in events:
+    for flav, idx in zip(e.Tau_genPartFlav, e.Tau_genPartIdx):
+        if flav not in (3, 4, 5):
+            continue
+        mothers = (e.GenVisTau_genPartIdxMother if flav == 5
+                   else e.GenPart_genPartIdxMother)
+        j = int(idx)
+        m = int(mothers[j]) if 0 <= j < len(mothers) else -1
+        ids = e.GenPart_pdgId
+        print(int(flav), j, m, int(ids[m]) if 0 <= m < len(ids) else None)
+```
+
+마지막 열의 절댓값이 15이면 저장된 부모는 타우다. 예를 들어 `5 1 7 -15`라면 가시적 타우 1번의 부모가 생성 입자 7번인 $\tau^+$다. 곧장 `GenPart_pdgId[1]`로 가면 범위 안이어도 전혀 다른 입자를 읽을 수 있다.

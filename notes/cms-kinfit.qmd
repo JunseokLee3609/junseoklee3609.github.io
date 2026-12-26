@@ -80,6 +80,18 @@ $\rho=0$으로 바꿔 보자. 질량을 고정해도 꼭짓점은 움직이지 �
 
 <!-- lab: track-kinfit -->
 
+## 두 트랙을 칼만 꼭짓점 적합기에 넘겨 보기
+
+[WorkBook의 꼭짓점 적합 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookVertexFittingTutorial)에서 `KalmanVertexFitter`에 넘기는 것은 한 사건의 모든 트랙이 아니라 **같은 점을 지났다고 가정해 고른 트랙들**이다. 예를 들어 두 뮤온의 내부 트랙을 하나씩 고른다. 한 뮤온에 연결된 내부 트랙과 전역 트랙을 독립인 두 입자처럼 함께 넣으면 같은 측정을 거듭 사용하게 된다. 여기서 해 볼 적합은 공통 위치만 요구하며 $J/\psi$ 질량을 입력하지 않는다.
+
+1. 사건에서 두 `reco::Track`을, 검출기 조건을 제공하는 `EventSetup`에서 해당 자료의 자기장과 기하 정보에 맞는 `TransientTrackBuilder`를 얻는다. 각 트랙에 `builder.build(track)`을 적용해 `std::vector<reco::TransientTrack>`에 담는다. 이 객체는 저장된 기준점에 머물지 않고, 적합 도중 바뀌는 꼭짓점 부근으로 궤적을 전파해 그곳의 위치와 방향을 평가할 수 있다.
+2. `KalmanVertexFitter fitter;`로 적합기를 만들고 `auto v = fitter.vertex(tracks);`로 결과를 받는다. `v`는 분석 도중에 쓰는 `TransientVertex`다. 이 함수를 불렀다고 사건의 일차 꼭짓점 모음이 바뀌거나 새 모음이 파일에 저장되지는 않는다.
+3. 먼저 `v.isValid()`를 읽는다. 원문의 칼만 적합기는 반복 사이 횡위치 변화가 충분히 작아지기 전에 최대 반복 횟수를 넘기거나 해가 트래커 밖에 놓이면 유효하지 않은 결과를 돌려준다. 이 경우 위치를 0으로 채우지 말고 실패 횟수를 센다. 유효한 결과에서 `v.position()`, `v.positionError()`, `v.totalChiSquared()`, `v.degreesOfFreedom()`을 읽는다. 적합한 트랙 상태까지 필요하면 `v.hasRefittedTracks()`도 확인한다.
+
+**연습.** 모의 붕괴 100개에 각각 한 번씩 적합을 시도해 92개가 유효했다고 하자. 유효한 한 사례에서 `v.position().z()`가 0.204 cm이고, `v.positionError().czz()`가 $4\times10^{-6}\,\mathrm{cm}^2$다. 대응하는 참붕괴점이 0.201 cm라면 잔차는 $30\,\mu\mathrm m$, 표준오차는 $20\,\mu\mathrm m$이므로 [풀](cms-covariance.qmd)은 $+1.5$다. `czz()` 자체로 나누면 단위부터 맞지 않는다.
+
+잔차와 풀의 분포에는 유효한 92개만 들어간다. 반면 적합 성공률은 $92/100$이다. 두 트랙이 거의 나란한 경우만 자주 실패한다면 남은 92개의 위치 분해능이 좋아 보여도 전체 후보에 같은 성능을 기대하기 어렵다. 열림각에 따라 성공률과 잔차의 폭을 나란히 비교해 보자.
+
 [CMS B⁺ 재구성 사례](https://arxiv.org/abs/1101.0131) · [CMSSW 공통 꼭짓점 적합](https://github.com/cms-sw/cmssw/blob/master/RecoVertex/KinematicFit/interface/KinematicParticleVertexFitter.h) · [CMSSW 추가 제약이 있는 적합](https://github.com/cms-sw/cmssw/blob/master/RecoVertex/KinematicFit/interface/KinematicConstrainedVertexFitter.h)
 
 [다음: 잘 측정한 트랙과 prompt 트랙의 차이](cms-quality.qmd)

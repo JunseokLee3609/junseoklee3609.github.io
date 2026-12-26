@@ -44,6 +44,24 @@ RECO에서는 `reco::TrackExtra`를 통해 안쪽·바깥쪽 상태와 개별 �
 
 <!-- lab: track-record -->
 
+## 같은 사건을 AOD와 MiniAOD에서 읽으면
+
+[WorkBook 7장의 출발점](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookIntroHiLevelReco)은 이미 재구성한 물체가 들어 있는 분석용 자료(AOD, Analysis Object Data)다. 2018년 ZeroBias 표본을 CMS 소프트웨어(CMSSW) `10_6_18`로 읽는 예에서 `generalTracks`와 `globalMuons`는 모두 `std::vector<reco::Track>`이다. 그런데 `globalMuons`라는 이름으로 `reco::TrackExtra`의 모음도 들어 있다. 이름만으로는 어느 쪽을 읽을지 정할 수 없다.
+
+가벼운 분석 환경인 FWLite(Framework Lite)에서 `h = fwlite.Handle("std::vector<reco::Track>")`로 읽을 자료형을 정한다. 사건마다 `event.getByLabel("generalTracks", h)`로 가져와 `h.isValid()`가 참일 때 `h.product()`를 순회한다. 유효한 모음의 길이가 0인 사건과 모음 자체를 못 읽은 사건을 따로 세자. 후자를 트랙 0개로 기록하면 사건당 평균이 작아진다.
+
+트랙 `t`에서 `t.pt()`가 양수일 때 `t.charge()/t.pt()`, `t.phi()`, `t.eta()`, `t.dxy()`, `t.dz()`를 나란히 적는다. 첫 값이 $-0.25\,\mathrm{GeV}^{-1}$이고 단위 전하라면 음전하에 $p_{\mathrm T}=4$ GeV다. 마지막 두 값은 인자를 생략했으므로 원점 기준이고 단위는 cm다. 이 다섯 열의 순서를 그대로 [공분산의 좌표](cms-parameters.qmd)로 쓰지는 않는다.
+
+## 압축 자료에서 낮은 횡운동량 구간이 비는 이유
+
+같은 실습의 MiniAOD에서는 `generalTracks` 대신 `packedPFCandidates`와 `lostTracks`를 각각 읽는다. 앞쪽은 입자 흐름(PF, Particle Flow) 후보이고, 뒤쪽에는 그 후보들로 보존하지 않은 트랙 중 별도 조건을 통과한 것이 들어 있다. `lostTracks`는 **재구성에 실패한 입자 목록이 아니다.**
+
+두 모음의 각 후보 `c`에서 `c.charge() != 0`과 `c.hasTrackDetails()`를 먼저 요구한다. `c.trackHighPurity()`까지 통과하면 `t = c.pseudoTrack()`으로 트랙을 꺼내자. 원래 트랙과 비교하려면 `c.pt()`와 `t.pt()`도 구별해야 한다. 입자 후보에 배정한 운동량과 궤적 적합에서 얻은 운동량은 다를 수 있다.
+
+이 예제의 PF 후보에서는 트랙 세부 정보의 저장 문턱이 $0.5$ GeV이고, $0.5$–$0.95$ GeV 구간에서는 정밀도도 낮다. `lostTracks`에는 $0.95$ GeV를 넘는 트랙 외에 이차 꼭짓점이나 $K^0_{\mathrm S}$, $\Lambda$ 후보와의 연결을 고려한 예외가 있다. 이 수치는 해당 제작 설정의 설명이지 모든 MiniAOD에 적용하는 분석 조건이 아니다.
+
+**연습.** 같은 런·루미노시티 구간·사건 번호를 짝지은 뒤 양쪽에서 `highPurity`를 요구하고 $0$–$5$ GeV를 잘게 나눠 보자. 한 구간에 AOD 트랙 100개, 압축 PF 후보에서 얻은 트랙 81개, 별도로 보존한 트랙 9개가 있다면 두 모음을 합친 개수의 비는 0.90이다. 개별 트랙을 연결하지 않았으므로 10개가 정확히 사라졌다고 할 수는 없다. 정밀도가 달라져 이웃 구간으로 넘어간 트랙도 있다. `normalizedChi2()`의 분포에도 이 압축 예제에서는 정수 단위로 값을 잘라 저장한 흔적이 남는다. 이런 차이를 추적 알고리즘의 성능 변화로 해석하면 안 된다.
+
 [CMS WorkBook: Track Analysis](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookTrackAnalysis) · [Track의 물리량 정의](https://github.com/cms-sw/cmssw/blob/CMSSW_10_6_18/DataFormats/TrackReco/interface/Track.h) · [Phase‑1 픽셀 검출기](https://arxiv.org/abs/2012.14304)
 
 [다음: 나선을 정하는 다섯 수](cms-parameters.qmd)

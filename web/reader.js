@@ -26,7 +26,8 @@ if (density) {
   function compact(enabled) {
     document.body.classList.toggle('compact', enabled);
     density.setAttribute('aria-pressed', enabled);
-    density.title = enabled ? '요약 보기' : '간단히 보기';
+    density.title = enabled ? '세부 주제 보기' : '간단히 보기';
+    density.setAttribute('aria-label', density.title);
   }
   try { compact(localStorage.getItem('compact') === 'true'); } catch {}
   density.onclick = () => {
@@ -105,40 +106,106 @@ document.addEventListener('keydown', e => {
   }
 });
 
+// Reuse the desktop navigation on narrow screens. Only the panel scrolls.
+const tree = $('#tree');
+const outline = $('#outline');
+const treeButton = $('.tree-switch');
+const outlineButton = $('.outline-switch');
+const smallTree = matchMedia('(max-width: 925px)');
+const smallOutline = matchMedia('(max-width: 1050px)');
+
+function revealLink(panel, link) {
+  if (!link || !link.getClientRects().length) return;
+  const bounds = panel.getBoundingClientRect();
+  const target = link.getBoundingClientRect();
+  if (target.top < bounds.top || target.bottom > bounds.bottom) {
+    panel.scrollTop += target.top - bounds.top - panel.clientHeight / 3;
+  }
+}
+
+const panels = [{ button:treeButton, panel:tree, narrow:smallTree }];
+if (outline && outlineButton) {
+  panels.push({ button:outlineButton, panel:outline, narrow:smallOutline });
+}
+let visiblePanel;
+function closePanel(returnFocus = false) {
+  if (!visiblePanel) return;
+  const { button, panel } = visiblePanel;
+  visiblePanel = null;
+  button.setAttribute('aria-expanded', 'false');
+  panel.removeAttribute('data-expanded');
+  if (returnFocus) button.focus({ preventScroll:true });
+}
+
+for (const item of panels) {
+  const { button, panel, narrow } = item;
+  button.onclick = () => {
+    const closing = visiblePanel === item;
+    closePanel();
+    if (closing) return;
+    visiblePanel = item;
+    button.setAttribute('aria-expanded', 'true');
+    panel.setAttribute('data-expanded', '');
+    const current = panel.querySelector('a[aria-current]') || panel.querySelector('a, summary');
+    current?.focus({ preventScroll:true });
+    revealLink(panel, current);
+  };
+  panel.addEventListener('click', e => {
+    if (e.target.closest('a') && visiblePanel === item) closePanel();
+  });
+  narrow.addEventListener('change', () => {
+    if (visiblePanel === item) closePanel();
+    if (!narrow.matches) revealLink(panel, panel.querySelector('a[aria-current]'));
+  });
+}
+function dismissOutside(event) {
+  if (!visiblePanel) return;
+  const { panel, button } = visiblePanel;
+  if (!button.contains(event.target) && !panel.contains(event.target)) closePanel();
+}
+document.addEventListener('pointerdown', dismissOutside);
+document.addEventListener('focusin', dismissOutside);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && visiblePanel) {
+    event.preventDefault();
+    closePanel(true);
+  }
+});
+window.addEventListener('pagehide', () => closePanel());
+
 const anchors = Array.from(document.querySelectorAll('.toc a'));
 if (anchors.length) {
-  const sections = anchors.map(a => $(a.hash));
-  const indicate = () => {
-    const last = window.scrollY + window.innerHeight >= root.scrollHeight - 2;
-    const active = last ? anchors.length - 1 : sections.findLastIndex(h => h.getBoundingClientRect().top <= 120);
-    anchors.forEach((a,i) => {
-      if (i === active) a.setAttribute('aria-current', 'location');
-      else a.removeAttribute('aria-current');
-    });
-  };
+  const sections = anchors.map(a => document.getElementById(a.hash.slice(1)));
+  let previous = -1;
+  function indicate() {
+    const last = window.scrollY > 0 && window.scrollY + window.innerHeight >= root.scrollHeight - 2;
+    const limit = $('.mast').offsetHeight + 28;
+    const active = last ? anchors.length - 1 : sections.findLastIndex(h => h && h.getBoundingClientRect().top <= limit);
+    if (active === previous) return;
+    anchors[previous]?.removeAttribute('aria-current');
+    anchors[active]?.setAttribute('aria-current', 'location');
+    if (!smallOutline.matches && !outline.matches(':hover, :focus-within')) {
+      revealLink(outline, anchors[active]);
+    }
+    previous = active;
+  }
   window.addEventListener('scroll', indicate, { passive:true });
   window.addEventListener('resize', indicate);
+  window.addEventListener('pageshow', indicate);
   indicate();
 }
 
-const treeSwitch = $('.tree-switch');
-treeSwitch.onclick = () => {
-  treeSwitch.setAttribute('aria-expanded', String(treeSwitch.getAttribute('aria-expanded')!=='true'));
-};
-const topicNav = $('.topic-nav');
-if (topicNav) {
+if (tree.classList.contains('topic-nav')) {
   const indicateTopic = () => {
-    for (const link of topicNav.querySelectorAll('a')) {
+    for (const link of tree.querySelectorAll('a')) {
       if (link.hash === location.hash) link.setAttribute('aria-current','location');
       else link.removeAttribute('aria-current');
     }
   };
-  topicNav.addEventListener('click', e => {
-    if (e.target.closest('a')) treeSwitch.setAttribute('aria-expanded','false');
-  });
   window.addEventListener('hashchange', indicateTopic);
   indicateTopic();
 }
+if (!smallTree.matches) revealLink(tree, tree.querySelector('a[aria-current]'));
 for (const button of document.querySelectorAll('[data-pick]')) {
   button.onclick = () => {
     const trial = button.closest('.trial');

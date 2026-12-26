@@ -85,5 +85,5 @@ export function render(page) {
       }
     ]
   });
-  return { html: md.parse(page.body), headers: headers.filter(h => h.depth === 2) };
+  return { html: md.parse(page.body), headers: headers.filter(h => h.depth === 2 || h.depth === 3) };
 }

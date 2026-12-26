@@ -74,6 +74,71 @@ for event in events:
 
 <!-- lab: basics-formats -->
 
+## 같은 이름의 파일에서 무엇이 남았는지 확인하기
+
+[물리 분석 도구 모음](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPAT)(Physics Analysis Toolkit, PAT)으로 만든 파일을 옛 실습에서는 [PAT 튜플](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPATGlossary)이라고 부른다. AOD처럼 내용이 정해진 자료 단계가 아니라, 사용자가 고른 `pat::Muon` 등을 제작 이력과 함께 쓴 사건 데이터 모델(Event Data Model, EDM) 파일이다. 같은 자료형이라도 무엇을 안에 복사했는지에 따라 파일을 줄인 뒤 할 수 있는 분석이 달라진다.
+
+예를 들어 뮤온 두 개에 필요한 트랙이 두 개뿐인데 원래 트랙 모음에 800개가 있다. 참조만 남기면 두 트랙을 읽기 위해 원래 모음을 보관해야 한다. 필요한 트랙만 뮤온에 복사해 두는 방법을 **내장**(embedding)이라고 한다. 이때도 `innerTrack()`으로 접근하지만 원래 모음을 지워도 트랙을 읽을 수 있다. 그 트랙에서 다시 가리키는 부가 정보까지 복사했다는 보장은 없다.
+
+[뮤온 세기 실습](cms-framework.qmd)과 같은 `mini.root`를 두고 CMS 소프트웨어(CMSSW) 환경에서 경량 프레임워크(FWLite)로 확인해 보자. 다음은 처음 열 사건에서 트랙을 얻지 못한 경우를 두 가지로 나눠 센다.
+
+```python
+from collections import Counter
+from itertools import islice
+from DataFormats.FWLite import Events, Handle
+
+muons = Handle("std::vector<pat::Muon>")
+counts = Counter()
+for event in islice(Events(["mini.root"]), 10):
+    event.getByLabel("slimmedMuons", muons)
+    for mu in muons.product():
+        track = mu.innerTrack()
+        if not track.isNonnull():
+            counts["no reference"] += 1
+        elif not track.isAvailable():
+            counts["unavailable"] += 1
+        else:
+            counts["readable"] += 1
+            print(mu.pt(), track.get().pt())
+print(counts)
+```
+
+두 수는 뮤온 후보와 내부 추적기 트랙의 횡운동량이다. 뮤온 운동량을 정할 때 다른 트랙 맞춤을 썼다면 두 값은 다를 수 있다. `readable`은 현재 읽을 수 있다는 뜻이지, 원본 모음과 복사본 중 어느 쪽인지 판정한 결과는 아니다. `edmDumpEventContent mini.root`로 따로 저장된 모음을, 제작 설정으로 어떤 정보를 복사했는지 대조한다.
+
+[옛 PAT 객체 읽기 실습](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookPATAccessExercise)에서는 트랙은 물론 뮤온 객체도 버리고 `CandViewNtpProducer`로 필요한 값만 꺼내는 경우도 다룬다. 출력의 세 줄이 모두 `vector<float>`에 모듈 라벨 `patMuonAnalyzer`라면 무엇으로 구별할까? `pt`, `eta`, `phi`라는 **인스턴스 라벨**이 다르다. 그 예제의 `edmTuple.root`가 있다면 `edmDumpEventContent edmTuple.root`로 세 줄을 찾고, 위 코드에서 핸들을 `Handle("std::vector<float>")`로, 읽는 줄을 `event.getByLabel(("patMuonAnalyzer", "pt"), muons)`로 바꾼다. 이제 `for pt in muons.product(): print(pt)`로 바로 수를 읽는다. 열처럼 나눠도 모듈과 처리 이력이 있는 EDM 산출물이다. `Events`에서 `Muon_pt`를 곧장 읽는 NanoAOD와는 다르다.
+
+### 제작 시기가 달라지면 보정도 달라진다
+
+[MiniAOD 호환표](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMiniAOD)는 초기 Run 2 자료의 제작 이력이다. 예를 들어 2016년 모의 자료 `RunIISummer16MiniAODv2`와 `RunIISummer16MiniAODv3`는 각각 CMSSW 8_0 계열과 9_4 계열로 **같은 원본 AOD**에서 만든 경우다. 반면 2016년 충돌 자료 `17Jul2018`판에는 정렬과 보정을 바꿔 다시 재구성한 AOD를 썼다. 연도가 같다고 두 판을 독립 표본으로 더하거나, 차이를 모두 압축 때문이라고 해석할 수 없다. 자료 이름에서 제작 캠페인과 `MINIAOD`(충돌) 또는 `MINIAODSIM`(모의)을 짝지어 그 판의 릴리스와 조건 묶음(Global Tag)을 찾는다. 이 표의 옛 권장 버전은 Run 3용이 아니다.
+
+예를 들어 9_4 계열의 MiniAOD 두 번째 판은 전자와 광자의 에너지 보정 정보를 저장했지만 그 보정을 사중운동량에 반영하지 않았다. [NanoAOD 설명의 버전 구분](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookNanoAOD)은 또 다르다. v10까지 잔여 보정을 반영한 전자의 `Electron_pt`가 51 GeV이고 `Electron_eCorr`가 1.02라면 MiniAOD에서 가져온 값은 $51/1.02=50$ GeV다. v11부터는 해당 판에 맞는 보정을 `correctionlib`로 별도 적용한다. 열이 없다고 1.02를 그대로 가져오거나 이미 보정한 값에 다시 곱하지 않는다.
+
+### 사건 수와 가중치 합을 따로 읽기
+
+앞의 `nano.root`에서 트리별 항목 수와 열 설명을 읽어 보자. `Events`는 사건, `LuminosityBlocks`는 루미노시티 블록, `Runs`는 Run 단위 정보를 담는다. `MetaData`와 `ParameterSets`는 제작 정보를 담는 보조 트리다. `Events`의 열은 수와 배열이라서 PAT 객체를 해석할 사전이 필요 없다.
+
+```python
+import uproot
+
+with uproot.open("nano.root") as f:
+    for name in ("Events", "LuminosityBlocks", "Runs", "MetaData", "ParameterSets"):
+        if name in f:
+            print(name, f[name].num_entries)
+    events = f["Events"]
+    for name in ("Electron_pt", "Electron_eCorr", "Muon_jetIdx", "genWeight",
+                 "Generator_weight", "LHEScaleWeight", "LHEPdfWeight", "PSWeight"):
+        print(name, events[name].title if name in events else "열 없음")
+    if "genWeight" in events:
+        w = events["genWeight"].array(entry_stop=100, library="np")
+        print(len(w), (w < 0).sum(), w.sum(dtype="float64"))
+    if "Runs" in f and "genEventSumw" in f["Runs"]:
+        print(f["Runs"]["genEventSumw"].array(library="np").sum())
+```
+
+모의 자료에서 마지막 두 출력은 범위부터 다르다. 하나는 앞의 최대 100개 사건에 대한 개수, 음의 가중치 개수, 가중치 합이고 다른 하나는 파일의 `Runs`에 기록된 생성 가중치 합이다. 가중치가 $2,-1,2$라면 세 사건의 합은 3이다. `genWeight`와 `Generator_weight`는 같은 명목 가중치여서 둘을 곱해 더하면 $4+1+4=9$로 부호까지 잃는다. 척도 변화(`LHEScaleWeight`), 파톤 분포 함수 변화(`LHEPdfWeight`), 파톤 샤워 변화(`PSWeight`)는 별도 열이다. 특히 파톤 분포 함수의 어떤 묶음을 저장했는지는 열 설명을 읽는다.
+
+합친 파일에서 고수준 트리거(High Level Trigger, HLT)의 판정이 0일 때도 원래 입력에 그 경로가 있었는지 먼저 살핀다. 입력마다 경로 목록이 다르면 빠진 비트를 0으로 채워 맞출 수 있다. 경로가 없었던 구간까지 전부 실패로 세면 효율의 분모가 커진다.
+
 ## 원문과 제작 설정
 
 [WorkBook 데이터 형식](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookDataFormats)과 [Run 2 MiniAOD](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookMiniAOD2017)에서 객체와 저장 범위를, [WorkBook NanoAOD](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookNanoAOD)에서 파일 구조를 확인할 수 있다. CMSSW 10_6_18의 [뮤온 표](https://github.com/cms-sw/cmssw/blob/CMSSW_10_6_18/PhysicsTools/NanoAOD/python/muons_cff.py)와 [전자 표](https://github.com/cms-sw/cmssw/blob/CMSSW_10_6_18/PhysicsTools/NanoAOD/python/electrons_cff.py)에서 `jetIdx`를 찾으면 연결이 없을 때 어떤 값을 쓰는지 볼 수 있다.

@@ -11,6 +11,7 @@ const subjects = new Map([
   ['사건 재구성', ['reco', 'CMS · RECO']],
   ['CMS 분석 기초', ['analysis-basics', 'CMS Analysis Basics']],
   ['CMSSW 기초', ['cmssw', 'CMSSW Fundamentals']],
+  ['CMS WorkBook', ['workbook', 'CMS WorkBook · Analysis exercises']],
   ['중이온 물리', ['heavy-ion', 'Heavy ions · PbPb']],
   ['가속기와 빔', ['accelerators', 'Accelerators & beams']],
   ['양자장론', ['qft', 'Quantum Field Theory']],
@@ -40,7 +41,7 @@ export const topicEntries = areas.flatMap(area=>area.items.map(({id,title,englis
 })));
 
 export function topicShelf() {
-  return `<aside class="shelf"><button class="tree-switch" aria-controls="tree" aria-expanded="false">${icon('rows')} 분야 바로가기 ${icon('down')}</button>
+  return `<aside class="shelf">
     <nav id="tree" class="topic-nav" aria-label="분야 바로가기">
     ${areas.map(({name,symbol,items,single})=>`<div>
       ${single ? '' : `<strong>${icon(symbol)}${esc(name)}</strong>`}
