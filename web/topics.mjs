@@ -40,15 +40,6 @@ export const topicEntries = areas.flatMap(area=>area.items.map(({id,title,englis
   body:links.map(([name])=>name).join(' ')
 })));
 
-export function topicShelf() {
-  return `<aside class="shelf">
-    <nav id="tree" class="topic-nav" aria-label="분야 바로가기">
-    ${areas.map(({name,symbol,items,single})=>`<div>
-      ${single ? '' : `<strong>${icon(symbol)}${esc(name)}</strong>`}
-      ${items.map(({id,title})=>`<a href="#${id}">${single?icon(symbol):''}${esc(title)}</a>`).join('')}
-    </div>`).join('')}</nav></aside>`;
-}
-
 function renderSubject({id,title,english,href,links}, symbol) {
   const heading = symbol ? 'h2' : 'h3';
   const name = href ? `<a href="${href}">${esc(title)}${icon('next')}</a>` : esc(title);
@@ -62,8 +53,8 @@ function renderSubject({id,title,english,href,links}, symbol) {
 export function topicDirectory() {
   return `<div class="subjects">
     <header><h1>Topics</h1><span>주제 ${topicEntries.length}개 · 글 ${posts.length}편</span></header>
-    ${areas.map(({name,symbol,items,single})=>`<section>
-      ${single ? '' : `<h2>${icon(symbol)}${esc(name)}</h2>`}
+    ${areas.map(({name,symbol,items,single}, index)=>`<section>
+      ${single ? '' : `<h2 id="area-${index+1}">${esc(name)}</h2>`}
       ${items.map(item=>renderSubject(item,single ? symbol : null)).join('')}
     </section>`).join('')}
   </div>`;

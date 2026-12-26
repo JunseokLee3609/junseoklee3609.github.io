@@ -1,0 +1,43 @@
+site_name: Junseok Lee
+site_url: https://junseoklee3609.github.io/
+docs_dir: web/docs
+site_dir: _site
+use_directory_urls: false
+
+theme:
+  name: material
+  language: ko
+  logo: mark.svg
+  favicon: mark.svg
+  font: false
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.tracking
+    - toc.follow
+    - search.suggest
+  palette:
+    - scheme: default
+      primary: indigo
+      toggle:
+        icon: material/brightness-7
+        name: 어두운 테마
+    - scheme: slate
+      primary: indigo
+      toggle:
+        icon: material/brightness-4
+        name: 밝은 테마
+
+plugins:
+  - search:
+      separator: '[\s\-.,:;/·()\[\]]+'
+hooks:
+  - web/mkdocs_hooks.py
+extra_css:
+  - katex/katex.min.css
+  - tokens.css
+  - labs.css
+  - physics.css
+extra_javascript:
+  - reader.js

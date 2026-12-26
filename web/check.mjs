@@ -26,14 +26,18 @@ for(const name of sharedMotion){
   scriptIndex=next;
 }
 const docs = ['references.html',...posts.map(p=>p.href)];
-const archives = [simulator,'about.html','library.html','explore.html','index.html','topics.html','series.html',...[...topics,...series].map(g=>g.href)];
+const archives = [simulator,'404.html','about.html','library.html','explore.html','index.html','topics.html','series.html',...[...topics,...series].map(g=>g.href)];
 const files = readdirSync('_site',{recursive:true}).filter(f => f.endsWith('.html'));
 assert.deepEqual(files.sort(), [...docs,...archives].sort());
-const entries = JSON.parse(read('_site/search-data.js').split(' = ').slice(1).join(' = ').slice(0,-1));
+const entries = JSON.parse(read('_site/search/search_index.json')).docs;
 const routes = routeMap(posts);
 const targets = sceneEntries.map(e=>(routes[e.english]?.href ?? 'explore.html')+'#'+e.english);
-assert.deepEqual(entries.map(e=>e.href).sort(),[...docs,...targets,...topicEntries.map(e=>e.href)].sort());
-const directory = read('_site/topics.html');
+const indexed = new Set(entries.map(e=>e.location));
+for (const href of [...docs,...targets,...topicEntries.map(e=>e.href)]) {
+  assert(indexed.has(href), 'Material search: '+href);
+}
+// Count the links in the directory separately from the shared navigation.
+const directory = read('_site/topics.html').split('<div class="subjects">')[1].split('</article>')[0];
 const resources = [ ...directory.matchAll(/href="((?:notes|pbpb)\/[^"]+)"/g) ].map(m=>m[1]).sort();
 assert.deepEqual(resources,posts.map(e=>e.href).sort(), 'Topics: every note exactly once');
 for (const t of topicEntries) assert(directory.includes('id="'+t.href.split('#')[1]+'"'),t.href);
@@ -109,15 +113,18 @@ assert.deepEqual(devices,['pixel','strip','ecal','hcal','hf','coil','iron','dt',
 assert.equal(hardware.match(/data-mechanism/g).length,devices.length);
 assert.equal(hardware.match(/<img src="..\/figures\/cms\/CMS-PHO-/g).length,devices.length);
 const beamPath = ['source','linac','foil','leir','ps','strip','sps','lhc','ip-cms','dump-cms'];
-const shelf = html=>html.match(/<aside class="shelf">[\s\S]*?<\/aside>/)?.[0];
-assert(shelf(explore)?.includes('aria-label="주제 목차"'));
-assert.equal(shelf(explore),shelf(book),'Explore: same topic categories as Library');
+const shelf = html => html.match(/class="md-nav md-nav--primary[^"]*"[\s\S]*?(?=<div class="md-content")/)?.[0] || '';
+for (const p of posts) {
+  for (const source of [home,explore,book]) {
+    assert(shelf(source).includes('href="'+p.href+'"'), 'Material navigation: '+p.href);
+  }
+}
 const reconstruction = topics.find(t=>t.title==='사건 재구성');
 const archive = read('_site/'+reconstruction.href);
 const categories = ['궤적 재구성','트랙 물리량','꼭짓점 재구성','추적 성능','트랙 분석','입자 흐름','뮤온','전자·광자','제트·MET'];
 assert.deepEqual([...reco.matchAll(/<dt>([^<]+)<\/dt>/g)].map(m=>m[1]),categories);
 for (const label of categories) {
-  assert(shelf(book).includes('<strong>'+label+'</strong>'),label);
+  assert(shelf(book).includes(label),label);
   assert(archive.includes('<h2>'+label+'</h2>'),label);
 }
 const legacy = {pf:['charged','neutral','muon','electron','photon'],jets:['jet','met']};
@@ -133,7 +140,7 @@ for (const [source,objects] of Object.entries(legacy)) {
     assert(reco.includes('href="notes/'+page+'"') && shelf(book).includes('href="notes/'+page+'"'),page);
   }
 }
-const beamMenu = explore.split('<div class="workspace">')[1].match(/<nav [^>]*\bbeam-nav\b[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
+const beamMenu = explore.match(/<nav [^>]*\bbeam-nav\b[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
 assert.deepEqual([...beamMenu.matchAll(/href="#([^"]+)"/g)].map(m=>m[1]),beamPath,'Explore: beam stages inside the article');
 assert.deepEqual(embedded(explore),beamPath);
 assert.equal((explore.match(/class="experiment"/g)||[]).length,1,'Explore: one active simulation');
@@ -192,9 +199,11 @@ for (const file of files) {
   const path = join('_site',file);
   const text = read(path);
   if (file!==simulator) {
-    const nav = text.split('<nav class="primary"')[1].split('</nav>')[0];
-    assert(nav.includes('topics.html"') && nav.includes('explore.html"'), file);
-    assert.equal(nav.match(/aria-current="page"/g)?.length,1,file);
+    assert(text.includes('data-md-component="header"'), file);
+    if (file === '404.html') continue;
+    const tabs = text.match(/<nav\b[^>]*class="md-tabs"[^>]*>([\s\S]*?)<\/nav>/)?.[1] || '';
+    assert(tabs.includes('topics.html"') && tabs.includes('explore.html"'), file);
+    assert.equal(tabs.match(/md-tabs__item--active/g)?.length,1,file);
   }
   assert.equal((text.match(/<h1(?:\s|>)/g)||[]).length,1,path);
   assert(!/katex-error|@eq-|\$\$/.test(text), `${file} 수식 오류`);
