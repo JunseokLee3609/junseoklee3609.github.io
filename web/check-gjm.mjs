@@ -50,7 +50,13 @@ for(const [key,lab] of Object.entries(labs)){
   assert(html.includes(`<!-- lab: gjm-${key} -->`));assert(!html.includes('katex-error'));
   for(const [,file,anchor] of html.matchAll(/href="(cms-[\w-]+)\.html(?:#([\w-]+))?"/g)){
     const name=`notes/${file}.qmd`;assert(existsSync(name),name);
-    if(anchor)assert(readPage(name).scenes.includes(anchor));
+    if (!anchor) continue;
+    const target = readPage(name);
+    if (/^section-\d+$/.test(anchor)) {
+      assert(render(target).headers.some(h => h.id === anchor), `${name}#${anchor}`);
+    } else {
+      assert(target.scenes?.includes(anchor), `${name}#${anchor}`);
+    }
   }
   const inputs=lab.controls.reduce((rows,c)=>rows.flatMap(row=>{
     const vals=c.options?c.options.map((_,j)=>j):[...new Set([c.min,c.value,c.max])];
