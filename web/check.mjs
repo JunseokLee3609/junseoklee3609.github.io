@@ -211,7 +211,10 @@ for (const file of files) {
   for(const [,ref] of text.matchAll(/(?:href|src)="([^"]+)"/g)) {
     if (/^(https?:|mailto:|data:image\/)/.test(ref)) continue;
     const [url, hash] = ref.split('#');
-    const target = url ? join(dirname(path),decodeURI(url)) : path;
+    // Material links to the home page with "." or "..". Pages serves index.html there.
+    const decoded = decodeURI(url);
+    const directoryLink = /(?:^|\/)(?:\.{1,2})?$/.test(decoded);
+    const target = url ? join(dirname(path), decoded, directoryLink ? 'index.html' : '') : path;
     if (file===simulator && !['../library.html','../explore.html'].includes(url)) assert(target.startsWith('_site/pbpb/'),ref);
     assert(target.startsWith('_site/') && existsSync(target),`${path} → ${ref}`);
     if (hash && target==='_site/'+simulator) assert(hashes.has(hash),ref);
